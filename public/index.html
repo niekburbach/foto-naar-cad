@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Foto naar CAD-blok</title>
+<meta name="description" content="Zet een foto om in een strakke lijntekening en download hem als DXF-blok of SVG.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191d);--sheet:light-dark(#f4f6f8,#1e2227);--ink:light-dark(#111418,#eef1f4);--mute:light-dark(#5b6470,#9aa4b0);--line:light-dark(#d5dae0,#343a42);--blue:light-dark(#1d4ed8,#6f9bff);--panel:light-dark(#ffffff,#1b1f24);--bad:#c4271d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1340px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px;margin-bottom:20px}
+h1{font:800 clamp(32px,4.4vw,48px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+header p{margin:0;color:var(--mute);max-width:40em}
+.app{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:880px){.app{grid-template-columns:minmax(0,1fr) 340px}.stage{position:sticky;top:16px}}
+.stage{position:relative;background:var(--sheet);border:1px solid var(--line);border-radius:10px;overflow:hidden;height:min(80vh,760px);min-height:420px}
+@media(max-width:879px){.stage{min-height:320px;height:min(64vh,500px)}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage.drag{outline:3px dashed var(--blue);outline-offset:-10px}
+.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute)}
+.empty b{display:block;font:700 22px Archivo,system-ui,sans-serif;color:var(--ink);margin-bottom:4px}
+.views{position:absolute;left:12px;top:12px;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px}
+.views button{font:500 14px Inter,sans-serif;border:0;background:none;color:var(--ink);padding:6px 10px;border-radius:6px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--blue);color:#fff}
+.busy{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:color-mix(in srgb,var(--sheet) 80%,transparent);font-weight:600}
+.spin{width:36px;height:36px;margin:0 auto;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+aside{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box h2{font:700 17px/1.2 Archivo,system-ui,sans-serif;margin:0 0 12px}
+.drop{position:relative;display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line);border-radius:8px;padding:14px;cursor:pointer}
+.drop:hover,.drop:focus-within{border-color:var(--blue)}
+.drop b{display:block;font-weight:600}
+.drop span{font-size:13px;color:var(--mute)}
+.drop svg{flex:none;color:var(--blue)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:14px 0 6px}
+.seg button{font:500 14px Inter,sans-serif;padding:9px 4px;border:0;background:none;color:var(--ink);cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.hint{font-size:13px;color:var(--mute);margin:0 0 12px}
+.row{margin-bottom:12px}
+.row label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:2px}
+.row output{color:var(--mute);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.f{margin-bottom:12px}
+.f label{display:block;font-size:14px;font-weight:500;margin-bottom:3px}
+.f input,.f select{width:100%;font:16px Inter,sans-serif;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+.btns{display:grid;gap:8px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 14px;width:100%}
+.btn small{font-weight:400;color:var(--mute);font-size:13px}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff;justify-content:center}
+.btn:disabled{opacity:.45;cursor:default}
+.stats{font-size:14px;color:var(--mute);margin:4px 0 0;font-variant-numeric:tabular-nums}
+#msg{font-size:14px;margin:10px 0 0;min-height:1.5em}
+#msg.bad{color:var(--bad)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <h1>Foto naar CAD-blok</h1>
+    <p>Upload een foto. Een AI-model tekent hem na als strakke lijntekening, die je als DXF-blok of SVG downloadt voor AutoCAD, Rhino, ArchiCAD, SketchUp of Illustrator.</p>
+  </header>
+  <div class="app">
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.</div></div>
+      <div class="views" id="views" hidden>
+        <button type="button" data-v="photo" aria-pressed="false">Foto</button>
+        <button type="button" data-v="ai" aria-pressed="false">AI-tekening</button>
+        <button type="button" data-v="vec" aria-pressed="true">Vector</button>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt">Bezig met tekenen… (±30 s)</div></div>
+    </div>
+    <aside>
+      <div class="box">
+        <label class="drop">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+          <div><b id="fileLbl">Kies een foto</b><span>PNG of JPG, max 10 MB</span></div>
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <div class="seg" role="group" aria-label="Stijl">
+          <button type="button" data-m="standaard" aria-pressed="true">Standaard</button>
+          <button type="button" data-m="detail" aria-pressed="false">Detail</button>
+          <button type="button" data-m="uitsnede" aria-pressed="false">Uitsnede</button>
+        </div>
+        <p class="hint" id="modeHint"></p>
+        <div class="f" id="codeRow" hidden><label for="code">Toegangscode</label><input id="code" type="password" autocomplete="off"></div>
+        <button class="btn main" id="go" type="button" disabled>Omzetten naar lijnen</button>
+        <p id="msg" role="status"></p>
+      </div>
+      <div class="box">
+        <h2>Opschonen</h2>
+        <div class="row"><label for="minlen">Korte stukjes weglaten<output id="minlenOut"></output></label><input type="range" id="minlen" min="0" max="60" value="8"></div>
+        <div class="row"><label for="smooth">Vloeiendheid<output id="smoothOut"></output></label><input type="range" id="smooth" min="0" max="4" step="0.25" value="1.25"></div>
+        <p class="stats" id="stats">Nog geen lijnen.</p>
+      </div>
+      <div class="box">
+        <h2>Blok</h2>
+        <div class="f"><label for="bname">Bloknaam</label><input id="bname" value="FOTO" maxlength="31" autocomplete="off"></div>
+        <div class="grid2">
+          <div class="f" style="margin:0"><label for="bw">Breedte</label><input id="bw" type="number" min="0.001" step="any" value="1000" inputmode="decimal"></div>
+          <div class="f" style="margin:0"><label for="unit">Eenheid</label><select id="unit"><option>mm</option><option>cm</option><option>m</option></select></div>
+        </div>
+        <div class="f"><label for="base">Basispunt</label><select id="base"><option value="bl">Linksonder</option><option value="bc" selected>Midden onder</option><option value="c">Midden</option></select></div>
+        <div class="btns">
+          <button class="btn" id="dDxf" type="button" disabled>DXF-blok <small>.dxf</small></button>
+          <button class="btn" id="dSvg" type="button" disabled>SVG <small>.svg</small></button>
+          <button class="btn" id="dPng" type="button" disabled>Transparante PNG <small>.png</small></button>
+        </div>
+        <p class="note">DXF-lagen: HOOFDLIJNEN en DETAILS (bij Uitsnede: CONTOUR). Het blok zelf staat op laag FOTO_BLOK.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
