@@ -3,12 +3,19 @@
 Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-blok, SVG of transparante PNG.
 
 ## Hoe het werkt
-1. De browser stuurt de foto naar `/api/convert` (de server, een Cloudflare Worker).
-2. De server stuurt hem naar het AI-beeldmodel Seedream 5.5 Edit via WaveSpeed, met een vaste prompt per stijl (Standaard, Detail, Uitsnede), en geeft de lijntekening terug.
-3. De browser maakt van die tekening middellijnen, maakt ze glad zonder de hoeken af te ronden en zet ze op lagen (HOOFDLIJNEN / DETAILS, of CONTOUR bij Uitsnede).
-4. Export: DXF (R12, als blok met basispunt en echte maat), SVG met curves, en PNG.
+1. De browser zet de foto in een vaste verhouding (met witruimte, niet uitgerekt) en stuurt hem naar `/api/convert` (de Cloudflare Worker).
+2. De server laat een AI-beeldmodel via WaveSpeed er een lijntekening van maken, met een vaste opdracht per stijl:
+   - Omtrek en Silhouet: Meta Muse Image Edit (ongeveer $0,011)
+   - Lijnen: Meta Muse Image Edit
+   - Detail: Pruna p-image edit (ongeveer $0,010, met vaste seed)
+   - Faalt een model, dan volgt Seedream 5.5 als reserve (ongeveer $0,027).
+3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening, sorteert ze op dikte en vindt de vorm van het object:
+   - Omtrek: OMTREK (dikke lijnen), DETAILS (dunne lijnen) en VULLING (wit vlak achter de lijnen)
+   - Lijnen en Detail: HOOFDLIJNEN en DETAILS
+   - Silhouet: CONTOUR en zwarte VULLING
+4. Export: DXF (AutoCAD 2007-formaat) als blok met basispunt, echte maat, lijndiktes per laag en solid hatch-vulling; SVG en transparante PNG.
 
-De API-sleutel staat alleen op de server. Kosten: ongeveer $0,03 per omzetting, van je WaveSpeed-tegoed.
+De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie, `public/vendor/`).
 
 ## Online zetten (Cloudflare, gratis plan)
 1. Maak een WaveSpeed API-sleutel aan op https://wavespeed.ai/accesskey
