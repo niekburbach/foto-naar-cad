@@ -27,7 +27,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
     const { band } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
     near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
     outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
-      .map((p) => ({ pts: rdp(smoothKeepCorners(rdp(p, 0.5), true, 2, 0.7), 0.25), closed: true, layer: 'OMTREK' })); // veel korte rechte stukjes: vloeiend, bladpunten (> 40 graden) blijven scherp
+      .map((p) => ({ pts: rdp(smoothPath(p, true, 2.5), 0.25), closed: true, layer: 'OMTREK' })); // pixeltrapjes eruit, bladpunten (> 45 graden) blijven scherp
     fills = outer.map((p) => ({ pts: p.pts }));
   }
 
@@ -45,8 +45,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
 
   const paths = raw.map((p) => {
     const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
-    let q = rdp(p, 0.4 + smooth * 0.05);
-    q = rdp(smoothKeepCorners(q, closed, Math.max(1, it), 0.7), 0.25); // korte rechte stukjes, knikken > 40 graden blijven
+    const q = rdp(smoothPath(p, closed, 1 + smooth * 0.75), 0.25); // korrel eruit (standaard sigma 2,5 px), knikken > 45 graden blijven
     return { pts: q, closed, layer: 'LIJNEN' }; // alle lijnen binnen de rand: één haarlijn-dikte
   });
   return { paths: [...outer, ...paths], fills, edge: edgeFrom };
@@ -275,6 +274,47 @@ function trace(E, w, split = false) {
   for (const i of list) if (!vis[i]) paths.push(walk(i));
   return paths;
 }
+// Korrel weg: punten langs de lijn Gaussisch middelen (sigma in px). Knikken > 45 graden en open
+// uiteinden blijven vast, zodat bladpunten en kartels scherp blijven.
+function smoothPath(p, closed, sigma, cornerDeg = 45) {
+  let pts = closed ? p.slice(0, -1) : p;
+  const n = pts.length;
+  if (n < 5) return p;
+  const k = Math.max(2, Math.round(sigma * 1.5)), cosT = Math.cos(cornerDeg * Math.PI / 180);
+  const at = (i) => (closed ? pts[((i % n) + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+  const cs = new Float32Array(n).fill(1);
+  for (let i = 0; i < n; i++) {
+    if (!closed && (i < k || i > n - 1 - k)) continue;
+    const a = at(i - k), b = pts[i], c = at(i + k), ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    if (l) cs[i] = (ux * vx + uy * vy) / l;
+  }
+  const corners = []; // per groepje knikpunten alleen de scherpste
+  for (let i = 0; i < n; i++) {
+    if (cs[i] >= cosT) continue;
+    let j = i, best = i; while (j + 1 < n && cs[j + 1] < cosT) { j++; if (cs[j] < cs[best]) best = j; }
+    corners.push(best); i = j;
+  }
+  // Gesloten lus met hoeken: laten beginnen bij een hoek, dan is het een open stuk met vaste uiteinden.
+  let open = !closed;
+  if (closed && corners.length) { const c0 = corners[0]; pts = [...pts.slice(c0), ...pts.slice(0, c0), pts[c0]]; for (let i = 0; i < corners.length; i++) corners[i] = (corners[i] - c0 + n) % n; open = true; }
+  const m = pts.length, fixed = new Uint8Array(m);
+  for (const c of corners) fixed[c] = 1;
+  if (open) { fixed[0] = fixed[m - 1] = 1; }
+  const lo = new Int32Array(m), hi = new Int32Array(m);
+  for (let i = 0, last = 0; i < m; i++) { if (fixed[i]) last = i; lo[i] = last; }
+  for (let i = m - 1, nxt = m - 1; i >= 0; i--) { if (fixed[i]) nxt = i; hi[i] = nxt; }
+  const get = (i) => (open ? pts[i] : pts[((i % m) + m) % m]);
+  const R = Math.ceil(sigma * 3), w = []; for (let j = -R; j <= R; j++) w.push(Math.exp(-(j * j) / (2 * sigma * sigma)));
+  const out = [];
+  for (let i = 0; i < m; i++) {
+    if (fixed[i]) { out.push(pts[i]); continue; }
+    let sx = 0, sy = 0, sw = 0;
+    for (let j = -R; j <= R; j++) { const q = get(open ? Math.max(lo[i], Math.min(hi[i], i + j)) : i + j), ww = w[j + R]; sx += q[0] * ww; sy += q[1] * ww; sw += ww; }
+    out.push([sx / sw, sy / sw]);
+  }
+  if (closed && !open) out.push(out[0]);
+  return out;
+}
 function rdp(p, eps) {
   if (p.length < 3) return p;
   const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1; const stk = [[0, p.length - 1]];
@@ -284,33 +324,6 @@ function rdp(p, eps) {
     if (md > eps && mi > 0) { keep[mi] = 1; stk.push([a, mi], [mi, b]); }
   }
   return p.filter((_, i) => keep[i]);
-}
-function chaikin(p, closed) {
-  if (p.length < 3) return p;
-  const o = closed ? [] : [p[0]], n = p.length - 1;
-  for (let i = 0; i < n; i++) { const [ax, ay] = p[i], [bx, by] = p[i + 1]; o.push([.75 * ax + .25 * bx, .75 * ay + .25 * by], [.25 * ax + .75 * bx, .25 * ay + .75 * by]); }
-  if (closed) o.push(o[0]); else o.push(p[n]);
-  return o;
-}
-// Gladmaken zonder hoeken weg te ronden: knip bij knikken > 50 graden.
-function smoothKeepCorners(p, closed, iters, knik = .87) {
-  if (!iters || p.length < 3) return p;
-  const n = p.length, corner = (i) => {
-    const a = p[i - 1] || (closed ? p[n - 2] : null), b = p[i], c = p[i + 1] || (closed ? p[1] : null);
-    if (!a || !c) return true;
-    const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-    if (!lu || !lv) return false;
-    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) > knik; // knik groter dan dit (standaard 50 graden) blijft scherp
-  };
-  const cuts = [0]; for (let i = 1; i < n - 1; i++) if (corner(i)) cuts.push(i); cuts.push(n - 1);
-  if (closed && cuts.length === 2 && !corner(0)) { let q = p; for (let k = 0; k < iters; k++) q = chaikin(q, true); return q; }
-  const out = [p[0]];
-  for (let s = 0; s < cuts.length - 1; s++) {
-    let seg = p.slice(cuts[s], cuts[s + 1] + 1);
-    for (let k = 0; k < iters; k++) seg = chaikin(seg, false);
-    out.push(...seg.slice(1));
-  }
-  return out;
 }
 export function plen(p) { let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; }
 function area(p) { let a = 0; for (let i = 1; i < p.length; i++) a += p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1]; return a / 2; }

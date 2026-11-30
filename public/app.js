@@ -5,7 +5,7 @@ import { vectorize } from './trace.js';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
 const $ = (id) => document.getElementById(id);
-const MAXD = 1600;
+const MAXD = 2400; // de AI-tekening op (bijna) volle resolutie overtrekken: minder korrel
 const HINTS = {
   lijnen: 'Hele foto als strakke lijntekening, zonder vulling.',
   detail: 'Hele foto met veel fijne, dunne lijnen: textuur, ornamenten en patronen.',
@@ -14,7 +14,7 @@ const HINTS = {
 };
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [DXF-lijndikte in honderdsten mm (0 = haarlijn, -3 = standaard), dikte in SVG/PNG, ACI-kleur, kleur]
-const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [9, 0.5, 8, '#000'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
+const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [5, 0.35, 8, '#222'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
@@ -130,9 +130,8 @@ function drawSvg(left, top, width, height, s, cmp) {
 }
 // Browserzoom verandert de pixeldichtheid: foto/AI-weergave dan opnieuw scherp tekenen.
 (function watchDpr() { matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)').addEventListener('change', () => { svgFor = null; draw(); watchDpr(); }, { once: true }); })();
-// Haarlijn binnenin: 1 schermpixel. Op een gewoon scherm (geen retina) kan dat niet dunner dan de
-// buitenrand van 1 px, dus dan grijs zodat de zwarte buitenrand sterker blijft.
-const hair = () => ((window.devicePixelRatio || 1) >= 1.5 ? [0.5, '#000'] : [1, '#666']);
+// Haarlijn binnenin: 0,35 px, zodat hij duidelijk dunner oogt dan de buitenrand van 1 px.
+const hair = () => [LAYERS.LIJNEN[1], LAYERS.LIJNEN[3]];
 // Witte vulling, daarop haarlijnen binnenin en de buitenrand (1 px). Breedtes blijven gelijk bij zoomen.
 const linesSvg = ([hw, hc]) => (st.res.fills.length ? '<path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="#fff" fill-rule="evenodd"/>' : '')
   + ['LIJNEN', 'OMTREK'].map((L) => { const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join(''); return d ? '<path d="' + d + '" fill="none" stroke="' + (L === 'OMTREK' ? '#000' : hc) + '" stroke-width="' + (L === 'OMTREK' ? 1 : hw) + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>' : ''; }).join('');
@@ -192,9 +191,17 @@ function lineweights(s, used) {
 }
 // Pad als SVG-padtekst. De punten zijn al gladgemaakt (met scherpe hoeken waar nodig),
 // dus rechte stukjes ertussen zijn genoeg en schieten nergens door.
+// Vloeiende kromme door de (al gladgemaakte) punten: Catmull-Rom als kubische Béziers.
 function curve(p, closed) {
-  const q = open(p, closed), f = (v) => +v.toFixed(2);
-  return 'M' + q.map(([x, y]) => f(x) + ' ' + f(y)).join('L') + (closed ? 'Z' : '');
+  const q = open(p, closed), n = q.length, f = (v) => +v.toFixed(2);
+  if (n < 3) return 'M' + q.map(([x, y]) => f(x) + ' ' + f(y)).join('L') + (closed ? 'Z' : '');
+  const at = (i) => (closed ? q[(i + n) % n] : q[Math.max(0, Math.min(n - 1, i))]);
+  let d = 'M' + f(q[0][0]) + ' ' + f(q[0][1]);
+  for (let i = 0, last = closed ? n : n - 1; i < last; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    d += 'C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(p1[1] + (p2[1] - p0[1]) / 6) + ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + f(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
+  }
+  return d + (closed ? 'Z' : '');
 }
 function makeSvg() {
   const [x0, y0, x1, y1] = bounds(), u = $('unit').value, sc = scale(), m = 6, vw = x1 - x0 + 2 * m, vh = y1 - y0 + 2 * m, n3 = (v) => +v.toFixed(3);
@@ -202,7 +209,7 @@ function makeSvg() {
   if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="#fff" fill-rule="evenodd"/></g>';
   for (const L of ['LIJNEN', 'OMTREK']) {
     const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
-    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="#000" stroke-width="' + LAYERS[L][1] + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></g>';
+    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="' + LAYERS[L][3] + '" stroke-width="' + LAYERS[L][1] + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></g>';
   }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + n3(vw * sc) + u + '" height="' + n3(vh * sc) + u + '" viewBox="' + n3(x0 - m) + ' ' + n3(y0 - m) + ' ' + n3(vw) + ' ' + n3(vh) + '">' + g + '</svg>\n';
 }
@@ -210,7 +217,7 @@ function makePng() {
   const [x0, y0, x1, y1] = bounds(), k = 2, m = 8, c = document.createElement('canvas');
   c.width = Math.ceil((x1 - x0 + 2 * m) * k); c.height = Math.ceil((y1 - y0 + 2 * m) * k);
   const x = c.getContext('2d'); x.translate((m - x0) * k, (m - y0) * k); x.scale(k, k);
-  paintLines(x, 1 / k, 2, 1, '#000'); // bestand op 2x: buitenrand 2 px, haarlijn 1 px
+  paintLines(x, 1 / k, 2, 0.7, '#222'); // bestand op 2x: buitenrand 2 px, haarlijn 0,7 px
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
@@ -273,7 +280,7 @@ function thumb() {
   const M = 240, k = M / Math.max(st.w, st.h), c = document.createElement('canvas');
   c.width = Math.round(st.w * k); c.height = Math.round(st.h * k);
   const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
-  paintLines(x, 1 / k, 1.2, 0.6, '#666');
+  paintLines(x, 1 / k, 1, 0.5, '#444');
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 async function saveRecent(photo, ai) {
