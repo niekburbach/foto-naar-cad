@@ -66,9 +66,9 @@ async function convert() {
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     const aiBlob = await r.blob(); st.ai = await loadImage(aiBlob); st.resultMode = st.mode;
-    st.angle = view ? ang : null;
+    st.angle = view && r.headers.get('X-Views') === '2' ? ang : null; // alleen als de server het blokje echt heeft meegestuurd
     analyse(); vectorizeNow(); st.split = 0.5; setView(st.angle ? 'vec' : 'cmp'); // gedraaid: de foto past er niet meer precies onder
-    if (st.res.paths.length) { msg('Klaar. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
+    if (st.res.paths.length) { msg('Klaar' + (st.angle ? ' (' + kijk.text(st.angle).replace('Draai ', 'kijkhoek ') + ')' : view ? ' (let op: de kijkhoek is niet meegestuurd)' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; }

@@ -16,7 +16,21 @@ const DETAIL = 'Very detailed: add lines for ornament, pattern, material joints 
 const SIMPLE = 'Draw only the main shapes and their essential edges and folds, with few long clean lines.';
 const prompt = (...parts) => [NO_TONE, STYLE, ...parts, KEEP, NO_TONE].join(' ');
 // Andere kijkhoek: het tweede beeld is een draaibaar blokje met de foto op de voorkant.
-const VIEW = (yaw, pitch) => 'Redraw the same object from a different viewpoint: rotated ' + Math.abs(yaw) + ' degrees to the ' + (yaw >= 0 ? 'right' : 'left') + ' around its vertical axis and seen from ' + Math.abs(pitch) + ' degrees ' + (pitch >= 0 ? 'above' : 'below') + ', as shown by the orientation of the cube in the second image, whose textured face is the front of the object in the first image. Invent hidden sides plausibly and consistently. Keep the proportions. Do not draw the cube itself.';
+// Andere kijkhoek: in cameratermen (dat volgen beeldmodellen beter dan graden), plus het blokje als voorbeeld.
+const VIEW = (yaw, pitch) => {
+  const p = [];
+  if (pitch <= -30) p.push("WORM'S-EYE VIEW: the camera is BELOW the object looking UP at it. The underside and bottom of the object (for example the bottom of a pot, the undersides of leaves, the soles of feet) face the viewer and are the largest visible part; the top is hidden or strongly foreshortened.");
+  else if (pitch <= -10) p.push('LOW-ANGLE VIEW: the camera is slightly below the object, looking up at it.');
+  else if (pitch >= 60) p.push("TOP-DOWN BIRD'S-EYE VIEW: the camera looks straight down onto the object from above; we mainly see its top.");
+  else if (pitch >= 30) p.push('HIGH-ANGLE VIEW from above: the camera looks down at the object and its top surface is clearly visible.');
+  else if (pitch >= 10) p.push('HIGH-ANGLE VIEW from slightly above.');
+  const y = Math.abs(yaw), side = yaw > 0 ? 'left' : 'right';
+  if (y >= 150) p.push('BACK VIEW: the object is turned around so we see its back.');
+  else if (y >= 70) p.push('SIDE VIEW: the object is turned so we see its ' + side + ' side straight on.');
+  else if (y >= 25) p.push('THREE-QUARTER VIEW: the object is turned about ' + y + ' degrees so we see its front and its ' + side + ' side.');
+  else if (y >= 8) p.push('The object is turned slightly (about ' + y + ' degrees) so a little of its ' + side + ' side shows.');
+  return 'CAMERA VIEWPOINT: ' + p.join(' ') + ' Do NOT reproduce the original front view of the photo. Re-imagine the object in 3D and draw it from this new camera position, inventing hidden parts plausibly and keeping its proportions. The cube in the second image shows the camera direction: its face with the photo is the object\'s front. Do not draw the cube.';
+};
 const PROMPTS = {
   lijnen: prompt('Convert this photo into a line drawing.', WHOLE, SIMPLE),
   detail: prompt('Convert this photo into a line drawing.', WHOLE, DETAIL),
@@ -85,7 +99,7 @@ async function convert(request, env) {
       const img = await fetch(out);
       if (!img.ok) throw new Error('resultaat niet op te halen');
       return new Response(img.body, {
-        headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key },
+        headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key, 'X-Views': String(images.length), 'X-View': turned ? yaw + ',' + pitch : '0,0' },
       });
     } catch (e) {
       last = e.message;
