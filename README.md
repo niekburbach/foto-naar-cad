@@ -4,16 +4,16 @@ Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-
 
 ## Hoe het werkt
 1. De browser zet de foto in een vaste verhouding (met witruimte, niet uitgerekt) en stuurt hem naar `/api/convert` (de Cloudflare Worker).
-2. De server laat een AI-beeldmodel via WaveSpeed er een lijntekening van maken, met een vaste opdracht per stijl:
-   - Omtrek en Silhouet: Meta Muse Image Edit (ongeveer $0,011)
-   - Lijnen: Meta Muse Image Edit
-   - Detail: Pruna p-image edit (ongeveer $0,010, met vaste seed)
-   - Faalt een model, dan volgt Seedream 5.5 als reserve (ongeveer $0,027).
-3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening, sorteert ze op dikte en vindt de vorm van het object:
-   - Omtrek: OMTREK (dikke lijnen), DETAILS (dunne lijnen) en VULLING (wit vlak achter de lijnen)
-   - Lijnen en Detail: HOOFDLIJNEN en DETAILS
-   - Silhouet: CONTOUR en zwarte VULLING
-4. Export: DXF (AutoCAD 2007-formaat) als blok met basispunt, echte maat, lijndiktes per laag en solid hatch-vulling; SVG en transparante PNG.
+2. De server laat een AI-beeldmodel via WaveSpeed er een lijntekening van maken. Er zijn twee vinkjes, Detailed en Cutout (Cutout staat standaard aan):
+   - geen vinkje (`lijnen`): hele foto, strakke lijnen. Meta Muse Image Edit (ongeveer $0,011)
+   - Detailed (`detail`): hele foto, veel fijne dunne lijnen. Pruna p-image edit (ongeveer $0,010, met vaste seed)
+   - Cutout (`omtrek`): alleen het onderwerp, achtergrond weg, hoofdlijnen. Meta Muse Image Edit
+   - Detailed + Cutout (`omtrekdetail`): alleen het onderwerp, met fijne details binnenin. Meta Muse Image Edit
+   Lukt een model niet, dan probeert de server Seedream 5.5 als reserve.
+3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening en, bij Cutout, de vorm van het onderwerp:
+   - Cutout: OMTREK (dikke buitenrand, 0,35 mm), VULLING (wit vlak achter het onderwerp) en dunne lijnen binnenin: HOOFDLIJNEN (0,18 mm) of, met Detailed, DETAILS (0,13 mm)
+   - Zonder Cutout: HOOFDLIJNEN en DETAILS, zonder vulling
+4. Downloaden als DXF-blok, SVG of transparante PNG.
 
 De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie, `public/vendor/`).
 

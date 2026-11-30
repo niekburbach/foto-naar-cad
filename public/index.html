@@ -40,9 +40,9 @@ aside{display:flex;flex-direction:column;gap:14px}
 .drop span{font-size:13px;color:var(--mute)}
 .drop svg{flex:none;color:var(--blue)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:14px 0 6px}
-.seg button{font:500 14px Inter,sans-serif;padding:9px 4px;border:0;background:none;color:var(--ink);cursor:pointer;min-height:40px}
-.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.opts{display:flex;gap:22px;margin:14px 0 6px}
+.opts label{display:flex;align-items:center;gap:8px;font:500 15px Inter,sans-serif;cursor:pointer;min-height:40px}
+.opts input{width:18px;height:18px;accent-color:var(--blue);margin:0}
 .hint{font-size:13px;color:var(--mute);margin:0 0 12px}
 .row{margin-bottom:12px}
 .row label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:2px}
@@ -87,11 +87,9 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
           <div><b id="fileLbl">Kies een foto</b><span>PNG of JPG, max 10 MB</span></div>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         </label>
-        <div class="seg" role="group" aria-label="Stijl">
-          <button type="button" data-m="omtrek" aria-pressed="true">Omtrek</button>
-          <button type="button" data-m="lijnen" aria-pressed="false">Lijnen</button>
-          <button type="button" data-m="detail" aria-pressed="false">Detail</button>
-          <button type="button" data-m="silhouet" aria-pressed="false">Silhouet</button>
+        <div class="opts" role="group" aria-label="Stijl">
+          <label><input type="checkbox" id="detailed"> Detailed</label>
+          <label><input type="checkbox" id="cutout" checked> Cutout</label>
         </div>
         <p class="hint" id="modeHint"></p>
         <div class="f" id="codeRow" hidden><label for="code">Toegangscode</label><input id="code" type="password" autocomplete="off"></div>
@@ -117,7 +115,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
           <button class="btn" id="dSvg" type="button" disabled>SVG <small>.svg</small></button>
           <button class="btn" id="dPng" type="button" disabled>Transparante PNG <small>.png</small></button>
         </div>
-        <p class="note">DXF-lagen met lijndikte: OMTREK of CONTOUR (0,35 mm), HOOFDLIJNEN (0,25), DETAILS (0,13) en VULLING (witte of zwarte vlakvulling achter de lijnen). Het blok staat op laag FOTO_BLOK.</p>
+        <p class="note">DXF-lagen met lijndikte: OMTREK (0,35 mm, buitenrand bij Cutout), HOOFDLIJNEN (0,18), DETAILS (0,13) en VULLING (witte vlakvulling achter het onderwerp bij Cutout). Het blok staat op laag FOTO_BLOK.</p>
       </div>
     </aside>
   </div>

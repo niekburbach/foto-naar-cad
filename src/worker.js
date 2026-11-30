@@ -10,10 +10,10 @@ const SEED = 1234; // vaste seed waar het model dat ondersteunt: zelfde foto, ze
 const RULES = 'Keep the exact shape, proportions, perspective and pose. No shading, no grey tones, no colour, no text, no watermark.';
 const PROMPTS = {
   lijnen: 'Convert this photo into a clean architectural line drawing: crisp uniform black outlines on a pure white background, like a hand-inked CAD elevation. Draw only the main edges and contours, no textures. ' + RULES,
-  detail: 'Convert this photo into a detailed architectural line drawing: crisp black lines on a pure white background. Draw the main edges plus fine detail and material texture as thin lines (brick joints, wood grain, leaf veins, folds). ' + RULES,
-  omtrek: 'Redraw only the main subject of this photo as a clean architectural entourage line drawing. Every part (each leaf, stem, flower, pot, limb, object part) gets its own bold, thick, closed black outline. Fine interior details such as veins, folds, grooves and texture are drawn with very thin black lines. Everything inside the outlines is pure white. Remove the background completely: pure white background, no floor, no wall, no ground shadow. ' + RULES,
+  detail: 'Convert this entire photo, including the background, into a highly detailed fine-line drawing like an engraving: many thin black lines of uniform weight on a pure white background. Draw every edge plus fine detail, ornaments, patterns and material texture (brick joints, wood grain, leaves, folds). No fills. ' + RULES,
+  omtrek: 'Redraw only the main subject of this photo as a clean architectural entourage line drawing. Every part (each leaf, stem, flower, pot, limb, object part) gets its own bold, thick, closed black outline. Inside, draw only the main structural lines; no fine texture or small detail. Everything inside the outlines is pure white. Remove the background completely: pure white background, no floor, no wall, no ground shadow. ' + RULES,
 };
-PROMPTS.silhouet = PROMPTS.omtrek; // silhouet wordt in de browser uit dezelfde tekening gehaald
+PROMPTS.omtrekdetail = PROMPTS.omtrek + ' Also add many fine interior detail lines (veins, patterns, grooves, ornaments, texture) as very thin black lines.';
 
 // Per stand het goedkoopste model dat in onze test goed genoeg was, met Seedream als reserve.
 const MODELS = {
@@ -21,7 +21,7 @@ const MODELS = {
   pruna: { path: 'pruna-ai/p-image/edit', body: (prompt, img) => ({ prompt, images: [img], output_format: 'png', seed: SEED }) },
   seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, img) => ({ prompt, images: [img], resolution: '1.5k', output_format: 'png' }) },
 };
-const CHAIN = { lijnen: ['muse', 'seedream'], detail: ['pruna', 'seedream'], omtrek: ['muse', 'seedream'], silhouet: ['muse', 'seedream'] };
+const CHAIN = { lijnen: ['muse', 'seedream'], detail: ['pruna', 'seedream'], omtrek: ['muse', 'seedream'], omtrekdetail: ['muse', 'seedream'] };
 
 export default {
   async fetch(request, env) {

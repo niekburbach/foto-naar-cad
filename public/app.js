@@ -7,13 +7,14 @@ import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBou
 const $ = (id) => document.getElementById(id);
 const MAXD = 1600;
 const HINTS = {
-  omtrek: 'Dikke omtrek per onderdeel, witte vulling en dunne details. Ideaal voor bomen, planten, mensen en meubels.',
-  lijnen: 'Strakke hoofdlijnen zonder textuur. Goed voor gevels en objecten.',
-  detail: 'Meer lijnen: textuur, voegen, nerven en plooien.',
-  silhouet: 'Alleen de buitenvorm als gesloten, gevulde contour.',
+  lijnen: 'Hele foto als strakke lijntekening, zonder vulling.',
+  detail: 'Hele foto met veel fijne, dunne lijnen: textuur, ornamenten en patronen.',
+  omtrek: 'Alleen het onderwerp, achtergrond weg: dikke buitenrand, witte vulling en dunne lijnen binnenin.',
+  omtrekdetail: 'Alleen het onderwerp, met dikke buitenrand, witte vulling en veel fijne details binnenin.',
 };
+const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur]
-const LAYERS = { OMTREK: [0.35, 2.2, 7], CONTOUR: [0.35, 2.2, 7], HOOFDLIJNEN: [0.25, 1.4, 7], DETAILS: [0.13, 0.6, 8], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
+const LAYERS = { OMTREK: [0.35, 2.2, 7], HOOFDLIJNEN: [0.18, 1.1, 7], DETAILS: [0.13, 0.6, 8], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
@@ -59,7 +60,8 @@ async function convert() {
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     st.ai = await loadImage(await r.blob()); st.resultMode = st.mode;
     analyse(); vectorizeNow(); setView('vec');
-    msg('Klaar. Controleer de lijnen en download het blok.');
+    if (st.res.paths.length) msg('Klaar. Controleer de lijnen en download het blok.');
+    else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; }
 }
@@ -85,7 +87,7 @@ function bounds() {
 }
 function basePx() { const [x0, y0, x1, y1] = bounds(), b = $('base').value; return b === 'bl' ? [x0, y1] : b === 'bc' ? [(x0 + x1) / 2, y1] : [(x0 + x1) / 2, (y0 + y1) / 2]; }
 function scale() { const [x0, , x1] = bounds(), v = parseFloat(String($('bw').value).replace(',', '.')); return (v > 0 ? v : 1000) / Math.max(1, x1 - x0); }
-const fillColor = () => (st.resultMode === 'silhouet' ? '#000' : '#fff');
+const fillColor = () => '#fff';
 
 /* ---------- tekenen ---------- */
 const cv = $('cv');
@@ -101,10 +103,10 @@ function draw() {
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
   x.save(); x.translate(ox, oy); x.scale(s, s);
-  const SCREEN = { OMTREK: 2.4, CONTOUR: 2.4, HOOFDLIJNEN: 1.5, DETAILS: .8 }; // px op scherm
+  const SCREEN = { OMTREK: 2.4, HOOFDLIJNEN: 1.1, DETAILS: .7 }; // px op scherm
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true));
   x.lineJoin = x.lineCap = 'round'; x.strokeStyle = '#111';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK', 'CONTOUR']) {
+  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
     const ps = st.res.paths.filter((p) => p.layer === L); if (!ps.length) continue;
     x.lineWidth = SCREEN[L] / s; x.stroke(toPath2D(ps));
   }
@@ -143,7 +145,7 @@ function makeDxf() {
   for (const f of st.res.fills) {
     const bp = new HatchBoundaryPaths();
     bp.addPolylineBoundary(new HatchPolylineBoundary(open(f.pts, true).map((p) => vertex(...T(p)))));
-    b.addHatch(bp, pattern({ name: HatchPredefinedPatterns.SOLID }), { layerName: 'VULLING', trueColor: st.resultMode === 'silhouet' ? '1' : '16777215' });
+    b.addHatch(bp, pattern({ name: HatchPredefinedPatterns.SOLID }), { layerName: 'VULLING', trueColor: '16777215' });
   }
   for (const p of st.res.paths) {
     b.addLWPolyline(open(p.pts, p.closed).map((q) => ({ point: { x: T(q)[0], y: T(q)[1] } })), { flags: p.closed ? LWPolylineFlags.Closed : LWPolylineFlags.None, layerName: p.layer });
@@ -167,7 +169,7 @@ function makeSvg() {
   const [x0, y0, x1, y1] = bounds(), u = $('unit').value, sc = scale(), m = 6, vw = x1 - x0 + 2 * m, vh = y1 - y0 + 2 * m, n3 = (v) => +v.toFixed(3);
   let g = '';
   if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="' + fillColor() + '" stroke="none"/></g>';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK', 'CONTOUR']) {
+  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
     const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
     if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="#000" stroke-width="' + LAYERS[L][1] + '" stroke-linecap="round" stroke-linejoin="round"/></g>';
   }
@@ -179,7 +181,7 @@ function makePng() {
   const x = c.getContext('2d'); x.translate((m - x0) * k, (m - y0) * k); x.scale(k, k);
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true));
   x.strokeStyle = '#000'; x.lineCap = x.lineJoin = 'round';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK', 'CONTOUR']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1]; x.stroke(toPath2D(ps)); } }
+  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1]; x.stroke(toPath2D(ps)); } }
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
@@ -191,13 +193,10 @@ $('dPng').onclick = async () => save(blockName($('bname').value) + '.png', await
 let t = 0;
 ['minlen', 'smooth'].forEach((id) => $(id).addEventListener('input', () => { refresh(); clearTimeout(t); t = setTimeout(vectorizeNow, 80); }));
 ['bw', 'unit', 'base'].forEach((id) => $(id).addEventListener('input', refresh));
-document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => {
-  st.mode = b.dataset.m; document.querySelectorAll('.seg button').forEach((o) => o.setAttribute('aria-pressed', o === b)); $('modeHint').textContent = HINTS[st.mode];
-  // omtrek en silhouet komen uit dezelfde AI-tekening: wisselen kost dan geen nieuwe omzetting
-  if (st.gray && ['omtrek', 'silhouet'].includes(st.mode) && ['omtrek', 'silhouet'].includes(st.resultMode)) { st.resultMode = st.mode; vectorizeNow(); }
-}));
+function pickMode() { st.mode = modeOf($('detailed').checked, $('cutout').checked); $('modeHint').textContent = HINTS[st.mode]; }
+['detailed', 'cutout'].forEach((id) => $(id).addEventListener('change', pickMode));
 document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => setView(b.dataset.v)));
-$('modeHint').textContent = HINTS[st.mode];
+pickMode();
 $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
 const stg = $('stage');

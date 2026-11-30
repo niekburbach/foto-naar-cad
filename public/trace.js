@@ -2,76 +2,95 @@
 // dezelfde tekening geeft altijd hetzelfde resultaat.
 //
 // vectorize(gray, w, h, opts) -> { paths: [{pts, closed, layer}], fills: [{pts}] }
-//   mode 'lijnen'  : HOOFDLIJNEN (lange lijnen) + DETAILS (korte)
-//   mode 'detail'  : idem, met meer korte lijntjes
-//   mode 'omtrek'  : OMTREK (dikke lijnen) + DETAILS (dunne) + witte VULLING
-//   mode 'silhouet': alleen de buitenvorm als gesloten CONTOUR + zwarte VULLING
+//   mode 'lijnen'      : hele foto, HOOFDLIJNEN (lange lijnen) + DETAILS (korte)
+//   mode 'detail'      : hele foto, alles dunne DETAILS (gravure-achtig)
+//   mode 'omtrek'      : Cutout: dikke OMTREK om het onderwerp + witte VULLING + dunne HOOFDLIJNEN binnenin
+//   mode 'omtrekdetail': idem, met de lijnen binnenin als DETAILS
 
 export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.25 } = {}) {
   const n = w * h, ink = new Uint8Array(n);
   for (let i = 0; i < n; i++) ink[i] = gray[i] < 165 ? 1 : 0;
   clearBorder(ink, w, h);
+  const cutout = mode === 'omtrek' || mode === 'omtrekdetail';
+  const it = Math.round(smooth);
 
-  let fills = [], paths = [];
-  if (mode === 'omtrek' || mode === 'silhouet') {
-    const obj = objectMask(ink, w, h);
+  // Cutout: buitenvorm uit het objectmasker = enige dikke lijn, plus witte vulling.
+  let fills = [], outer = [], obj = null, near = null;
+  if (cutout) {
+    obj = objectMask(ink, w, h);
     const edge = new Uint8Array(n);
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
       if (obj[i] && (!obj[i - 1] || !obj[i + 1] || !obj[i - w] || !obj[i + w])) edge[i] = 1;
     }
+    near = strokeBand(edge, ink, w, h); // de dikke buitenlijn zelf: daar geen dunne lijnen dubbel tekenen
     thin(edge, w, h);
     const minArea = n * 0.0004;
-    fills = trace(edge, w).filter((p) => p.length > 8 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1] && Math.abs(area(p)) > minArea)
-      .map((p) => ({ pts: rdp(p, 0.8) }));
-    if (mode === 'silhouet') {
-      paths = fills.map((f) => ({ pts: smoothKeepCorners(f.pts, true, Math.round(smooth)), closed: true, layer: 'CONTOUR' }));
-      return { paths, fills: paths.map((p) => ({ pts: p.pts })) };
-    }
+    outer = trace(edge, w).filter((p) => p.length > 8 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1] && Math.abs(area(p)) > minArea)
+      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 0.8), true, it), closed: true, layer: 'OMTREK' }));
+    fills = outer.map((p) => ({ pts: p.pts }));
   }
 
-  const dist = mode === 'omtrek' ? distance(ink, w, h) : null;
   const skel = ink.slice();
   thin(skel, w, h);
-  const minL = Math.max(3, mode === 'detail' ? minlen * 0.5 : minlen);
-  const raw = trace(skel, w).filter((p) => p.length > 1 && plen(p) >= minL);
-
-  // Bij 'omtrek': per pixel dik of dun (Otsu-drempel op de halve lijndikte),
-  // en een lijn knippen waar hij van dik naar dun overgaat (bijv. omtrek -> nerf).
-  let segs = raw.map((p) => ({ p, layer: null }));
-  if (dist) {
-    const all = []; for (const p of raw) for (const [x, y] of p) all.push([dist[y * w + x], 1]);
-    const T = otsu(all);
-    segs = [];
-    for (const p of raw) {
-      const f = p.map(([x, y]) => dist[y * w + x] >= T ? 1 : 0), m = f.slice(), R = 4;
-      for (let i = 0; i < f.length; i++) { let s = 0, c = 0; for (let k = Math.max(0, i - R); k <= Math.min(f.length - 1, i + R); k++) { s += f[k]; c++; } m[i] = s * 2 >= c ? 1 : 0; }
-      const runs = []; let st = 0;
-      for (let i = 1; i <= m.length; i++) if (i === m.length || m[i] !== m[st]) { runs.push([st, i - 1, m[st]]); st = i; }
-      for (let r = 0; r < runs.length; r++) if (runs.length > 1 && runs[r][1] - runs[r][0] < 8) runs[r][2] = r > 0 ? runs[r - 1][2] : runs[r + 1][2];
-      const merged = []; for (const r of runs) { const l = merged.at(-1); if (l && l[2] === r[2]) l[1] = r[1]; else merged.push(r.slice()); }
-      for (const [a, b, t] of merged) segs.push({ p: p.slice(Math.max(0, a - 1), b + 1), layer: t ? 'OMTREK' : 'DETAILS', whole: merged.length === 1 });
-    }
+  const minL = Math.max(3, mode === 'detail' || mode === 'omtrekdetail' ? minlen * 0.5 : minlen);
+  let raw = trace(skel, w);
+  if (cutout) { // alleen binnen het onderwerp en niet bovenop de omtrek
+    const keep = ([x, y]) => obj[y * w + x] && !near[y * w + x], cut = [];
+    for (const p of raw) { let run = []; for (const q of p) { if (keep(q)) run.push(q); else { if (run.length) cut.push(run); run = []; } } if (run.length) cut.push(run); }
+    raw = cut;
   }
+  raw = raw.filter((p) => p.length > 1 && plen(p) >= minL);
+
   const big = Math.max(w, h) * 0.05;
-  paths = segs.filter(({ p }) => p.length > 1).map(({ p, layer, whole }) => {
-    const closed = (whole !== false) && p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
+  const layerOf = (p) => mode === 'omtrek' ? 'HOOFDLIJNEN' : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
+  const paths = raw.map((p) => {
+    const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
     let q = rdp(p, 0.6 + smooth * 0.4);
-    q = rdp(smoothKeepCorners(q, closed, Math.round(smooth)), 0.25);
-    return { pts: q, closed, layer: layer || (plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS') };
+    q = rdp(smoothKeepCorners(q, closed, it), 0.25);
+    return { pts: q, closed, layer: layerOf(p) };
   });
-  return { paths, fills };
+  return { paths: [...outer, ...paths], fills };
 }
 
+// Groei vanaf de omtrek naar binnen door de inkt, zolang de hele lijn nog meegroeit
+// (zo stopt het vanzelf aan de binnenkant van de dikke buitenlijn), plus 2 px marge.
+function strokeBand(edge, ink, w, h) {
+  let band = edge.slice(), m = 0; for (const v of edge) m += v;
+  for (let k = 0; k < 40; k++) {
+    const nb = band.slice(); let add = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!band[i] && ink[i] && (band[i - 1] || band[i + 1] || band[i - w] || band[i + w])) { nb[i] = 1; add++; }
+    }
+    if (add < m * 0.3) break;
+    band = nb;
+  }
+  return dilate(band, w, h, 2);
+}
 function clearBorder(E, w, h) {
   for (let x = 0; x < w; x++) { E[x] = 0; E[(h - 1) * w + x] = 0; }
   for (let y = 0; y < h; y++) { E[y * w] = 0; E[y * w + w - 1] = 0; }
 }
 
 // Object = alles wat niet vanaf de rand van het beeld bereikbaar is.
-// Inkt wordt eerst 2 px dikker gemaakt zodat kleine kieren in de omtrek dicht zijn.
+// Inkt wordt eerst R px dikker gemaakt zodat kieren in de omtrek dicht zijn (R schaalt met het beeld).
+// Is het onderwerp door de beeldrand afgesneden, dan sluiten we het langs die rand.
 function objectMask(ink, w, h) {
-  const n = w * h, R = 2, wall = dilate(ink, w, h, R), bg = new Uint8Array(n), stack = [];
+  const R0 = Math.max(3, Math.round(Math.max(w, h) * 0.005));
+  let obj = objectMaskR(ink, w, h, R0), cnt = 0;
+  for (let i = 0; i < obj.length; i++) cnt += obj[i];
+  if (cnt < obj.length * 0.01) obj = objectMaskR(ink, w, h, R0 * 3);
+  return obj;
+}
+function objectMaskR(ink, w, h, R) {
+  const n = w * h, wall = dilate(ink, w, h, R), bg = new Uint8Array(n), stack = [];
+  // Randen: stuk tussen eerste en laatste inkt vlak naast de rand wordt muur (als < 90% van die rand).
+  const edges = [[(k) => k, w, (k) => w + k], [(k) => (h - 1) * w + k, w, (k) => (h - 2) * w + k], [(k) => k * w, h, (k) => k * w + 1], [(k) => k * w + w - 1, h, (k) => k * w + w - 2]];
+  for (const [at, len, inner] of edges) {
+    let a = -1, z = -1; for (let k = 1; k < len - 1; k++) if (wall[inner(k)]) { if (a < 0) a = k; z = k; }
+    if (a >= 0 && z - a < len * 0.9) for (let k = a; k <= z; k++) wall[at(k)] = 1;
+  }
   for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
   for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
   while (stack.length) {
@@ -82,10 +101,8 @@ function objectMask(ink, w, h) {
     if (x > 0) stack.push(i - 1); if (x < w - 1) stack.push(i + 1);
     if (i >= w) stack.push(i - w); if (i < n - w) stack.push(i + w);
   }
-  // terug krimpen met R: object = niet-achtergrond, daarna R px eroderen
-  let obj = new Uint8Array(n); for (let i = 0; i < n; i++) obj[i] = bg[i] ? 0 : 1;
-  const inv = new Uint8Array(n); for (let i = 0; i < n; i++) inv[i] = obj[i] ? 0 : 1;
-  const grown = dilate(inv, w, h, R);
+  // terug krimpen met R: achtergrond R px laten groeien
+  const grown = dilate(bg, w, h, R), obj = new Uint8Array(n);
   for (let i = 0; i < n; i++) obj[i] = grown[i] ? 0 : 1;
   clearBorder(obj, w, h);
   return obj;
@@ -101,35 +118,6 @@ function dilate(src, w, h, r) {
     a = b;
   }
   return a;
-}
-// Chamfer-afstand (3-4) tot de dichtstbijzijnde witte pixel, in pixels.
-function distance(ink, w, h) {
-  const n = w * h, d = new Float32Array(n), BIG = 1e9;
-  for (let i = 0; i < n; i++) d[i] = ink[i] ? BIG : 0;
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-    const i = y * w + x; if (!d[i]) continue;
-    d[i] = Math.min(d[i], d[i - 1] + 3, d[i - w] + 3, d[i - w - 1] + 4, d[i - w + 1] + 4);
-  }
-  for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) {
-    const i = y * w + x; if (!d[i]) continue;
-    d[i] = Math.min(d[i], d[i + 1] + 3, d[i + w] + 3, d[i + w + 1] + 4, d[i + w - 1] + 4);
-  }
-  for (let i = 0; i < n; i++) d[i] /= 3;
-  return d;
-}
-// Otsu-drempel op [waarde, gewicht]-paren.
-function otsu(pairs) {
-  if (!pairs.length) return Infinity;
-  const B = 64, max = Math.max(...pairs.map((p) => p[0])) || 1, hist = new Float64Array(B);
-  for (const [v, wgt] of pairs) hist[Math.min(B - 1, Math.floor(v / max * (B - 1)))] += wgt;
-  let tot = 0, sum = 0; for (let i = 0; i < B; i++) { tot += hist[i]; sum += i * hist[i]; }
-  let wB = 0, sB = 0, best = -1, thr = B - 1;
-  for (let i = 0; i < B - 1; i++) {
-    wB += hist[i]; if (!wB) continue; const wF = tot - wB; if (!wF) break;
-    sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, between = wB * wF * (mB - mF) ** 2;
-    if (between > best) { best = between; thr = i; }
-  }
-  return Math.max(1.2, (thr + 1) / (B - 1) * max);
 }
 export function thin(E, w, h) {
   clearBorder(E, w, h);
