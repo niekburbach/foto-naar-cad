@@ -9,6 +9,8 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   const n = w * h, ink = new Uint8Array(n);
   for (let i = 0; i < n; i++) ink[i] = gray[i] < 200 ? 1 : 0; // ruime drempel: ook lichte, dunne haarlijnen tellen mee
   clearBorder(ink, w, h);
+  // Grote zwarte vlakken (schaduw) nooit als klodder: alleen hun rand overtrekken.
+  { const core = erode(ink, w, h, 3); for (let i = 0; i < n; i++) if (core[i]) ink[i] = 0; }
   const cutout = mode === 'omtrek' || mode === 'omtrekdetail';
   const it = Math.round(smooth);
 

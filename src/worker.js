@@ -6,13 +6,21 @@
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 10 * 1024 * 1024;
 
-const RULES = 'Keep the exact shape, proportions, perspective and pose. No shading, no grey tones, no colour, no text, no watermark.';
+// De AI-tekening moet al zo goed als het eindresultaat zijn: schone lijnen, geen schaduw. Dan hoeft de browser alleen over te trekken.
+const NO_TONE = 'No shading, no shadows, no hatching or cross-hatching to show darkness, no stippling, no grey tones, no pencil or charcoal texture, no gradients, no filled black areas.';
+const STYLE = 'Clean vector-style line art: crisp solid black lines on pure white, like a technical architectural CAD drawing or a colouring-book line drawing. ' + NO_TONE + ' Every shape is clearly defined by clean, continuous, closed contour lines that connect cleanly at corners and junctions; no sketchy double strokes, no broken or overlapping strokes. Areas between lines stay flat pure white.';
+const KEEP = 'Keep the exact shape, proportions, perspective and pose. No colour, no text, no watermark.';
+const WHOLE = 'Draw the ENTIRE photo edge to edge: every object, the background, floor, pavement, walls, buildings, water, sky edges, people, everything visible. Do not remove, crop or simplify the background and do not isolate a subject. Every line is the same single very thin, uniform hairline weight.';
+const SUBJECT = 'Draw only the main subject; remove the background completely (no floor, no wall, no ground shadow). The outer silhouette of the subject is one continuous clean line, about twice as thick as the interior lines but still thin and uniform. Every line inside the silhouette is the same single very thin, uniform hairline weight. Inside the silhouette everything is pure white.';
+const DETAIL = 'Very detailed: add lines for ornament, pattern, material joints and texture (tiles, bricks, veins, folds, wood grain), always as clean outlines of those shapes, never as shading.';
+const SIMPLE = 'Draw only the main shapes and their essential edges and folds, with few long clean lines.';
+const prompt = (...parts) => [NO_TONE, STYLE, ...parts, KEEP, NO_TONE].join(' ');
 const PROMPTS = {
-  lijnen: 'Convert the ENTIRE photo into a line drawing, edge to edge: every object, the background, floor, pavement, walls, buildings, water, sky edges, people, everything visible. Do not remove, crop or simplify the background and do not isolate a subject. Black lines on a pure white background, no shading, no fill, no grey tones. All lines are the same very thin hairline width; no other line weights. Draw the main edges and contours, no textures. ' + RULES,
-  detail: 'Convert the ENTIRE photo into a line drawing, edge to edge: every object, the background, floor, pavement, walls, buildings, water, sky edges, people, everything visible. Do not remove, crop or simplify the background and do not isolate a subject. Black lines on a pure white background, no shading, no fill, no grey tones. All lines are the same very thin hairline width; no other line weights. Very detailed, like an engraving: include ornament, texture and pattern lines (brick joints, wood grain, leaves, folds, tiles). ' + RULES,
-  omtrek: 'Redraw only the main subject of this photo as a clean architectural entourage line drawing. Draw the outer silhouette of the subject with one bold, uniform, thick black outline. Every line inside the silhouette (edges of leaves, petals, parts, folds, veins, texture) is drawn as a very thin hairline of exactly the same thin width. No other line weights. Inside, draw only the main structural lines. Use few, long, clean continuous lines. No hatching, no patterns, no texture on clothing or surfaces, no stippling. Only the essential folds and edges. Everything inside the outlines is pure white. Remove the background completely: pure white background, no floor, no wall, no ground shadow. ' + RULES,
+  lijnen: prompt('Convert this photo into a line drawing.', WHOLE, SIMPLE),
+  detail: prompt('Convert this photo into a line drawing.', WHOLE, DETAIL),
+  omtrek: prompt('Redraw the main subject of this photo as a clean entourage line drawing.', SUBJECT, SIMPLE),
+  omtrekdetail: prompt('Redraw the main subject of this photo as a clean entourage line drawing.', SUBJECT, DETAIL),
 };
-PROMPTS.omtrekdetail = PROMPTS.omtrek.replace(' Inside, draw only the main structural lines. Use few, long, clean continuous lines. No hatching, no patterns, no texture on clothing or surfaces, no stippling. Only the essential folds and edges.', ' Inside, add fine interior detail lines (veins, folds, grooves, ornaments), all as the same very thin hairlines. Use clean continuous lines, no hatching, no stippling.');
 
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
