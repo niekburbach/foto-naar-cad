@@ -14,21 +14,20 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   const cutout = mode === 'omtrek' || mode === 'omtrekdetail';
   const it = Math.round(smooth);
 
-  // Cutout: buitenvorm uit het objectmasker = enige zwarte buitenlijn, plus witte vulling.
+  // Cutout: buitenvorm uit het objectmasker = zwarte buitenlijn(en), plus witte vulling (gaten blijven open).
   let fills = [], outer = [], obj = null, near = null;
   if (cutout) {
     // Doorzichtige AI-achtergrond? Dan is het masker direct bekend, met echte gaten. Anders uit de inkt.
-    obj = (alpha && alphaMask(alpha, w, h)) || objectMask(ink, w, h);
-    obj = dilate(erode(obj, w, h, 3), w, h, 3); // dunne uitsteeksels (losse lijnen) weg, anders sluit de omtrek niet
-    const { band, width } = strokeBand(edgeOf(obj, w, h), ink, w, h);
-    near = dilate(band, w, h, 3); // de buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
-    // Contour op het midden van de AI-buitenlijn leggen: masker nog een halve lijndikte krimpen.
-    const r = Math.round(width / 2), objC = r ? erode(obj, w, h, r) : obj;
-    const edge = edgeOf(objC, w, h);
-    thin(edge, w, h);
-    const minArea = n * 0.0004;
-    outer = trace(edge, w).filter((p) => p.length > 8 && Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) <= 3 && Math.abs(area(p)) > minArea)
-      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 1.2), true, it + 1), closed: true, layer: 'OMTREK' }));
+    const am = alpha && alphaMask(alpha, w, h);
+    if (am) obj = am;
+    else obj = dilate(erode(objectMask(ink, w, h), w, h, 3), w, h, 3); // losse lijnen die uit de vorm steken weg
+    const maxW = Math.max(3, Math.round(Math.max(w, h) * 0.006));
+    const { band, width } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
+    near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
+    // Zonder alfa ligt de maskerrand aan de buitenkant van de AI-lijn: iets naar binnen schuiven.
+    const r = am ? 0 : Math.min(3, Math.round(width / 2)), objC = r ? erode(obj, w, h, r) : obj;
+    outer = contours(objC, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
+      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 1), true, it + 1), closed: true, layer: 'OMTREK' }));
     fills = outer.map((p) => ({ pts: p.pts }));
   }
 
@@ -45,7 +44,10 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   raw = join(raw.filter((p) => p.length > 1), 5, 35).filter((p) => plen(p) >= minL);
 
   const big = Math.max(w, h) * 0.05;
-  const layerOf = (p) => mode === 'omtrek' ? 'HOOFDLIJNEN' : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
+  // Bij Detailed + Cutout: dikke AI-lijnen (randen van bladeren, pot) als HOOFDLIJNEN, dunne arcering als DETAILS.
+  const fat = mode === 'omtrekdetail' ? erode(ink, w, h, 1) : null;
+  const thick = (p) => { let c = 0; for (const [x, y] of p) c += fat[y * w + x]; return c * 2 > p.length; };
+  const layerOf = (p) => mode === 'omtrek' ? 'HOOFDLIJNEN' : mode === 'omtrekdetail' ? (thick(p) ? 'HOOFDLIJNEN' : 'DETAILS') : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
   const paths = raw.map((p) => {
     const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
     let q = rdp(p, 0.8 + smooth * 0.2);
@@ -76,6 +78,33 @@ function regions(m, w, h, val, cb) {
     }
     cb(px, edge);
   }
+}
+// Randen van het masker als gesloten lussen (buitenranden en gaten), langs de pixelgrenzen.
+// Sluit altijd, ook bij dunne stelen en knelpunten. Punten op pixelhoeken, -0.5 om op de pixelmiddens te passen.
+function contours(m, w, h) {
+  const W1 = w + 1, out = new Map(), sx = [], sy = [], ex = [], ey = [], dir = [];
+  const add = (ax, ay, bx, by, d) => { const id = sx.length; sx.push(ax); sy.push(ay); ex.push(bx); ey.push(by); dir.push(d); const k = ay * W1 + ax; if (!out.has(k)) out.set(k, []); out.get(k).push(id); };
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!m[y * w + x]) continue;
+    if (!on(x, y - 1)) add(x, y, x + 1, y, 0);
+    if (!on(x + 1, y)) add(x + 1, y, x + 1, y + 1, 1);
+    if (!on(x, y + 1)) add(x + 1, y + 1, x, y + 1, 2);
+    if (!on(x - 1, y)) add(x, y + 1, x, y, 3);
+  }
+  const used = new Uint8Array(sx.length), loops = [];
+  for (let s0 = 0; s0 < sx.length; s0++) {
+    if (used[s0]) continue;
+    const pts = []; let e = s0;
+    while (e >= 0 && !used[e]) {
+      used[e] = 1; pts.push([sx[e] - 0.5, sy[e] - 0.5]);
+      const cand = (out.get(ey[e] * W1 + ex[e]) || []).filter((c) => !used[c]);
+      // bij een diagonaal knelpunt rechtsaf: zo blijven schuin rakende pixels aparte vormen
+      e = cand.length > 1 ? (cand.find((c) => dir[c] === (dir[e] + 1) % 4) ?? cand[0]) : cand.length ? cand[0] : -1;
+    }
+    pts.push(pts[0]); loops.push(pts);
+  }
+  return loops;
 }
 function edgeOf(obj, w, h) {
   const e = new Uint8Array(w * h);
@@ -123,9 +152,9 @@ function join(paths, gap, maxDeg) {
 
 // Groei vanaf de omtrek naar binnen door de inkt, zolang de hele lijn nog meegroeit
 // (zo stopt het vanzelf aan de binnenkant van de buitenlijn). width = dikte van die lijn in px.
-function strokeBand(edge, ink, w, h) {
+function strokeBand(edge, ink, w, h, maxK = 40) {
   let band = edge.slice(), m = 0, k = 0; for (const v of edge) m += v;
-  for (; k < 40; k++) {
+  for (; k < maxK; k++) {
     const nb = band.slice(); let add = 0;
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
