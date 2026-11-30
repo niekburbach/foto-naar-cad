@@ -15,7 +15,7 @@ const HINTS = {
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur, kleur in SVG/PNG/scherm]
 const LAYERS = { OMTREK: [0.25, 2, 7, '#000'], HOOFDLIJNEN: [0.15, 0.8, 8, '#6b6b6b'], DETAILS: [0.13, 0.7, 8, '#6b6b6b'], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
-const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false };
+const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, split: 0.5 };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
 
@@ -46,6 +46,7 @@ function prepare(im) {
   c.width = Math.round(W * s); c.height = Math.round(H * s);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s);
+  st.prepared = c; // dezelfde uitsnede als de AI-tekening: voor de schuifvergelijking
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
 }
 
@@ -59,7 +60,7 @@ async function convert() {
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     st.ai = await loadImage(await r.blob()); st.resultMode = st.mode;
-    analyse(); vectorizeNow(); setView('vec');
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
     if (st.res.paths.length) msg('Klaar. Controleer de lijnen en download het blok.');
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
@@ -96,8 +97,9 @@ function draw() {
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const x = cv.getContext('2d'), W = r.width, H = r.height;
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cmp = st.view === 'cmp', vec = cmp || st.view === 'vec';
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
-  const iw = st.view === 'vec' ? st.w : img?.width, ih = st.view === 'vec' ? st.h : img?.height; if (!iw) return;
+  const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; if (!iw) return;
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
   x.save(); x.translate(ox, oy); x.scale(s, s);
@@ -109,6 +111,14 @@ function draw() {
     x.lineWidth = SCREEN[L] / s; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps));
   }
   x.restore();
+  if (cmp) { // links van de schuif de foto, rechts de vectortekening
+    const sx = ox + iw * s * st.split;
+    x.save(); x.beginPath(); x.rect(ox, oy, sx - ox, ih * s); x.clip(); x.drawImage(st.prepared, ox, oy, iw * s, ih * s); x.restore();
+    Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
+    $('cmp').style.setProperty('--x', st.split * 100 + '%');
+    $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
+    return;
+  }
   const [bx, by] = basePx(), px = ox + bx * s, py = oy + by * s;
   x.strokeStyle = '#e0352b'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px - 6, py); x.lineTo(px + 6, py); x.moveTo(px, py - 6); x.lineTo(px, py + 6); x.stroke(); x.beginPath(); x.arc(px, py, 3, 0, 7); x.stroke();
 }
@@ -126,7 +136,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -194,6 +204,23 @@ let t = 0;
 function pickMode() { st.mode = modeOf($('detailed').checked, $('cutout').checked); $('modeHint').textContent = HINTS[st.mode]; }
 ['detailed', 'cutout'].forEach((id) => $(id).addEventListener('change', pickMode));
 document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+
+/* ---------- schuifvergelijking: slepen, klikken, pijltjestoetsen ---------- */
+let raf = 0;
+const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+const setSplit = (f) => { st.split = Math.min(1, Math.max(0, f)); redraw(); };
+const splitAt = (e) => { const r = $('cmp').getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width); };
+$('stage').addEventListener('pointerdown', (e) => {
+  if (st.view !== 'cmp' || e.button > 0 || e.target.closest('.views')) return;
+  e.preventDefault(); $('stage').setPointerCapture(e.pointerId); $('stage').classList.add('dragging'); splitAt(e); $('handle').focus({ preventScroll: true });
+});
+$('stage').addEventListener('pointermove', (e) => { if ($('stage').classList.contains('dragging')) splitAt(e); });
+['pointerup', 'pointercancel'].forEach((t) => $('stage').addEventListener(t, () => $('stage').classList.remove('dragging')));
+$('handle').addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[e.key];
+  if (d) setSplit(st.split + d); else if (e.key === 'Home') setSplit(0); else if (e.key === 'End') setSplit(1); else return;
+  e.preventDefault();
+});
 pickMode();
 $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
