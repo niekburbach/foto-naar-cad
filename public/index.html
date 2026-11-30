@@ -131,11 +131,12 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
         </div>
         <div class="f"><label for="base">Basispunt</label><select id="base"><option value="bl">Linksonder</option><option value="bc" selected>Midden onder</option><option value="c">Midden</option></select></div>
         <div class="btns">
-          <button class="btn" id="dDxf" type="button" disabled>DXF-blok <small>.dxf</small></button>
+          <button class="btn" id="dDxf" type="button" disabled>DXF gevuld <small>.dxf</small></button>
+          <button class="btn" id="dDxfL" type="button" disabled>DXF lijnen <small>.dxf</small></button>
           <button class="btn" id="dSvg" type="button" disabled>SVG <small>.svg</small></button>
           <button class="btn" id="dPng" type="button" disabled>Transparante PNG <small>.png</small></button>
         </div>
-        <p class="note">DXF-lagen: OMTREK (0,30 mm, dikke buitenrand bij Cutout), LIJNEN (haarlijn 0,00 mm, alle lijnen binnenin) en VULLING (witte vlakvulling achter het onderwerp bij Cutout). Het blok staat op laag FOTO_BLOK.</p>
+        <p class="note">DXF gevuld: precies zoals op het scherm. De lijnen zijn zwarte vlakken (laag LIJNEN, met haarlijn-randen) op een witte vulling (VULLING). DXF lijnen: middellijnen met lijndikte per laag, OMTREK 0,30 mm en LIJNEN haarlijn. Het blok staat op laag FOTO_BLOK.</p>
       </div>
     </aside>
   </div>

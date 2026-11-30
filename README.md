@@ -10,10 +10,8 @@ Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-
    - Cutout (`omtrek`): alleen het onderwerp, achtergrond weg, hoofdlijnen
    - Detailed + Cutout (`omtrekdetail`): alleen het onderwerp, met fijne details binnenin
    Alle stijlen gebruiken ByteDance Seedream 5.5 Edit op 1.5k (ongeveer $0,027 per omzetting). Lukt dat niet, dan probeert de server Meta Muse Image Edit als reserve.
-3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening en, bij Cutout, de vorm van het onderwerp:
-   - Cutout: OMTREK (dikke buitenrand, 0,30 mm), VULLING (wit vlak achter het onderwerp, gaten blijven open) en LIJNEN (alle lijnen binnenin, haarlijn 0,00 mm)
-   - Zonder Cutout: alles op LIJNEN (haarlijn), zonder vulling
-4. Downloaden als DXF-blok, SVG of transparante PNG.
+3. De browser (`public/trace.js`, zonder AI) trekt elke zwarte lijn van de AI-tekening over als gevuld vlak (marching squares, subpixel), zodat dikte, spitse uiteinden en aansluitingen precies blijven zoals de AI tekende. Bij Cutout komt daaronder een witte vulling van het onderwerp (uit de doorzichtige achtergrond, of uit de lijnen als die ontbreekt); gaten blijven open.
+4. Downloaden als SVG, transparante PNG, "DXF gevuld" (zwarte vlakken op laag LIJNEN met haarlijn-randen, witte VULLING) of "DXF lijnen" (middellijnen met lijndikte per laag: OMTREK 0,30 mm, LIJNEN haarlijn).
 
 De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie, `public/vendor/`).
 
