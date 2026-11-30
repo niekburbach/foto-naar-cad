@@ -9,12 +9,13 @@ const MAXD = 1600;
 const HINTS = {
   lijnen: 'Hele foto als strakke lijntekening, zonder vulling.',
   detail: 'Hele foto met veel fijne, dunne lijnen: textuur, ornamenten en patronen.',
-  omtrek: 'Alleen het onderwerp, achtergrond weg: zwarte buitenrand, witte vulling en dunne grijze lijnen binnenin.',
-  omtrekdetail: 'Alleen het onderwerp, met zwarte buitenrand, witte vulling en veel fijne grijze details binnenin.',
+  omtrek: 'Alleen het onderwerp, achtergrond weg: dikke zwarte buitenrand, witte vulling en dunne haarlijnen binnenin.',
+  omtrekdetail: 'Alleen het onderwerp, met dikke zwarte buitenrand, witte vulling en veel fijne haarlijnen binnenin.',
 };
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
-// Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur, kleur in SVG/PNG/scherm]
-const LAYERS = { OMTREK: [0.18, 1.4, 7, '#000'], HOOFDLIJNEN: [0.13, 1, 7, '#000'], DETAILS: [0.09, 0.55, 8, '#8a8a8a'], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
+// Laag: [DXF-lijndikte in honderdsten mm (0 = haarlijn, -3 = standaard), dikte in SVG/PNG, ACI-kleur, kleur]
+const LAYERS = { OMTREK: [30, 2, 7, '#000'], LIJNEN: [0, 1, 8, '#444'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
+const ORDER = ['LIJNEN', 'OMTREK'];
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
@@ -106,10 +107,10 @@ function draw() {
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
   x.save(); x.translate(ox, oy); x.scale(s, s);
-  const SCREEN = { OMTREK: 1.2, HOOFDLIJNEN: .9, DETAILS: .5 }; // px op scherm
+  const SCREEN = { OMTREK: 2, LIJNEN: 1 / dpr }; // px op scherm: dikke buitenlijn, binnenin 1 schermpixel
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd');
   x.lineJoin = x.lineCap = 'round';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
+  for (const L of ORDER) {
     const ps = st.res.paths.filter((p) => p.layer === L); if (!ps.length) continue;
     x.lineWidth = SCREEN[L] / s; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps));
   }
@@ -168,7 +169,7 @@ function makeDxf() {
   let s = dxf.stringify();
   // Lijndiktes per laag (groep 370, in honderdsten mm); de bibliotheek zet ze op 'standaard'.
   for (const L of used) {
-    const lw = Math.round(LAYERS[L][0] * 100) || -3; // -3 = standaard
+    const lw = LAYERS[L][0];
     s = s.replace(new RegExp('(AcDbLayerTableRecord\\r?\\n2\\r?\\n' + L + '\\r?\\n(?:.*\\r?\\n){6}370\\r?\\n)[-0-9]+'), '$1' + lw);
   }
   return s;
@@ -183,9 +184,9 @@ function makeSvg() {
   const [x0, y0, x1, y1] = bounds(), u = $('unit').value, sc = scale(), m = 6, vw = x1 - x0 + 2 * m, vh = y1 - y0 + 2 * m, n3 = (v) => +v.toFixed(3);
   let g = '';
   if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="' + fillColor() + '" fill-rule="evenodd" stroke="none"/></g>';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
+  for (const L of ORDER) {
     const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
-    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="' + LAYERS[L][3] + '" stroke-width="' + LAYERS[L][1] + '" stroke-linecap="round" stroke-linejoin="round"/></g>';
+    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="' + LAYERS[L][3] + '" stroke-width="' + LAYERS[L][1] + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></g>';
   }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + n3(vw * sc) + u + '" height="' + n3(vh * sc) + u + '" viewBox="' + n3(x0 - m) + ' ' + n3(y0 - m) + ' ' + n3(vw) + ' ' + n3(vh) + '">' + g + '</svg>\n';
 }
@@ -195,7 +196,7 @@ function makePng() {
   const x = c.getContext('2d'); x.translate((m - x0) * k, (m - y0) * k); x.scale(k, k);
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd');
   x.lineCap = x.lineJoin = 'round';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1]; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
+  for (const L of ORDER) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1] / k; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
@@ -258,7 +259,7 @@ function thumb() {
   c.width = Math.round(st.w * k); c.height = Math.round(st.h * k);
   const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd'); x.lineCap = x.lineJoin = 'round';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = (L === 'OMTREK' ? 1.2 : 0.5) / k; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
+  for (const L of ORDER) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = (L === 'OMTREK' ? 1.5 : 0.6) / k; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 async function saveRecent(photo, ai) {

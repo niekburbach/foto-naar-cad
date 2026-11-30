@@ -2,10 +2,8 @@
 // dezelfde tekening geeft altijd hetzelfde resultaat.
 //
 // vectorize(gray, w, h, opts) -> { paths: [{pts, closed, layer}], fills: [{pts}] }
-//   mode 'lijnen'      : hele foto, HOOFDLIJNEN (lange lijnen) + DETAILS (korte)
-//   mode 'detail'      : hele foto, alles dunne DETAILS (gravure-achtig)
-//   mode 'omtrek'      : Cutout: dikke OMTREK om het onderwerp + witte VULLING + dunne HOOFDLIJNEN binnenin
-//   mode 'omtrekdetail': idem, met de lijnen binnenin als DETAILS
+//   mode 'lijnen' / 'detail'          : hele foto, alles op laag LIJNEN (haarlijn)
+//   mode 'omtrek' / 'omtrekdetail'    : Cutout: dikke OMTREK om het onderwerp + witte VULLING + LIJNEN (haarlijn) binnenin
 
 export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.25, alpha = null } = {}) {
   const n = w * h, ink = new Uint8Array(n);
@@ -45,16 +43,11 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   }
   raw = join(raw.filter((p) => p.length > 1), 5, 35).filter((p) => plen(p) >= minL);
 
-  const big = Math.max(w, h) * 0.05;
-  // Bij Cutout: dikke AI-lijnen (randen van bladeren, pot) als HOOFDLIJNEN, dunne arcering als DETAILS.
-  const fat = cutout ? erode(ink, w, h, 1) : null;
-  const thick = (p) => { let c = 0; for (const [x, y] of p) c += fat[y * w + x]; return c * 2 > p.length; };
-  const layerOf = (p) => cutout ? (thick(p) ? 'HOOFDLIJNEN' : 'DETAILS') : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
   const paths = raw.map((p) => {
     const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
     let q = rdp(p, 0.8 + smooth * 0.2);
     q = rdp(smoothKeepCorners(q, closed, it + 1), 0.25);
-    return { pts: q, closed, layer: layerOf(p) };
+    return { pts: q, closed, layer: 'LIJNEN' }; // alle lijnen binnen de rand: één haarlijn-dikte
   });
   return { paths: [...outer, ...paths], fills, edge: edgeFrom };
 }
