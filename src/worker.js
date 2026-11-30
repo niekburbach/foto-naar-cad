@@ -15,6 +15,8 @@ const SUBJECT = 'Draw only the main subject; remove the background completely (n
 const DETAIL = 'Very detailed: add lines for ornament, pattern, material joints and texture (tiles, bricks, veins, folds, wood grain), always as clean outlines of those shapes, never as shading.';
 const SIMPLE = 'Draw only the main shapes and their essential edges and folds, with few long clean lines.';
 const prompt = (...parts) => [NO_TONE, STYLE, ...parts, KEEP, NO_TONE].join(' ');
+// Andere kijkhoek: het tweede beeld is een draaibaar blokje met de foto op de voorkant.
+const VIEW = (yaw, pitch) => 'Redraw the same object from a different viewpoint: rotated ' + Math.abs(yaw) + ' degrees to the ' + (yaw >= 0 ? 'right' : 'left') + ' around its vertical axis and seen from ' + Math.abs(pitch) + ' degrees ' + (pitch >= 0 ? 'above' : 'below') + ', as shown by the orientation of the cube in the second image, whose textured face is the front of the object in the first image. Invent hidden sides plausibly and consistently. Keep the proportions. Do not draw the cube itself.';
 const PROMPTS = {
   lijnen: prompt('Convert this photo into a line drawing.', WHOLE, SIMPLE),
   detail: prompt('Convert this photo into a line drawing.', WHOLE, DETAIL),
@@ -24,9 +26,9 @@ const PROMPTS = {
 
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
-  muse: { path: 'meta/muse-image/edit', body: (prompt, img) => ({ prompt, images: [img], output_format: 'png' }) },
+  muse: { path: 'meta/muse-image/edit', body: (prompt, imgs) => ({ prompt, images: imgs, output_format: 'png' }) },
   // Cutout: doorzichtige achtergrond, dan weet de browser precies wat onderwerp is (ook gaten).
-  seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, img, o) => ({ prompt, images: [img], resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), background: o.cutout ? 'transparent' : 'opaque' }) },
+  seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, imgs, o) => ({ prompt, images: imgs, resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), background: o.cutout ? 'transparent' : 'opaque' }) },
 };
 const RATIOS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
 const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'muse'], omtrekdetail: ['seedream', 'muse'] };
@@ -57,21 +59,29 @@ async function convert(request, env) {
   if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
+  const view = form.get('view'), num = (k, lo, hi) => Math.round(Math.max(lo, Math.min(hi, Number(form.get(k)) || 0)));
+  const yaw = num('yaw', -180, 180), pitch = num('pitch', -60, 80);
+  const turned = (yaw || pitch) && view && typeof view !== 'string' && view.type === 'image/png' && view.size < 2 * 1024 * 1024;
 
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
 
-  // 1. Foto uploaden naar WaveSpeed (blijft daar 7 dagen staan).
-  const up = new FormData();
-  up.append('file', file, file.name || 'foto.' + file.type.split('/')[1]);
-  const upRes = await fetch(`${API}/media/upload/binary`, { method: 'POST', headers: auth, body: up });
-  const imageUrl = (await upRes.json().catch(() => ({})))?.data?.download_url;
-  if (!upRes.ok || !imageUrl) throw err(502, 'Uploaden naar de AI-dienst mislukte.');
+  // 1. Foto (en bij een andere kijkhoek het blokje) uploaden naar WaveSpeed (blijft daar 7 dagen staan).
+  const upload = async (f, name) => {
+    const up = new FormData(); up.append('file', f, name);
+    const r = await fetch(`${API}/media/upload/binary`, { method: 'POST', headers: auth, body: up });
+    const u = (await r.json().catch(() => ({})))?.data?.download_url;
+    if (!r.ok || !u) throw err(502, 'Uploaden naar de AI-dienst mislukte.');
+    return u;
+  };
+  const images = [await upload(file, file.name || 'foto.' + file.type.split('/')[1])];
+  if (turned) images.push(await upload(view, 'kijkhoek.png'));
+  const text = turned ? VIEW(yaw, pitch) + ' ' + PROMPTS[mode] : PROMPTS[mode];
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.
   let last = 'onbekende fout';
   for (const key of CHAIN[mode]) {
     try {
-      const out = await run(MODELS[key], PROMPTS[mode], imageUrl, auth, { ratio, cutout: mode.startsWith('omtrek') });
+      const out = await run(MODELS[key], text, images, auth, { ratio, cutout: mode.startsWith('omtrek') });
       const img = await fetch(out);
       if (!img.ok) throw new Error('resultaat niet op te halen');
       return new Response(img.body, {
@@ -84,11 +94,11 @@ async function convert(request, env) {
   throw err(502, 'De AI-dienst gaf geen tekening terug (' + last + '). Probeer het opnieuw.');
 }
 
-async function run(model, prompt, imageUrl, auth, opts) {
+async function run(model, prompt, images, auth, opts) {
   const res = await fetch(`${API}/${model.path}`, {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...model.body(prompt, imageUrl, opts), enable_sync_mode: true }),
+    body: JSON.stringify({ ...model.body(prompt, images, opts), enable_sync_mode: true }),
   });
   let data = (await res.json().catch(() => ({})))?.data;
   if (!res.ok || !data?.id) throw new Error('opdracht geweigerd (' + res.status + ')');

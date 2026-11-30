@@ -13,7 +13,9 @@ Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-
 3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening (aan elkaar geknoopt over kruisingen, korrel weggemiddeld, als vloeiende curves) en, bij Cutout, de buitenrand uit de doorzichtige achtergrond (of uit de lijnen als die ontbreekt), met een witte vulling waarin gaten open blijven.
 4. Downloaden als SVG, transparante PNG of DXF: OMTREK (buitenrand, 0,18 mm), LIJNEN (binnenin, 0,05 mm), VULLING (wit). "DXF gevuld" tekent de buitenrand bovendien als gevulde band.
 
-De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie, `public/vendor/`).
+Kijkhoek: met het draaibare blokje (`public/kijk.js`, three.js) kies je van welke kant het object getekend wordt. Bij een andere hoek dan recht van voren gaat een afbeelding van het blokje als tweede beeld mee naar Seedream, met de hoek in woorden. Het blijft één AI-aanroep.
+
+De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie) en het blokje met three.js (MIT-licentie), beide in `public/vendor/`.
 
 ## Online zetten (Cloudflare, gratis plan)
 1. Maak een WaveSpeed API-sleutel aan op https://wavespeed.ai/accesskey

@@ -2,6 +2,7 @@
 // 1. foto klaarmaken (verhouding + witruimte)  2. /api/convert: AI maakt lijntekening
 // 3. trace.js: lijntekening -> vectoren (lagen, vulling)  4. export DXF / SVG / PNG.
 import { vectorize } from './trace.js';
+import * as kijk from './kijk.js';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +28,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); });
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); showKijk(im); });
   $('go').disabled = false;
   msg('');
 }
@@ -60,10 +61,13 @@ async function convert() {
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
     const photoBlob = await prepare(st.photo), fd = new FormData(); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
+    const ang = kijk.angles(), view = kijk.turned() ? await kijk.snapshot() : null;
+    if (view) { fd.append('view', view, 'kijkhoek.png'); fd.append('yaw', ang.yaw); fd.append('pitch', ang.pitch); }
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     const aiBlob = await r.blob(); st.ai = await loadImage(aiBlob); st.resultMode = st.mode;
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
+    st.angle = view ? ang : null;
+    analyse(); vectorizeNow(); st.split = 0.5; setView(st.angle ? 'vec' : 'cmp'); // gedraaid: de foto past er niet meer precies onder
     if (st.res.paths.length) { msg('Klaar. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
@@ -112,7 +116,7 @@ function draw() {
     x.save(); x.beginPath(); x.rect(0, 0, sx, H); x.clip(); x.fillStyle = getComputedStyle($('stage')).backgroundColor; x.fillRect(0, 0, sx, H);
     x.drawImage(P, rx * P.width, ry * P.height, rw * P.width, rh * P.height, px0 + rx * P.width * k, py0 + ry * P.height * k, rw * P.width * k, rh * P.height * k); x.restore();
     Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
-    $('cmp').style.setProperty('--x', st.split * 100 + '%');
+    $('cmp').style.setProperty('--x', st.split * 100 + '%'); $('orig').hidden = !st.angle;
     $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
     return;
   }
@@ -251,6 +255,17 @@ $('handle').addEventListener('keydown', (e) => {
   if (d) setSplit(st.split + d); else if (e.key === 'Home') setSplit(0); else if (e.key === 'End') setSplit(1); else return;
   e.preventDefault();
 });
+/* ---------- kijkhoek ---------- */
+let kijkReady = null;
+function showKijk(im) {
+  $('kijkBox').hidden = false;
+  kijkReady ||= kijk.initKijk($('cube'), () => { $('kijkTxt').textContent = kijk.text(); }).then((ok) => {
+    if (!ok) { $('cube').replaceWith(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Je browser kan het 3D-blokje niet tonen (geen WebGL). De tekening wordt recht van voren gemaakt.' })); $('kijkPre').hidden = true; }
+    return ok;
+  });
+  kijkReady.then((ok) => ok && kijk.setPhoto(im));
+}
+$('kijkPre').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) kijk.set(...b.dataset.a.split(',').map(Number)); });
 pickMode();
 $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
@@ -287,7 +302,7 @@ function thumb() {
 async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
-    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, photo, ai, thumb: t }));
+    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, angle: st.angle || null, photo, ai, thumb: t }));
     const keys = (await store('readonly', (s) => s.getAllKeys())).sort((a, b) => b - a);
     if (keys.length > MAX_RECENT) await store('readwrite', (s) => { for (const k of keys.slice(MAX_RECENT)) s.delete(k); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
@@ -302,7 +317,7 @@ async function renderRecent() {
   $('recent').replaceChildren(...list.map((it) => {
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button'), img = new Image(), u = URL.createObjectURL(it.thumb);
     urls.push(u); img.src = u; img.alt = '';
-    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.angle ? ' · ' + kijk.text(it.angle).replace('Draai ', '') : '');
     card.className = 'card'; open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
     open.append(img, Object.assign(document.createElement('span'), { className: 't', textContent: it.name }), Object.assign(document.createElement('small'), { textContent: when }));
     open.setAttribute('aria-label', 'Terugzetten: ' + it.name + ', ' + when); open.onclick = () => restore(it);
@@ -314,11 +329,11 @@ async function restore(it) {
   try {
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1];
+    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.angle = it.angle || null;
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
+    analyse(); vectorizeNow(); st.split = 0.5; setView(st.angle ? 'vec' : 'cmp');
     msg('Teruggezet uit je recente tekeningen.');
     $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
