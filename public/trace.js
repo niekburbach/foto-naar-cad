@@ -7,7 +7,7 @@
 //   mode 'omtrek'      : Cutout: dikke OMTREK om het onderwerp + witte VULLING + dunne HOOFDLIJNEN binnenin
 //   mode 'omtrekdetail': idem, met de lijnen binnenin als DETAILS
 
-export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.25 } = {}) {
+export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.25, alpha = null } = {}) {
   const n = w * h, ink = new Uint8Array(n);
   for (let i = 0; i < n; i++) ink[i] = gray[i] < 165 ? 1 : 0;
   clearBorder(ink, w, h);
@@ -17,7 +17,9 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   // Cutout: buitenvorm uit het objectmasker = enige zwarte buitenlijn, plus witte vulling.
   let fills = [], outer = [], obj = null, near = null;
   if (cutout) {
-    obj = objectMask(ink, w, h);
+    // Doorzichtige AI-achtergrond? Dan is het masker direct bekend, met echte gaten. Anders uit de inkt.
+    obj = (alpha && alphaMask(alpha, w, h)) || objectMask(ink, w, h);
+    obj = dilate(erode(obj, w, h, 3), w, h, 3); // dunne uitsteeksels (losse lijnen) weg, anders sluit de omtrek niet
     const { band, width } = strokeBand(edgeOf(obj, w, h), ink, w, h);
     near = dilate(band, w, h, 3); // de buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
     // Contour op het midden van de AI-buitenlijn leggen: masker nog een halve lijndikte krimpen.
@@ -25,7 +27,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
     const edge = edgeOf(objC, w, h);
     thin(edge, w, h);
     const minArea = n * 0.0004;
-    outer = trace(edge, w).filter((p) => p.length > 8 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1] && Math.abs(area(p)) > minArea)
+    outer = trace(edge, w).filter((p) => p.length > 8 && Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) <= 3 && Math.abs(area(p)) > minArea)
       .map((p) => ({ pts: smoothKeepCorners(rdp(p, 1.2), true, it + 1), closed: true, layer: 'OMTREK' }));
     fills = outer.map((p) => ({ pts: p.pts }));
   }
@@ -53,6 +55,28 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   return { paths: [...outer, ...paths], fills };
 }
 
+// Masker uit de alfa (dekking): kleine spikkels weg, kleine gaatjes dicht, echte gaten blijven open.
+function alphaMask(alpha, w, h) {
+  const n = w * h, obj = alpha.slice(); clearBorder(obj, w, h);
+  regions(obj, w, h, 1, (px) => { if (px.length < n * 0.0005) for (const i of px) obj[i] = 0; });
+  regions(obj, w, h, 0, (px, edge) => { if (!edge && px.length < n * 0.002) for (const i of px) obj[i] = 1; });
+  let cnt = 0; for (let i = 0; i < n; i++) cnt += obj[i];
+  return cnt > n * 0.01 && cnt < n * 0.95 ? obj : null;
+}
+// Alle 4-verbonden gebieden met waarde val: cb(pixels, raaktDeRand).
+function regions(m, w, h, val, cb) {
+  const seen = new Uint8Array(w * h), st = [];
+  for (let s = 0; s < m.length; s++) {
+    if (seen[s] || m[s] !== val) continue;
+    const px = []; let edge = false; seen[s] = 1; st.push(s);
+    while (st.length) {
+      const i = st.pop(), x = i % w, y = (i / w) | 0; px.push(i);
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && !seen[j] && m[j] === val) { seen[j] = 1; st.push(j); }
+    }
+    cb(px, edge);
+  }
+}
 function edgeOf(obj, w, h) {
   const e = new Uint8Array(w * h);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
@@ -122,9 +146,13 @@ function clearBorder(E, w, h) {
 // Is het onderwerp door de beeldrand afgesneden, dan sluiten we het langs die rand.
 function objectMask(ink, w, h) {
   const R0 = Math.max(3, Math.round(Math.max(w, h) * 0.005));
-  let obj = objectMaskR(ink, w, h, R0), cnt = 0;
-  for (let i = 0; i < obj.length; i++) cnt += obj[i];
-  if (cnt < obj.length * 0.01) obj = objectMaskR(ink, w, h, R0 * 3);
+  // Losse schetslijnen (vaak bij Detailed) laten grote kieren: dan steeds grover dichten.
+  let obj;
+  for (const k of [1, 3, 8, 16]) {
+    obj = objectMaskR(ink, w, h, R0 * k);
+    let cnt = 0; for (let i = 0; i < obj.length; i++) cnt += obj[i];
+    if (cnt >= obj.length * 0.01) break;
+  }
   return obj;
 }
 function objectMaskR(ink, w, h, R) {

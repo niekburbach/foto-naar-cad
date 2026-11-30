@@ -12,13 +12,15 @@ const PROMPTS = {
   detail: 'Convert this entire photo, including the background, into a highly detailed fine-line drawing like an engraving: many thin black lines of uniform weight on a pure white background. Draw every edge plus fine detail, ornaments, patterns and material texture (brick joints, wood grain, leaves, folds). No fills. ' + RULES,
   omtrek: 'Redraw only the main subject of this photo as a clean architectural entourage line drawing. Every part (each leaf, stem, flower, pot, limb, object part) gets its own bold, thick, closed black outline. Inside, draw only the main structural lines. Use few, long, clean continuous lines. No hatching, no patterns, no texture on clothing or surfaces, no stippling. Only the essential folds and edges. Everything inside the outlines is pure white. Remove the background completely: pure white background, no floor, no wall, no ground shadow. ' + RULES,
 };
-PROMPTS.omtrekdetail = PROMPTS.omtrek.replace(' Inside, draw only the main structural lines. Use few, long, clean continuous lines. No hatching, no patterns, no texture on clothing or surfaces, no stippling. Only the essential folds and edges.', ' Inside, add fine interior detail lines (veins, folds, grooves, ornaments) as very thin black lines. Use clean continuous lines, no hatching, no stippling.');
+PROMPTS.omtrekdetail = PROMPTS.omtrek.replace(' Inside, draw only the main structural lines. Use few, long, clean continuous lines. No hatching, no patterns, no texture on clothing or surfaces, no stippling. Only the essential folds and edges.', ' Draw one bold, continuous, closed outline around the whole subject. Inside, add fine interior detail lines (veins, folds, grooves, ornaments) as very thin black lines. Use clean continuous lines, no hatching, no stippling.');
 
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
   muse: { path: 'meta/muse-image/edit', body: (prompt, img) => ({ prompt, images: [img], output_format: 'png' }) },
-  seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, img) => ({ prompt, images: [img], resolution: '1.5k', output_format: 'png' }) },
+  // Cutout: doorzichtige achtergrond, dan weet de browser precies wat onderwerp is (ook gaten).
+  seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, img, o) => ({ prompt, images: [img], resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), ...(o.cutout && { background: 'transparent' }) }) },
 };
+const RATIOS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
 const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'muse'], omtrekdetail: ['seedream', 'muse'] };
 
 export default {
@@ -43,6 +45,7 @@ async function convert(request, env) {
   const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
   const file = form.get('photo');
   const mode = PROMPTS[form.get('mode')] ? form.get('mode') : 'omtrek';
+  const ratio = RATIOS.includes(form.get('ratio')) ? form.get('ratio') : '';
   if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 10 MB.');
@@ -60,7 +63,7 @@ async function convert(request, env) {
   let last = 'onbekende fout';
   for (const key of CHAIN[mode]) {
     try {
-      const out = await run(MODELS[key], PROMPTS[mode], imageUrl, auth);
+      const out = await run(MODELS[key], PROMPTS[mode], imageUrl, auth, { ratio, cutout: mode.startsWith('omtrek') });
       const img = await fetch(out);
       if (!img.ok) throw new Error('resultaat niet op te halen');
       return new Response(img.body, {
@@ -73,11 +76,11 @@ async function convert(request, env) {
   throw err(502, 'De AI-dienst gaf geen tekening terug (' + last + '). Probeer het opnieuw.');
 }
 
-async function run(model, prompt, imageUrl, auth) {
+async function run(model, prompt, imageUrl, auth, opts) {
   const res = await fetch(`${API}/${model.path}`, {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...model.body(prompt, imageUrl), enable_sync_mode: true }),
+    body: JSON.stringify({ ...model.body(prompt, imageUrl, opts), enable_sync_mode: true }),
   });
   let data = (await res.json().catch(() => ({})))?.data;
   if (!res.ok || !data?.id) throw new Error('opdracht geweigerd (' + res.status + ')');

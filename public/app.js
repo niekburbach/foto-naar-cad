@@ -15,7 +15,7 @@ const HINTS = {
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur, kleur in SVG/PNG/scherm]
 const LAYERS = { OMTREK: [0.25, 2, 7, '#000'], HOOFDLIJNEN: [0.15, 0.8, 8, '#6b6b6b'], DETAILS: [0.13, 0.7, 8, '#6b6b6b'], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
-const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, split: 0.5 };
+const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
 
@@ -37,7 +37,7 @@ function blockName(n) { const s = String(n || 'FOTO').replace(/\.[a-z0-9]+$/i, '
 // Het AI-model tekent in vaste verhoudingen. Daarom zetten we de foto zelf in de
 // dichtstbijzijnde verhouding, met witruimte eromheen in plaats van uitrekken.
 function prepare(im) {
-  const R = [1, 4 / 3, 3 / 4, 3 / 2, 2 / 3, 16 / 9, 9 / 16], r = im.width / im.height;
+  const RS = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '3:2': 3 / 2, '2:3': 2 / 3, '16:9': 16 / 9, '9:16': 9 / 16 }, R = Object.values(RS), r = im.width / im.height;
   const t = R.reduce((a, b) => (Math.abs(Math.log(b / r)) < Math.abs(Math.log(a / r)) ? b : a));
   const pad = 1.06; // een beetje marge zodat het onderwerp los van de rand staat
   let W = im.width * pad, H = im.height * pad;
@@ -47,6 +47,8 @@ function prepare(im) {
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s);
   st.prepared = c; // dezelfde uitsnede als de AI-tekening: voor de schuifvergelijking
+  st.ratio = Object.keys(RS).find((k) => RS[k] === t); // het AI-model tekent in deze verhouding
+  st.rect = [(c.width - im.width * s) / 2 / c.width, (c.height - im.height * s) / 2 / c.height, im.width * s / c.width, im.height * s / c.height]; // waar de echte foto zit (zonder witruimte)
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
 }
 
@@ -56,7 +58,7 @@ async function convert() {
   if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
-    const photoBlob = await prepare(st.photo), fd = new FormData(); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode);
+    const photoBlob = await prepare(st.photo), fd = new FormData(); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     const aiBlob = await r.blob(); st.ai = await loadImage(aiBlob); st.resultMode = st.mode;
@@ -69,14 +71,15 @@ async function convert() {
 function analyse() {
   const src = st.ai, s = Math.min(1, MAXD / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(src, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
-  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = .299 * d[j] + .587 * d[j + 1] + .114 * d[j + 2];
-  Object.assign(st, { w, h, gray: g });
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), a = new Uint8Array(w * h); let clear = 0;
+  // Op wit leggen voor de lijnen; de dekking (alfa) apart bewaren als de AI een doorzichtige achtergrond gaf.
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) { const al = d[j + 3] / 255; g[i] = al * (.299 * d[j] + .587 * d[j + 1] + .114 * d[j + 2]) + (1 - al) * 255; a[i] = d[j + 3] > 128 ? 1 : 0; clear += 1 - a[i]; }
+  Object.assign(st, { w, h, gray: g, alpha: clear > g.length * 0.01 ? a : null });
 }
 function vectorizeNow() {
   if (!st.gray) return;
-  st.res = vectorize(st.gray, st.w, st.h, { mode: st.resultMode, minlen: +$('minlen').value, smooth: +$('smooth').value });
+  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: +$('minlen').value, smooth: +$('smooth').value });
   refresh();
 }
 
@@ -104,7 +107,7 @@ function draw() {
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
   x.save(); x.translate(ox, oy); x.scale(s, s);
   const SCREEN = { OMTREK: 1.6, HOOFDLIJNEN: .7, DETAILS: .6 }; // px op scherm
-  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true));
+  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd');
   x.lineJoin = x.lineCap = 'round';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
     const ps = st.res.paths.filter((p) => p.layer === L); if (!ps.length) continue;
@@ -113,7 +116,9 @@ function draw() {
   x.restore();
   if (cmp) { // links van de schuif de foto, rechts de vectortekening
     const sx = Math.round((ox + iw * s * st.split) * dpr) / dpr; // op een hele schermpixel: geen naad
-    x.save(); x.beginPath(); x.rect(ox, oy, sx - ox, ih * s); x.clip(); x.drawImage(st.prepared, ox, oy, iw * s, ih * s); x.restore();
+    const P = st.prepared, k = Math.min(iw * s / P.width, ih * s / P.height), px0 = ox + (iw * s - P.width * k) / 2, py0 = oy + (ih * s - P.height * k) / 2, [rx, ry, rw, rh] = st.rect;
+    x.save(); x.beginPath(); x.rect(0, 0, sx, H); x.clip(); x.fillStyle = getComputedStyle($('stage')).backgroundColor; x.fillRect(0, 0, sx, H);
+    x.drawImage(P, rx * P.width, ry * P.height, rw * P.width, rh * P.height, px0 + rx * P.width * k, py0 + ry * P.height * k, rw * P.width * k, rh * P.height * k); x.restore();
     Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
     $('cmp').style.setProperty('--x', st.split * 100 + '%');
     $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
@@ -150,9 +155,10 @@ function makeDxf() {
   for (const L of used) dxf.addLayer(L, LAYERS[L][2], 'Continuous');
   const b = dxf.addBlock(name);
   // Eerst de vullingen (liggen achter de lijnen), daarna de lijnen.
-  for (const f of st.res.fills) {
+  // Eén vulling met alle randen: gaten (bijv. tussen spijlen) worden zo eilanden en blijven open.
+  if (st.res.fills.length) {
     const bp = new HatchBoundaryPaths();
-    bp.addPolylineBoundary(new HatchPolylineBoundary(open(f.pts, true).map((p) => vertex(...T(p)))));
+    for (const f of st.res.fills) bp.addPolylineBoundary(new HatchPolylineBoundary(open(f.pts, true).map((p) => vertex(...T(p)))));
     b.addHatch(bp, pattern({ name: HatchPredefinedPatterns.SOLID }), { layerName: 'VULLING', trueColor: '16777215' });
   }
   for (const p of st.res.paths) {
@@ -176,7 +182,7 @@ function curve(p, closed) {
 function makeSvg() {
   const [x0, y0, x1, y1] = bounds(), u = $('unit').value, sc = scale(), m = 6, vw = x1 - x0 + 2 * m, vh = y1 - y0 + 2 * m, n3 = (v) => +v.toFixed(3);
   let g = '';
-  if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="' + fillColor() + '" stroke="none"/></g>';
+  if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="' + fillColor() + '" fill-rule="evenodd" stroke="none"/></g>';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
     const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
     if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="' + LAYERS[L][3] + '" stroke-width="' + LAYERS[L][1] + '" stroke-linecap="round" stroke-linejoin="round"/></g>';
@@ -187,7 +193,7 @@ function makePng() {
   const [x0, y0, x1, y1] = bounds(), k = 2, m = 8, c = document.createElement('canvas');
   c.width = Math.ceil((x1 - x0 + 2 * m) * k); c.height = Math.ceil((y1 - y0 + 2 * m) * k);
   const x = c.getContext('2d'); x.translate((m - x0) * k, (m - y0) * k); x.scale(k, k);
-  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true));
+  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd');
   x.lineCap = x.lineJoin = 'round';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1]; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
   return new Promise((r) => c.toBlob(r, 'image/png'));
@@ -251,14 +257,14 @@ function thumb() {
   const M = 240, k = M / Math.max(st.w, st.h), c = document.createElement('canvas');
   c.width = Math.round(st.w * k); c.height = Math.round(st.h * k);
   const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
-  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true)); x.lineCap = x.lineJoin = 'round';
+  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd'); x.lineCap = x.lineJoin = 'round';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = (L === 'OMTREK' ? 1.2 : 0.5) / k; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
-    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, photo, ai, thumb: t }));
+    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, photo, ai, thumb: t }));
     const keys = (await store('readonly', (s) => s.getAllKeys())).sort((a, b) => b - a);
     if (keys.length > MAX_RECENT) await store('readwrite', (s) => { for (const k of keys.slice(MAX_RECENT)) s.delete(k); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
@@ -285,7 +291,7 @@ async function restore(it) {
   try {
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode;
+    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1];
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
