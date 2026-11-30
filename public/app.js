@@ -14,7 +14,7 @@ const HINTS = {
 };
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur, kleur in SVG/PNG/scherm]
-const LAYERS = { OMTREK: [0.25, 2, 7, '#000'], HOOFDLIJNEN: [0.15, 0.8, 8, '#6b6b6b'], DETAILS: [0.13, 0.7, 8, '#6b6b6b'], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
+const LAYERS = { OMTREK: [0.18, 1.4, 7, '#000'], HOOFDLIJNEN: [0.13, 1, 7, '#000'], DETAILS: [0.09, 0.55, 8, '#8a8a8a'], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
@@ -106,7 +106,7 @@ function draw() {
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
   x.save(); x.translate(ox, oy); x.scale(s, s);
-  const SCREEN = { OMTREK: 1.6, HOOFDLIJNEN: .7, DETAILS: .6 }; // px op scherm
+  const SCREEN = { OMTREK: 1.2, HOOFDLIJNEN: .9, DETAILS: .5 }; // px op scherm
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd');
   x.lineJoin = x.lineCap = 'round';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
@@ -137,7 +137,7 @@ function refresh() {
   if (has) {
     const [x0, y0, x1, y1] = bounds(), sc = scale(), cnt = {};
     for (const p of st.res.paths) cnt[p.layer] = (cnt[p.layer] || 0) + 1;
-    $('stats').textContent = Object.entries(cnt).map(([l, n]) => fmt(n) + ' ' + l.toLowerCase()).join(' · ') + (st.res.fills.length ? ' · ' + st.res.fills.length + ' vulling' : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
+    $('stats').textContent = Object.entries(cnt).map(([l, n]) => fmt(n) + ' ' + l.toLowerCase()).join(' · ') + (st.res.fills.length ? ' · ' + st.res.fills.length + ' vulling' : '') + (st.res.edge ? ' · rand: ' + st.res.edge : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }

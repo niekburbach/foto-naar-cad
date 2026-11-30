@@ -14,20 +14,22 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   const cutout = mode === 'omtrek' || mode === 'omtrekdetail';
   const it = Math.round(smooth);
 
-  // Cutout: buitenvorm uit het objectmasker = zwarte buitenlijn(en), plus witte vulling (gaten blijven open).
-  let fills = [], outer = [], obj = null, near = null;
+  // Cutout: buitenvorm uit het objectmasker = dunne zwarte buitenlijn(en), plus witte vulling (gaten blijven open).
+  let fills = [], outer = [], obj = null, near = null, edgeFrom = '';
   if (cutout) {
+    const maxW = Math.max(3, Math.round(Math.max(w, h) * 0.006));
     // Doorzichtige AI-achtergrond? Dan is het masker direct bekend, met echte gaten. Anders uit de inkt.
     const am = alpha && alphaMask(alpha, w, h);
-    if (am) obj = am;
-    else obj = dilate(erode(objectMask(ink, w, h), w, h, 3), w, h, 3); // losse lijnen die uit de vorm steken weg
-    const maxW = Math.max(3, Math.round(Math.max(w, h) * 0.006));
-    const { band, width } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
+    if (am) {
+      // Vaak zit er een witte rand ("sticker") om de AI-lijn: die eraf, zodat de omtrek op de lijn zelf ligt.
+      obj = am; const halo = haloBand(edgeOf(obj, w, h), ink, obj, w, h, maxW);
+      for (let i = 0; i < n; i++) if (halo[i]) obj[i] = 0;
+      edgeFrom = 'transparant';
+    } else { obj = dilate(erode(objectMask(ink, w, h), w, h, 2), w, h, 2); edgeFrom = 'lijnen'; } // losse lijnen die uit de vorm steken weg
+    const { band } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
     near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
-    // Zonder alfa ligt de maskerrand aan de buitenkant van de AI-lijn: iets naar binnen schuiven.
-    const r = am ? 0 : Math.min(3, Math.round(width / 2)), objC = r ? erode(obj, w, h, r) : obj;
-    outer = contours(objC, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
-      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 1), true, it + 1), closed: true, layer: 'OMTREK' }));
+    outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
+      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 0.6), true, 1, 0.61), closed: true, layer: 'OMTREK' })); // licht gladmaken: bladpunten en kartels blijven
     fills = outer.map((p) => ({ pts: p.pts }));
   }
 
@@ -44,17 +46,17 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   raw = join(raw.filter((p) => p.length > 1), 5, 35).filter((p) => plen(p) >= minL);
 
   const big = Math.max(w, h) * 0.05;
-  // Bij Detailed + Cutout: dikke AI-lijnen (randen van bladeren, pot) als HOOFDLIJNEN, dunne arcering als DETAILS.
-  const fat = mode === 'omtrekdetail' ? erode(ink, w, h, 1) : null;
+  // Bij Cutout: dikke AI-lijnen (randen van bladeren, pot) als HOOFDLIJNEN, dunne arcering als DETAILS.
+  const fat = cutout ? erode(ink, w, h, 1) : null;
   const thick = (p) => { let c = 0; for (const [x, y] of p) c += fat[y * w + x]; return c * 2 > p.length; };
-  const layerOf = (p) => mode === 'omtrek' ? 'HOOFDLIJNEN' : mode === 'omtrekdetail' ? (thick(p) ? 'HOOFDLIJNEN' : 'DETAILS') : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
+  const layerOf = (p) => cutout ? (thick(p) ? 'HOOFDLIJNEN' : 'DETAILS') : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
   const paths = raw.map((p) => {
     const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
     let q = rdp(p, 0.8 + smooth * 0.2);
     q = rdp(smoothKeepCorners(q, closed, it + 1), 0.25);
     return { pts: q, closed, layer: layerOf(p) };
   });
-  return { paths: [...outer, ...paths], fills };
+  return { paths: [...outer, ...paths], fills, edge: edgeFrom };
 }
 
 // Masker uit de alfa (dekking): kleine spikkels weg, kleine gaatjes dicht, echte gaten blijven open.
@@ -150,6 +152,20 @@ function join(paths, gap, maxDeg) {
   return out;
 }
 
+// Witte rand tussen de doorzichtige achtergrond en de AI-lijn: vanaf de rand naar binnen door niet-inkt groeien (max maxK px).
+function haloBand(edge, ink, obj, w, h, maxK) {
+  const band = new Uint8Array(w * h); for (let i = 0; i < band.length; i++) band[i] = edge[i] && !ink[i] ? 1 : 0;
+  for (let k = 0; k < maxK; k++) {
+    const nb = band.slice(); let add = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!band[i] && obj[i] && !ink[i] && (band[i - 1] || band[i + 1] || band[i - w] || band[i + w])) { nb[i] = 1; add++; }
+    }
+    if (!add) break;
+    band.set(nb);
+  }
+  return band;
+}
 // Groei vanaf de omtrek naar binnen door de inkt, zolang de hele lijn nog meegroeit
 // (zo stopt het vanzelf aan de binnenkant van de buitenlijn). width = dikte van die lijn in px.
 function strokeBand(edge, ink, w, h, maxK = 40) {
@@ -182,6 +198,11 @@ function objectMask(ink, w, h) {
     let cnt = 0; for (let i = 0; i < obj.length; i++) cnt += obj[i];
     if (cnt >= obj.length * 0.01) break;
   }
+  // Grof dichten vult ook de open ruimtes tussen bladeren. Alleen kleine stukjes (lekjes door een kier)
+  // erbij houden; grote zakken tussen onderdelen blijven achtergrond.
+  const fine = objectMaskR(ink, w, h, 2), n = w * h, extra = new Uint8Array(n);
+  for (let i = 0; i < n; i++) extra[i] = obj[i] && !fine[i] ? 1 : 0;
+  regions(extra, w, h, 1, (px) => { if (px.length > n * 0.0015) for (const i of px) obj[i] = 0; });
   return obj;
 }
 function objectMaskR(ink, w, h, R) {
@@ -279,14 +300,14 @@ function chaikin(p, closed) {
   return o;
 }
 // Gladmaken zonder hoeken weg te ronden: knip bij knikken > 50 graden.
-function smoothKeepCorners(p, closed, iters) {
+function smoothKeepCorners(p, closed, iters, knik = .87) {
   if (!iters || p.length < 3) return p;
   const n = p.length, corner = (i) => {
     const a = p[i - 1] || (closed ? p[n - 2] : null), b = p[i], c = p[i + 1] || (closed ? p[1] : null);
     if (!a || !c) return true;
     const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
     if (!lu || !lv) return false;
-    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) > .87; // knik > 50 graden blijft scherp
+    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) > knik; // knik groter dan dit (standaard 50 graden) blijft scherp
   };
   const cuts = [0]; for (let i = 1; i < n - 1; i++) if (corner(i)) cuts.push(i); cuts.push(n - 1);
   if (closed && cuts.length === 2 && !corner(0)) { let q = p; for (let k = 0; k < iters; k++) q = chaikin(q, true); return q; }
