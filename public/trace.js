@@ -14,50 +14,94 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   const cutout = mode === 'omtrek' || mode === 'omtrekdetail';
   const it = Math.round(smooth);
 
-  // Cutout: buitenvorm uit het objectmasker = enige dikke lijn, plus witte vulling.
+  // Cutout: buitenvorm uit het objectmasker = enige zwarte buitenlijn, plus witte vulling.
   let fills = [], outer = [], obj = null, near = null;
   if (cutout) {
     obj = objectMask(ink, w, h);
-    const edge = new Uint8Array(n);
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (obj[i] && (!obj[i - 1] || !obj[i + 1] || !obj[i - w] || !obj[i + w])) edge[i] = 1;
-    }
-    near = strokeBand(edge, ink, w, h); // de dikke buitenlijn zelf: daar geen dunne lijnen dubbel tekenen
+    const { band, width } = strokeBand(edgeOf(obj, w, h), ink, w, h);
+    near = dilate(band, w, h, 3); // de buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
+    // Contour op het midden van de AI-buitenlijn leggen: masker nog een halve lijndikte krimpen.
+    const r = Math.round(width / 2), objC = r ? erode(obj, w, h, r) : obj;
+    const edge = edgeOf(objC, w, h);
     thin(edge, w, h);
     const minArea = n * 0.0004;
     outer = trace(edge, w).filter((p) => p.length > 8 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1] && Math.abs(area(p)) > minArea)
-      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 0.8), true, it), closed: true, layer: 'OMTREK' }));
+      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 1.2), true, it + 1), closed: true, layer: 'OMTREK' }));
     fills = outer.map((p) => ({ pts: p.pts }));
   }
 
-  const skel = ink.slice();
+  // Kiertjes van 1-2 px in de inkt dichten, dan middellijnen.
+  const skel = erode(dilate(ink, w, h, 1), w, h, 1);
   thin(skel, w, h);
-  const minL = Math.max(3, mode === 'detail' || mode === 'omtrekdetail' ? minlen * 0.5 : minlen);
-  let raw = trace(skel, w);
+  const minL = Math.max(3, minlen * ({ detail: 0.5, omtrekdetail: 0.5, omtrek: 1.5 }[mode] || 1));
+  let raw = trace(skel, w, true);
   if (cutout) { // alleen binnen het onderwerp en niet bovenop de omtrek
     const keep = ([x, y]) => obj[y * w + x] && !near[y * w + x], cut = [];
     for (const p of raw) { let run = []; for (const q of p) { if (keep(q)) run.push(q); else { if (run.length) cut.push(run); run = []; } } if (run.length) cut.push(run); }
     raw = cut;
   }
-  raw = raw.filter((p) => p.length > 1 && plen(p) >= minL);
+  raw = join(raw.filter((p) => p.length > 1), 5, 35).filter((p) => plen(p) >= minL);
 
   const big = Math.max(w, h) * 0.05;
   const layerOf = (p) => mode === 'omtrek' ? 'HOOFDLIJNEN' : mode === 'lijnen' && plen(p) >= big ? 'HOOFDLIJNEN' : 'DETAILS';
   const paths = raw.map((p) => {
     const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
-    let q = rdp(p, 0.6 + smooth * 0.4);
-    q = rdp(smoothKeepCorners(q, closed, it), 0.25);
+    let q = rdp(p, 0.8 + smooth * 0.2);
+    q = rdp(smoothKeepCorners(q, closed, it + 1), 0.25);
     return { pts: q, closed, layer: layerOf(p) };
   });
   return { paths: [...outer, ...paths], fills };
 }
 
+function edgeOf(obj, w, h) {
+  const e = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    if (obj[i] && (!obj[i - 1] || !obj[i + 1] || !obj[i - w] || !obj[i + w])) e[i] = 1;
+  }
+  return e;
+}
+const erode = (a, w, h, r) => dilate(a.map((v) => (v ? 0 : 1)), w, h, r).map((v) => (v ? 0 : 1));
+
+// Losse stukken lijn aan elkaar knopen als hun uiteinden dicht bij elkaar liggen
+// en ongeveer dezelfde kant op wijzen (de middellijn breekt bij elke aftakking).
+function join(paths, gap, maxDeg) {
+  const cos = Math.cos(maxDeg * Math.PI / 180), K = 6, cell = gap * 2, grid = new Map();
+  const closed = (p) => p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const outEnd = (p) => unit(p[Math.max(0, p.length - 1 - K)], p.at(-1)); // richting naar buiten bij het eind
+  const outStart = (p) => unit(p[Math.min(p.length - 1, K)], p[0]);
+  const key = (x, y) => ((x / cell) | 0) + ',' + ((y / cell) | 0);
+  paths.forEach((p, i) => { if (closed(p)) return; for (const e of [0, 1]) { const q = e ? p.at(-1) : p[0], k = key(q[0], q[1]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([i, e]); } });
+  const used = new Uint8Array(paths.length), out = [];
+  const next = (p) => {
+    const t = p.at(-1), d = outEnd(p), cx = (t[0] / cell) | 0, cy = (t[1] / cell) | 0; let best = null, bs = Infinity;
+    for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) for (const [j, e] of grid.get(gx + ',' + gy) || []) {
+      if (used[j]) continue;
+      const q = paths[j], s = e ? q.at(-1) : q[0], dist = Math.hypot(s[0] - t[0], s[1] - t[1]); if (dist > gap) continue;
+      const dj = e ? outEnd(q) : outStart(q), dot = -(d[0] * dj[0] + d[1] * dj[1]); if (dot < cos) continue;
+      if (dist > 1.5) { const c = unit(t, s); if (c[0] * d[0] + c[1] * d[1] < cos) continue; }
+      const sc = dist + (1 - dot) * 10; if (sc < bs) { bs = sc; best = [j, e]; }
+    }
+    return best;
+  };
+  for (let i = 0; i < paths.length; i++) {
+    if (used[i]) continue; used[i] = 1;
+    let p = paths[i];
+    if (!closed(p)) for (let side = 0; side < 2; side++) {
+      for (let nx; (nx = next(p));) { used[nx[0]] = 1; const q = paths[nx[0]]; p = p.concat(nx[1] ? q.slice().reverse() : q); }
+      p = p.slice().reverse();
+    }
+    out.push(p);
+  }
+  return out;
+}
+
 // Groei vanaf de omtrek naar binnen door de inkt, zolang de hele lijn nog meegroeit
-// (zo stopt het vanzelf aan de binnenkant van de dikke buitenlijn), plus 2 px marge.
+// (zo stopt het vanzelf aan de binnenkant van de buitenlijn). width = dikte van die lijn in px.
 function strokeBand(edge, ink, w, h) {
-  let band = edge.slice(), m = 0; for (const v of edge) m += v;
-  for (let k = 0; k < 40; k++) {
+  let band = edge.slice(), m = 0, k = 0; for (const v of edge) m += v;
+  for (; k < 40; k++) {
     const nb = band.slice(); let add = 0;
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
@@ -66,7 +110,7 @@ function strokeBand(edge, ink, w, h) {
     if (add < m * 0.3) break;
     band = nb;
   }
-  return dilate(band, w, h, 2);
+  return { band, width: k + 1 };
 }
 function clearBorder(E, w, h) {
   for (let x = 0; x < w; x++) { E[x] = 0; E[(h - 1) * w + x] = 0; }
@@ -139,11 +183,12 @@ export function thin(E, w, h) {
   }
   return E;
 }
-function trace(E, w) {
+function trace(E, w, split = false) {
   const N = [-w, 1, w, -1, -w + 1, w + 1, w - 1, -w - 1], vis = new Uint8Array(E.length), paths = [];
   const deg = (i) => { let d = 0; for (const o of N) d += E[i + o]; return d; };
   const step = (c) => { for (const o of N) { const q = c + o; if (E[q] && !vis[q]) return q; } return -1; };
-  const run = (s) => { const p = []; let c = s; for (let nx; (nx = step(c)) >= 0; c = nx) { vis[nx] = 1; p.push(nx); } return p; };
+  // Stop op een kruispunt (3+ buren): daar beslist join() later welke stukken bij elkaar horen.
+  const run = (s) => { const p = []; let c = s; for (let nx; (nx = step(c)) >= 0; c = nx) { vis[nx] = 1; p.push(nx); if (split && deg(nx) >= 3) break; } return p; };
   // Vanaf s eerst de ene kant op, dan de andere kant op (start kan midden op een lijn liggen).
   const walk = (s) => {
     vis[s] = 1;
@@ -176,7 +221,7 @@ function chaikin(p, closed) {
   if (closed) o.push(o[0]); else o.push(p[n]);
   return o;
 }
-// Gladmaken zonder hoeken weg te ronden: knip bij knikken > 35 graden.
+// Gladmaken zonder hoeken weg te ronden: knip bij knikken > 50 graden.
 function smoothKeepCorners(p, closed, iters) {
   if (!iters || p.length < 3) return p;
   const n = p.length, corner = (i) => {
@@ -184,7 +229,7 @@ function smoothKeepCorners(p, closed, iters) {
     if (!a || !c) return true;
     const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
     if (!lu || !lv) return false;
-    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) > .61;
+    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv)))) > .87; // knik > 50 graden blijft scherp
   };
   const cuts = [0]; for (let i = 1; i < n - 1; i++) if (corner(i)) cuts.push(i); cuts.push(n - 1);
   if (closed && cuts.length === 2 && !corner(0)) { let q = p; for (let k = 0; k < iters; k++) q = chaikin(q, true); return q; }

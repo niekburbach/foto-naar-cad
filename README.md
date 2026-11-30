@@ -11,7 +11,7 @@ Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-
    - Detailed + Cutout (`omtrekdetail`): alleen het onderwerp, met fijne details binnenin. Meta Muse Image Edit
    Lukt een model niet, dan probeert de server Seedream 5.5 als reserve.
 3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening en, bij Cutout, de vorm van het onderwerp:
-   - Cutout: OMTREK (dikke buitenrand, 0,35 mm), VULLING (wit vlak achter het onderwerp) en dunne lijnen binnenin: HOOFDLIJNEN (0,18 mm) of, met Detailed, DETAILS (0,13 mm)
+   - Cutout: OMTREK (zwarte buitenrand, 0,25 mm), VULLING (wit vlak achter het onderwerp) en dunne grijze lijnen binnenin: HOOFDLIJNEN (0,15 mm) of, met Detailed, DETAILS (0,13 mm)
    - Zonder Cutout: HOOFDLIJNEN en DETAILS, zonder vulling
 4. Downloaden als DXF-blok, SVG of transparante PNG.
 

@@ -9,12 +9,12 @@ const MAXD = 1600;
 const HINTS = {
   lijnen: 'Hele foto als strakke lijntekening, zonder vulling.',
   detail: 'Hele foto met veel fijne, dunne lijnen: textuur, ornamenten en patronen.',
-  omtrek: 'Alleen het onderwerp, achtergrond weg: dikke buitenrand, witte vulling en dunne lijnen binnenin.',
-  omtrekdetail: 'Alleen het onderwerp, met dikke buitenrand, witte vulling en veel fijne details binnenin.',
+  omtrek: 'Alleen het onderwerp, achtergrond weg: zwarte buitenrand, witte vulling en dunne grijze lijnen binnenin.',
+  omtrekdetail: 'Alleen het onderwerp, met zwarte buitenrand, witte vulling en veel fijne grijze details binnenin.',
 };
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
-// Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur]
-const LAYERS = { OMTREK: [0.35, 2.2, 7], HOOFDLIJNEN: [0.18, 1.1, 7], DETAILS: [0.13, 0.6, 8], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
+// Laag: [lijndikte in mm (DXF), lijndikte in SVG/PNG, ACI-kleur, kleur in SVG/PNG/scherm]
+const LAYERS = { OMTREK: [0.25, 2, 7, '#000'], HOOFDLIJNEN: [0.15, 0.8, 8, '#6b6b6b'], DETAILS: [0.13, 0.7, 8, '#6b6b6b'], VULLING: [0, 0, 7], FOTO_BLOK: [0, 0, 7] };
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
@@ -94,25 +94,23 @@ const cv = $('cv');
 function draw() {
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!r.width) return;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-  const x = cv.getContext('2d'), ink = getComputedStyle(document.body).color, W = r.width, H = r.height;
+  const x = cv.getContext('2d'), W = r.width, H = r.height;
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
-  x.strokeStyle = ink; x.globalAlpha = .08; x.lineWidth = 1; x.beginPath();
-  for (let g = .5; g < W; g += 24) { x.moveTo(g, 0); x.lineTo(g, H); } for (let g = .5; g < H; g += 24) { x.moveTo(0, g); x.lineTo(W, g); } x.stroke(); x.globalAlpha = 1;
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
   const iw = st.view === 'vec' ? st.w : img?.width, ih = st.view === 'vec' ? st.h : img?.height; if (!iw) return;
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
   x.save(); x.translate(ox, oy); x.scale(s, s);
-  const SCREEN = { OMTREK: 2.4, HOOFDLIJNEN: 1.1, DETAILS: .7 }; // px op scherm
+  const SCREEN = { OMTREK: 1.6, HOOFDLIJNEN: .7, DETAILS: .6 }; // px op scherm
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true));
-  x.lineJoin = x.lineCap = 'round'; x.strokeStyle = '#111';
+  x.lineJoin = x.lineCap = 'round';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
     const ps = st.res.paths.filter((p) => p.layer === L); if (!ps.length) continue;
-    x.lineWidth = SCREEN[L] / s; x.stroke(toPath2D(ps));
+    x.lineWidth = SCREEN[L] / s; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps));
   }
   x.restore();
   const [bx, by] = basePx(), px = ox + bx * s, py = oy + by * s;
-  x.strokeStyle = '#e0352b'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 9, py); x.lineTo(px + 9, py); x.moveTo(px, py - 9); x.lineTo(px, py + 9); x.stroke(); x.beginPath(); x.arc(px, py, 4, 0, 7); x.stroke();
+  x.strokeStyle = '#e0352b'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px - 6, py); x.lineTo(px + 6, py); x.moveTo(px, py - 6); x.lineTo(px, py + 6); x.stroke(); x.beginPath(); x.arc(px, py, 3, 0, 7); x.stroke();
 }
 const ro = new ResizeObserver(draw); ro.observe(cv);
 function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, close || p.closed)).join('')); }
@@ -171,7 +169,7 @@ function makeSvg() {
   if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="' + fillColor() + '" stroke="none"/></g>';
   for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) {
     const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
-    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="#000" stroke-width="' + LAYERS[L][1] + '" stroke-linecap="round" stroke-linejoin="round"/></g>';
+    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="' + LAYERS[L][3] + '" stroke-width="' + LAYERS[L][1] + '" stroke-linecap="round" stroke-linejoin="round"/></g>';
   }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + n3(vw * sc) + u + '" height="' + n3(vh * sc) + u + '" viewBox="' + n3(x0 - m) + ' ' + n3(y0 - m) + ' ' + n3(vw) + ' ' + n3(vh) + '">' + g + '</svg>\n';
 }
@@ -180,8 +178,8 @@ function makePng() {
   c.width = Math.ceil((x1 - x0 + 2 * m) * k); c.height = Math.ceil((y1 - y0 + 2 * m) * k);
   const x = c.getContext('2d'); x.translate((m - x0) * k, (m - y0) * k); x.scale(k, k);
   x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true));
-  x.strokeStyle = '#000'; x.lineCap = x.lineJoin = 'round';
-  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1]; x.stroke(toPath2D(ps)); } }
+  x.lineCap = x.lineJoin = 'round';
+  for (const L of ['DETAILS', 'HOOFDLIJNEN', 'OMTREK']) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = LAYERS[L][1]; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps)); } }
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
