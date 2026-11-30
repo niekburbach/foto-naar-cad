@@ -23,7 +23,7 @@ fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsC
 function pickFile(f) {
   if (!f) return;
   if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return msg('Kies een PNG- of JPG-bestand.', true);
-  if (f.size > 10 * 1024 * 1024) return msg('Deze foto is groter dan 10 MB.', true);
+  if (f.size > 20 * 1024 * 1024) return msg('Deze foto is groter dan 20 MB.', true);
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
@@ -42,14 +42,15 @@ function prepare(im) {
   const pad = 1.06; // een beetje marge zodat het onderwerp los van de rand staat
   let W = im.width * pad, H = im.height * pad;
   if (W / H < t) W = H * t; else H = W / t;
-  const s = Math.min(1, 2048 / Math.max(W, H)), c = document.createElement('canvas');
+  const s = Math.min(1, 8000 / Math.max(W, H)), c = document.createElement('canvas'); // volle resolutie naar de AI; alleen absurd grote foto's (> 8000 px) verkleinen
   c.width = Math.round(W * s); c.height = Math.round(H * s);
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s);
   st.prepared = c; // dezelfde uitsnede als de AI-tekening: voor de schuifvergelijking
   st.ratio = Object.keys(RS).find((k) => RS[k] === t); // het AI-model tekent in deze verhouding
   st.rect = [(c.width - im.width * s) / 2 / c.width, (c.height - im.height * s) / 2 / c.height, im.width * s / c.width, im.height * s / c.height]; // waar de echte foto zit (zonder witruimte)
-  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+  const enc = (q) => new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
+  return enc(0.95).then((b) => (b.size > 19.5 * 1024 * 1024 ? enc(0.85) : b)); // blijft onder de 20 MB-grens van de server
 }
 
 /* ---------- AI-omzetting ---------- */

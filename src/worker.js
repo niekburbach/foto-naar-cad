@@ -4,7 +4,7 @@
 // De API-sleutel staat alleen hier op de server (secret WAVESPEED_API_KEY).
 
 const API = 'https://api.wavespeed.ai/api/v3';
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 20 * 1024 * 1024;
 
 // De AI-tekening moet al zo goed als het eindresultaat zijn: schone lijnen, geen schaduw. Dan hoeft de browser alleen over te trekken.
 const NO_TONE = 'No shading, no shadows, no hatching or cross-hatching to show darkness, no stippling, no grey tones, no pencil or charcoal texture, no gradients, no filled black areas.';
@@ -56,7 +56,7 @@ async function convert(request, env) {
   const ratio = RATIOS.includes(form.get('ratio')) ? form.get('ratio') : '';
   if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
-  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 10 MB.');
+  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
 
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
 
