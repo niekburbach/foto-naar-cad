@@ -40,7 +40,7 @@ export default {
 async function convert(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
   if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  const form = await request.formData();
+  const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
   const file = form.get('photo');
   const mode = PROMPTS[form.get('mode')] ? form.get('mode') : 'omtrek';
   if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
