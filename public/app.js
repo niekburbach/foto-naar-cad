@@ -1,7 +1,7 @@
 // Foto naar CAD-blok, front-end.
 // 1. foto klaarmaken (verhouding + witruimte)  2. /api/convert: AI maakt lijntekening
 // 3. trace.js: lijntekening -> vectoren (lagen, vulling)  4. export DXF / SVG / PNG.
-import { vectorize, outlineTrace } from './trace.js';
+import { vectorize } from './trace.js';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -14,8 +14,8 @@ const HINTS = {
 };
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [DXF-lijndikte in honderdsten mm (0 = haarlijn, -3 = standaard), dikte in SVG/PNG, ACI-kleur, kleur]
-const LAYERS = { OMTREK: [30, 2, 7, '#000'], LIJNEN: [0, 1, 8, '#444'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
-const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { ink: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
+const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [9, 0.5, 8, '#000'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
+const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
 
 fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsCode; $('codeRow').hidden = !c.needsCode; }).catch(() => {});
 
@@ -27,7 +27,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { ink: [], fills: [] }; st.lines = null; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); });
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); });
   $('go').disabled = false;
   msg('');
 }
@@ -63,7 +63,7 @@ async function convert() {
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     const aiBlob = await r.blob(); st.ai = await loadImage(aiBlob); st.resultMode = st.mode;
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
-    if (st.res.ink.length) { msg('Klaar. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
+    if (st.res.paths.length) { msg('Klaar. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; }
@@ -79,18 +79,14 @@ function analyse() {
 }
 function vectorizeNow() {
   if (!st.gray) return;
-  // Scherm, SVG, PNG en "DXF gevuld": de AI-lijnen als gevulde vlakken overgetrokken.
-  st.res = outlineTrace(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, speck: +$('minlen').value, smooth: +$('smooth').value });
-  st.lines = null;
+  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: +$('minlen').value, smooth: +$('smooth').value });
   refresh();
 }
-// Alleen voor "DXF lijnen": middellijnen met een lijndikte per laag (pas berekend als je erom vraagt).
-const lines = () => (st.lines ||= vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: +$('minlen').value, smooth: +$('smooth').value }));
 
 /* ---------- maat en basispunt ---------- */
 function bounds() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const { pts } of [...st.res.ink, ...st.res.fills]) for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  for (const { pts } of [...st.res.paths, ...st.res.fills]) for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
   return x0 === Infinity ? [0, 0, st.w, st.h] : [x0, y0, x1, y1];
 }
 function basePx() { const [x0, y0, x1, y1] = bounds(), b = $('base').value; return b === 'bl' ? [x0, y1] : b === 'bc' ? [(x0 + x1) / 2, y1] : [(x0 + x1) / 2, (y0 + y1) / 2]; }
@@ -127,27 +123,35 @@ function drawSvg(left, top, width, height, s, cmp) {
   Object.assign(svg.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px', clipPath: cmp ? 'inset(0 0 0 ' + st.split * 100 + '%)' : '' });
   if (svgFor !== st.res) { // paden alleen opnieuw opbouwen als de tekening veranderd is (niet bij elke schuifbeweging)
     svgFor = st.res; svg.setAttribute('viewBox', '0 0 ' + st.w + ' ' + st.h);
-    svg.innerHTML = shapesSvg() + '<path id="mk" fill="none" stroke="#e0352b" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';
+    svg.innerHTML = linesSvg(hair()) + '<path id="mk" fill="none" stroke="#e0352b" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';
   }
   const [bx, by] = basePx(), m = 6 / s, c = 3 / s; // basispunt: kruisje van 12 px op het scherm
   svg.querySelector('#mk').setAttribute('d', cmp ? '' : 'M' + (bx - m) + ' ' + by + 'H' + (bx + m) + 'M' + bx + ' ' + (by - m) + 'V' + (by + m) + 'M' + (bx + c) + ' ' + by + 'a' + c + ' ' + c + ' 0 1 0 ' + (-2 * c) + ' 0a' + c + ' ' + c + ' 0 1 0 ' + 2 * c + ' 0');
 }
 // Browserzoom verandert de pixeldichtheid: foto/AI-weergave dan opnieuw scherp tekenen.
-(function watchDpr() { matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)').addEventListener('change', () => { draw(); watchDpr(); }, { once: true }); })();
-// Witte vulling van het onderwerp, daarop de zwarte lijnvlakken (dikte zoals de AI tekende).
-const shapesSvg = () => (st.res.fills.length ? '<path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="#fff" fill-rule="evenodd"/>' : '')
-  + (st.res.ink.length ? '<path d="' + st.res.ink.map((f) => curve(f.pts, true)).join('') + '" fill="#000" fill-rule="evenodd"/>' : '');
-function paintShapes(x) { x.fillStyle = '#fff'; x.fill(toPath2D(st.res.fills, true), 'evenodd'); x.fillStyle = '#000'; x.fill(toPath2D(st.res.ink, true), 'evenodd'); }
+(function watchDpr() { matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)').addEventListener('change', () => { svgFor = null; draw(); watchDpr(); }, { once: true }); })();
+// Haarlijn binnenin: 1 schermpixel. Op een gewoon scherm (geen retina) kan dat niet dunner dan de
+// buitenrand van 1 px, dus dan grijs zodat de zwarte buitenrand sterker blijft.
+const hair = () => ((window.devicePixelRatio || 1) >= 1.5 ? [0.5, '#000'] : [1, '#666']);
+// Witte vulling, daarop haarlijnen binnenin en de buitenrand (1 px). Breedtes blijven gelijk bij zoomen.
+const linesSvg = ([hw, hc]) => (st.res.fills.length ? '<path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="#fff" fill-rule="evenodd"/>' : '')
+  + ['LIJNEN', 'OMTREK'].map((L) => { const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join(''); return d ? '<path d="' + d + '" fill="none" stroke="' + (L === 'OMTREK' ? '#000' : hc) + '" stroke-width="' + (L === 'OMTREK' ? 1 : hw) + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>' : ''; }).join('');
+// Voor PNG en voorbeeldje: omtrek en haarlijn in pixels van het bestand (u = 1 bestandspixel in tekeningeenheden).
+function paintLines(x, u, omtrekPx, hairPx, hairColor) {
+  x.fillStyle = '#fff'; x.fill(toPath2D(st.res.fills, true), 'evenodd'); x.lineCap = x.lineJoin = 'round';
+  for (const [L, wpx, col] of [['LIJNEN', hairPx, hairColor], ['OMTREK', omtrekPx, '#000']]) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = wpx * u; x.strokeStyle = col; x.stroke(toPath2D(ps)); } }
+}
 const ro = new ResizeObserver(draw); ro.observe(cv);
 function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, close || p.closed)).join('')); }
 
 const fmt = (n) => n.toLocaleString('nl-NL', { maximumFractionDigits: 1 });
 function refresh() {
   $('minlenOut').textContent = $('minlen').value + ' px'; $('smoothOut').textContent = $('smooth').value;
-  const has = st.res.ink.length > 0;['dDxf', 'dDxfL', 'dSvg', 'dPng'].forEach((id) => { $(id).disabled = !has; });
+  const has = st.res.paths.length > 0;['dDxf', 'dDxfL', 'dSvg', 'dPng'].forEach((id) => { $(id).disabled = !has; });
   if (has) {
-    const [x0, y0, x1, y1] = bounds(), sc = scale();
-    $('stats').textContent = fmt(st.res.ink.length) + ' lijnvlakken' + (st.res.fills.length ? ' · ' + st.res.fills.length + ' vulling' : '') + (st.res.edge ? ' · rand: ' + st.res.edge : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
+    const [x0, y0, x1, y1] = bounds(), sc = scale(), cnt = {};
+    for (const p of st.res.paths) cnt[p.layer] = (cnt[p.layer] || 0) + 1;
+    $('stats').textContent = Object.entries(cnt).map(([l, n]) => fmt(n) + ' ' + l.toLowerCase()).join(' · ') + (st.res.fills.length ? ' · ' + st.res.fills.length + ' vulling' : '') + (st.res.edge ? ' · rand: ' + st.res.edge : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
@@ -163,18 +167,9 @@ function makeDxf(kind) {
   const poly = (pts) => open(pts, true).map((p) => vertex(...T(p)));
   const fillHatch = (b, list, layerName, trueColor) => { if (!list.length) return; const bp = new HatchBoundaryPaths(); for (const f of list) bp.addPolylineBoundary(new HatchPolylineBoundary(poly(f.pts))); b.addHatch(bp, pattern({ name: HatchPredefinedPatterns.SOLID }), { layerName, trueColor }); };
   dxf.setUnits({ mm: Units.Millimeters, cm: Units.Centimeters, m: Units.Meters }[$('unit').value]);
-  if (kind === 'gevuld') { // zoals op het scherm: witte vulling, daarop de lijnen als zwarte vlakken (+ haarlijn-randen)
-    const used = new Set(['FOTO_BLOK', 'LIJNEN', ...(st.res.fills.length ? ['VULLING'] : [])]);
-    for (const L of used) dxf.addLayer(L, LAYERS[L][2], 'Continuous');
-    const b = dxf.addBlock(name);
-    fillHatch(b, st.res.fills, 'VULLING', '16777215');
-    fillHatch(b, st.res.ink, 'LIJNEN', '0');
-    for (const f of st.res.ink) b.addLWPolyline(open(f.pts, true).map((q) => ({ point: { x: T(q)[0], y: T(q)[1] } })), { flags: LWPolylineFlags.Closed, layerName: 'LIJNEN' });
-    dxf.addInsert(name, point3d(0, 0, 0), { layerName: 'FOTO_BLOK' });
-    return lineweights(dxf.stringify(), used);
-  }
-  const res = lines();
-  dxf.setUnits({ mm: Units.Millimeters, cm: Units.Centimeters, m: Units.Meters }[$('unit').value]);
+  const res = st.res, [x0, , x1] = bounds();
+  // "gevuld": buitenrand als gevulde band (polylijn met vaste breedte, 0,2% van de blokbreedte), zodat hij ook zonder lijndikte-weergave dik is.
+  const band = kind === 'gevuld' ? (x1 - x0) * scale() * 0.002 : 0;
   const used = new Set(['FOTO_BLOK', ...res.paths.map((p) => p.layer), ...(res.fills.length ? ['VULLING'] : [])]);
   for (const L of used) dxf.addLayer(L, LAYERS[L][2], 'Continuous');
   const b = dxf.addBlock(name);
@@ -182,7 +177,7 @@ function makeDxf(kind) {
   // Eén vulling met alle randen: gaten (bijv. tussen spijlen) worden zo eilanden en blijven open.
   fillHatch(b, res.fills, 'VULLING', '16777215');
   for (const p of res.paths) {
-    b.addLWPolyline(open(p.pts, p.closed).map((q) => ({ point: { x: T(q)[0], y: T(q)[1] } })), { flags: p.closed ? LWPolylineFlags.Closed : LWPolylineFlags.None, layerName: p.layer });
+    b.addLWPolyline(open(p.pts, p.closed).map((q) => ({ point: { x: T(q)[0], y: T(q)[1] } })), { flags: p.closed ? LWPolylineFlags.Closed : LWPolylineFlags.None, layerName: p.layer, ...(band && p.layer === 'OMTREK' && { constantWidth: band }) });
   }
   dxf.addInsert(name, point3d(0, 0, 0), { layerName: 'FOTO_BLOK' });
   return lineweights(dxf.stringify(), used);
@@ -205,14 +200,17 @@ function makeSvg() {
   const [x0, y0, x1, y1] = bounds(), u = $('unit').value, sc = scale(), m = 6, vw = x1 - x0 + 2 * m, vh = y1 - y0 + 2 * m, n3 = (v) => +v.toFixed(3);
   let g = '';
   if (st.res.fills.length) g += '<g id="VULLING"><path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="#fff" fill-rule="evenodd"/></g>';
-  if (st.res.ink.length) g += '<g id="LIJNEN"><path d="' + st.res.ink.map((f) => curve(f.pts, true)).join('') + '" fill="#000" fill-rule="evenodd"/></g>';
+  for (const L of ['LIJNEN', 'OMTREK']) {
+    const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
+    if (d) g += '<g id="' + L + '"><path d="' + d + '" fill="none" stroke="#000" stroke-width="' + LAYERS[L][1] + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + n3(vw * sc) + u + '" height="' + n3(vh * sc) + u + '" viewBox="' + n3(x0 - m) + ' ' + n3(y0 - m) + ' ' + n3(vw) + ' ' + n3(vh) + '">' + g + '</svg>\n';
 }
 function makePng() {
   const [x0, y0, x1, y1] = bounds(), k = 2, m = 8, c = document.createElement('canvas');
   c.width = Math.ceil((x1 - x0 + 2 * m) * k); c.height = Math.ceil((y1 - y0 + 2 * m) * k);
   const x = c.getContext('2d'); x.translate((m - x0) * k, (m - y0) * k); x.scale(k, k);
-  paintShapes(x);
+  paintLines(x, 1 / k, 2, 1, '#000'); // bestand op 2x: buitenrand 2 px, haarlijn 1 px
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
@@ -275,7 +273,7 @@ function thumb() {
   const M = 240, k = M / Math.max(st.w, st.h), c = document.createElement('canvas');
   c.width = Math.round(st.w * k); c.height = Math.round(st.h * k);
   const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
-  paintShapes(x);
+  paintLines(x, 1 / k, 1.2, 0.6, '#666');
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 async function saveRecent(photo, ai) {

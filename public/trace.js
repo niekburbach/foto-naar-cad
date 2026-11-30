@@ -7,7 +7,7 @@
 
 export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.25, alpha = null } = {}) {
   const n = w * h, ink = new Uint8Array(n);
-  for (let i = 0; i < n; i++) ink[i] = gray[i] < 165 ? 1 : 0;
+  for (let i = 0; i < n; i++) ink[i] = gray[i] < 200 ? 1 : 0; // ruime drempel: ook lichte, dunne haarlijnen tellen mee
   clearBorder(ink, w, h);
   const cutout = mode === 'omtrek' || mode === 'omtrekdetail';
   const it = Math.round(smooth);
@@ -27,7 +27,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
     const { band } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
     near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
     outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
-      .map((p) => ({ pts: smoothKeepCorners(rdp(p, 0.6), true, 1, 0.61), closed: true, layer: 'OMTREK' })); // licht gladmaken: bladpunten en kartels blijven
+      .map((p) => ({ pts: rdp(smoothKeepCorners(rdp(p, 0.5), true, 2, 0.7), 0.25), closed: true, layer: 'OMTREK' })); // veel korte rechte stukjes: vloeiend, bladpunten (> 40 graden) blijven scherp
     fills = outer.map((p) => ({ pts: p.pts }));
   }
 
@@ -45,78 +45,11 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
 
   const paths = raw.map((p) => {
     const closed = p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(-1)[1];
-    let q = rdp(p, 0.8 + smooth * 0.2);
-    q = rdp(smoothKeepCorners(q, closed, it + 1), 0.25);
+    let q = rdp(p, 0.4 + smooth * 0.05);
+    q = rdp(smoothKeepCorners(q, closed, Math.max(1, it), 0.7), 0.25); // korte rechte stukjes, knikken > 40 graden blijven
     return { pts: q, closed, layer: 'LIJNEN' }; // alle lijnen binnen de rand: één haarlijn-dikte
   });
   return { paths: [...outer, ...paths], fills, edge: edgeFrom };
-}
-
-// ===== Overtrekken als vlakken (zoals de AI tekende) =====
-// Elke zwarte lijn uit de AI-tekening wordt als gevuld vlak overgetrokken: de lijn houdt precies
-// de dikte, spitse uiteinden en aansluitingen van de tekening. Rand op subpixel-niveau (marching squares).
-// outlineTrace(...) -> { ink: [{pts}], fills: [{pts}], edge }   (ink = zwarte vlakken, fills = wit onderwerp)
-export function outlineTrace(gray, w, h, { mode = 'omtrek', speck = 16, smooth = 2, alpha = null } = {}) {
-  const n = w * h, T = 200, cutout = mode === 'omtrek' || mode === 'omtrekdetail', ink = new Uint8Array(n); // ruime drempel: ook lichte, dunne haarlijnen tellen mee
-  for (let i = 0; i < n; i++) ink[i] = gray[i] < T ? 1 : 0;
-  let obj = null, edge = '';
-  if (cutout) {
-    const maxW = Math.max(3, Math.round(Math.max(w, h) * 0.006)), am = alpha && alphaMask(alpha, w, h);
-    if (am) { // witte "sticker"-rand om de AI-lijn eraf: de vulling eindigt onder de buitenlijn
-      obj = am; const halo = haloBand(edgeOf(obj, w, h), ink, obj, w, h, maxW);
-      for (let i = 0; i < n; i++) if (halo[i]) obj[i] = 0;
-      edge = 'transparant';
-    } else { const ic = ink.slice(); clearBorder(ic, w, h); obj = dilate(erode(objectMask(ic, w, h), w, h, 2), w, h, 2); edge = 'lijnen'; }
-    const keep = dilate(obj, w, h, 2); for (let i = 0; i < n; i++) if (!keep[i]) ink[i] = 0; // niets buiten het onderwerp
-  }
-  regions(ink, w, h, 1, (px) => { if (px.length < speck / 2) for (const i of px) ink[i] = 0; }); // losse vlekjes weg (schuif = 2x de vlekgrootte in px)
-  // Op de grijswaarden overtrekken (vloeiende rand), maar weggehaalde vlekjes tellen als wit.
-  const f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = gray[i] < T && !ink[i] ? 255 : gray[i];
-  const it = Math.max(0, Math.round(smooth / 2));
-  const shape = (p) => smoothKeepCorners(rdp(p, 0.3), true, it, 0.7);
-  const inkLoops = march(f, w, h, T).filter((p) => p.length > 3 && Math.abs(area(p)) > 1.5).map((p) => ({ pts: shape(p) }));
-  const fills = cutout ? contours(erode(obj, w, h, 1), w, h).filter((p) => Math.abs(area(p)) > n * 0.00005).map((p) => ({ pts: smoothKeepCorners(rdp(p, 0.6), true, 1, 0.61) })) : [];
-  return { ink: inkLoops, fills, edge };
-}
-// Marching squares op veld f met drempel T: alle gesloten randlussen (buiten en gaten), subpixel.
-function march(f, w, h, T) {
-  const W2 = w + 2, adj = new Map(), val = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 255 : f[y * w + x]);
-  const hk = (x, y) => ((y + 1) * W2 + (x + 1)) * 2, vk = (x, y) => ((y + 1) * W2 + (x + 1)) * 2 + 1;
-  const link = (a, b) => { let l = adj.get(a); if (!l) adj.set(a, (l = [])); l.push(b); l = adj.get(b); if (!l) adj.set(b, (l = [])); l.push(a); };
-  for (let y = -1; y < h; y++) for (let x = -1; x < w; x++) {
-    const a = val(x, y), b = val(x + 1, y), c = val(x + 1, y + 1), d = val(x, y + 1);
-    const k = (a < T ? 8 : 0) | (b < T ? 4 : 0) | (c < T ? 2 : 0) | (d < T ? 1 : 0);
-    if (k === 0 || k === 15) continue;
-    const Tp = hk(x, y), B = hk(x, y + 1), L = vk(x, y), R = vk(x + 1, y);
-    switch (k) {
-      case 1: case 14: link(L, B); break;
-      case 2: case 13: link(B, R); break;
-      case 3: case 12: link(L, R); break;
-      case 4: case 11: link(Tp, R); break;
-      case 6: case 9: link(Tp, B); break;
-      case 7: case 8: link(Tp, L); break;
-      case 5: if ((a + b + c + d) / 4 < T) { link(Tp, L); link(B, R); } else { link(Tp, R); link(L, B); } break;
-      case 10: if ((a + b + c + d) / 4 < T) { link(Tp, R); link(L, B); } else { link(Tp, L); link(B, R); } break;
-    }
-  }
-  const pt = (key) => {
-    const idx = key >> 1, x = (idx % W2) - 1, y = ((idx / W2) | 0) - 1;
-    if (key & 1) { const p = val(x, y), q = val(x, y + 1); return [x, y + (T - p) / (q - p)]; }
-    const p = val(x, y), q = val(x + 1, y); return [x + (T - p) / (q - p), y];
-  };
-  const seen = new Set(), loops = [];
-  for (const k0 of adj.keys()) {
-    if (seen.has(k0)) continue;
-    const pts = []; let prev = -1, cur = k0;
-    while (!seen.has(cur)) {
-      seen.add(cur); pts.push(pt(cur));
-      const l = adj.get(cur), nx = l[0] !== prev || l.length < 2 ? l[0] : l[1];
-      prev = cur; cur = nx === prev ? l[1] : nx;
-      if (cur === undefined) break;
-    }
-    pts.push(pts[0]); loops.push(pts);
-  }
-  return loops;
 }
 
 // Masker uit de alfa (dekking): kleine spikkels weg, kleine gaatjes dicht, echte gaten blijven open.
