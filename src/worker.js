@@ -5,7 +5,6 @@
 
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 10 * 1024 * 1024;
-const SEED = 1234; // vaste seed waar het model dat ondersteunt: zelfde foto, zelfde tekening
 
 const RULES = 'Keep the exact shape, proportions, perspective and pose. No shading, no grey tones, no colour, no text, no watermark.';
 const PROMPTS = {
@@ -15,13 +14,12 @@ const PROMPTS = {
 };
 PROMPTS.omtrekdetail = PROMPTS.omtrek.replace(' Inside, draw only the main structural lines. Use few, long, clean continuous lines. No hatching, no patterns, no texture on clothing or surfaces, no stippling. Only the essential folds and edges.', ' Inside, add fine interior detail lines (veins, folds, grooves, ornaments) as very thin black lines. Use clean continuous lines, no hatching, no stippling.');
 
-// Per stand het goedkoopste model dat in onze test goed genoeg was, met Seedream als reserve.
+// Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
   muse: { path: 'meta/muse-image/edit', body: (prompt, img) => ({ prompt, images: [img], output_format: 'png' }) },
-  pruna: { path: 'pruna-ai/p-image/edit', body: (prompt, img) => ({ prompt, images: [img], output_format: 'png', seed: SEED }) },
   seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, img) => ({ prompt, images: [img], resolution: '1.5k', output_format: 'png' }) },
 };
-const CHAIN = { lijnen: ['muse', 'seedream'], detail: ['pruna', 'seedream'], omtrek: ['muse', 'seedream'], omtrekdetail: ['muse', 'seedream'] };
+const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'muse'], omtrekdetail: ['seedream', 'muse'] };
 
 export default {
   async fetch(request, env) {

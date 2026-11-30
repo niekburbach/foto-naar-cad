@@ -5,11 +5,11 @@ Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-
 ## Hoe het werkt
 1. De browser zet de foto in een vaste verhouding (met witruimte, niet uitgerekt) en stuurt hem naar `/api/convert` (de Cloudflare Worker).
 2. De server laat een AI-beeldmodel via WaveSpeed er een lijntekening van maken. Er zijn twee vinkjes, Detailed en Cutout (Cutout staat standaard aan):
-   - geen vinkje (`lijnen`): hele foto, strakke lijnen. Meta Muse Image Edit (ongeveer $0,011)
-   - Detailed (`detail`): hele foto, veel fijne dunne lijnen. Pruna p-image edit (ongeveer $0,010, met vaste seed)
-   - Cutout (`omtrek`): alleen het onderwerp, achtergrond weg, hoofdlijnen. Meta Muse Image Edit
-   - Detailed + Cutout (`omtrekdetail`): alleen het onderwerp, met fijne details binnenin. Meta Muse Image Edit
-   Lukt een model niet, dan probeert de server Seedream 5.5 als reserve.
+   - geen vinkje (`lijnen`): hele foto, strakke lijnen
+   - Detailed (`detail`): hele foto, veel fijne dunne lijnen
+   - Cutout (`omtrek`): alleen het onderwerp, achtergrond weg, hoofdlijnen
+   - Detailed + Cutout (`omtrekdetail`): alleen het onderwerp, met fijne details binnenin
+   Alle stijlen gebruiken ByteDance Seedream 5.5 Edit op 1.5k (ongeveer $0,027 per omzetting). Lukt dat niet, dan probeert de server Meta Muse Image Edit als reserve.
 3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening en, bij Cutout, de vorm van het onderwerp:
    - Cutout: OMTREK (zwarte buitenrand, 0,25 mm), VULLING (wit vlak achter het onderwerp) en dunne grijze lijnen binnenin: HOOFDLIJNEN (0,15 mm) of, met Detailed, DETAILS (0,13 mm)
    - Zonder Cutout: HOOFDLIJNEN en DETAILS, zonder vulling
