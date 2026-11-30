@@ -112,7 +112,7 @@ function draw() {
   }
   x.restore();
   if (cmp) { // links van de schuif de foto, rechts de vectortekening
-    const sx = ox + iw * s * st.split;
+    const sx = Math.round((ox + iw * s * st.split) * dpr) / dpr; // op een hele schermpixel: geen naad
     x.save(); x.beginPath(); x.rect(ox, oy, sx - ox, ih * s); x.clip(); x.drawImage(st.prepared, ox, oy, iw * s, ih * s); x.restore();
     Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
     $('cmp').style.setProperty('--x', st.split * 100 + '%');
