@@ -66,6 +66,18 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
 #msg{font-size:14px;margin:10px 0 0;min-height:1.5em}
 #msg.bad{color:var(--bad)}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.recent{margin-top:24px}
+.rhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.rhead h2{font:700 17px/1.2 Archivo,system-ui,sans-serif;margin:0}
+.link{background:none;border:0;padding:4px 0;color:var(--blue);font:500 14px Inter,sans-serif;cursor:pointer}
+.rlist{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;overscroll-behavior-x:contain}
+.card{position:relative;flex:none;width:150px}
+.card .open{display:block;width:100%;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);text-align:left;font:13px/1.35 Inter,sans-serif;cursor:pointer}
+.card .open:hover,.card .open:focus-visible{border-color:var(--blue)}
+.card img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#f1e9d2;border-radius:4px;margin-bottom:5px}
+.card .t{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--mute)}
+.card .del{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:16px/1 Inter,sans-serif;cursor:pointer}
 </style>
 </head>
 <body>
@@ -126,6 +138,11 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
       </div>
     </aside>
   </div>
+  <section class="recent" id="recentBox" hidden>
+    <div class="rhead"><h2>Recente tekeningen</h2><button type="button" class="link" id="wis">Wis alles</button></div>
+    <div class="rlist" id="recent"></div>
+    <p class="note">Alleen opgeslagen in deze browser. Terugzetten kost geen nieuwe omzetting.</p>
+  </section>
 </div>
 <script type="module" src="app.js"></script>
 </body>
