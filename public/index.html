@@ -21,6 +21,7 @@ header p{margin:0;color:var(--mute);max-width:40em}
 .stage{position:relative;background:var(--sheet);border:1px solid var(--line);border-radius:10px;overflow:hidden;height:min(80vh,760px);min-height:420px}
 @media(max-width:879px){.stage{min-height:320px;height:min(64vh,500px)}}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage .vsvg{position:absolute;pointer-events:none;overflow:visible}
 .stage.drag{outline:3px dashed var(--blue);outline-offset:-10px}
 .empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute)}
 .empty b{display:block;font:700 22px Archivo,system-ui,sans-serif;color:var(--ink);margin-bottom:4px}
@@ -88,6 +89,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
   <div class="app">
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>
+      <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
       <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.</div></div>
       <div class="views" id="views" hidden>
         <button type="button" data-v="photo" aria-pressed="false">Foto</button>

@@ -103,18 +103,10 @@ function draw() {
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cmp = st.view === 'cmp', vec = cmp || st.view === 'vec';
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
-  const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; if (!iw) return;
+  const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; $('vsvg').toggleAttribute('hidden', !vec || !iw); if (!iw) return;
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
   if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
-  x.save(); x.translate(ox, oy); x.scale(s, s);
-  const SCREEN = { OMTREK: 2, LIJNEN: 1 / dpr }; // px op scherm: dikke buitenlijn, binnenin 1 schermpixel
-  x.fillStyle = fillColor(); x.fill(toPath2D(st.res.fills, true), 'evenodd');
-  x.lineJoin = x.lineCap = 'round';
-  for (const L of ORDER) {
-    const ps = st.res.paths.filter((p) => p.layer === L); if (!ps.length) continue;
-    x.lineWidth = SCREEN[L] / s; x.strokeStyle = LAYERS[L][3]; x.stroke(toPath2D(ps));
-  }
-  x.restore();
+  drawSvg(ox, oy, iw * s, ih * s, s, cmp);
   if (cmp) { // links van de schuif de foto, rechts de vectortekening
     const sx = Math.round((ox + iw * s * st.split) * dpr) / dpr; // op een hele schermpixel: geen naad
     const P = st.prepared, k = Math.min(iw * s / P.width, ih * s / P.height), px0 = ox + (iw * s - P.width * k) / 2, py0 = oy + (ih * s - P.height * k) / 2, [rx, ry, rw, rh] = st.rect;
@@ -125,9 +117,26 @@ function draw() {
     $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
     return;
   }
-  const [bx, by] = basePx(), px = ox + bx * s, py = oy + by * s;
-  x.strokeStyle = '#e0352b'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px - 6, py); x.lineTo(px + 6, py); x.moveTo(px, py - 6); x.lineTo(px, py + 6); x.stroke(); x.beginPath(); x.arc(px, py, 3, 0, 7); x.stroke();
 }
+// De vectortekening als echte SVG in de pagina: blijft scherp bij elke zoom (browserzoom, knijpen).
+let svgFor = null;
+function drawSvg(left, top, width, height, s, cmp) {
+  const svg = $('vsvg');
+  Object.assign(svg.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px', clipPath: cmp ? 'inset(0 0 0 ' + st.split * 100 + '%)' : '' });
+  if (svgFor !== st.res) { // paden alleen opnieuw opbouwen als de tekening veranderd is (niet bij elke schuifbeweging)
+    svgFor = st.res; svg.setAttribute('viewBox', '0 0 ' + st.w + ' ' + st.h);
+    let g = st.res.fills.length ? '<path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="' + fillColor() + '" fill-rule="evenodd"/>' : '';
+    for (const L of ORDER) {
+      const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join('');
+      if (d) g += '<path d="' + d + '" fill="none" stroke="' + LAYERS[L][3] + '" stroke-width="' + (L === 'OMTREK' ? 2 : 1) + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    svg.innerHTML = g + '<path id="mk" fill="none" stroke="#e0352b" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';
+  }
+  const [bx, by] = basePx(), m = 6 / s, c = 3 / s; // basispunt: kruisje van 12 px op het scherm
+  svg.querySelector('#mk').setAttribute('d', cmp ? '' : 'M' + (bx - m) + ' ' + by + 'H' + (bx + m) + 'M' + bx + ' ' + (by - m) + 'V' + (by + m) + 'M' + (bx + c) + ' ' + by + 'a' + c + ' ' + c + ' 0 1 0 ' + (-2 * c) + ' 0a' + c + ' ' + c + ' 0 1 0 ' + 2 * c + ' 0');
+}
+// Browserzoom verandert de pixeldichtheid: foto/AI-weergave dan opnieuw scherp tekenen.
+(function watchDpr() { matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)').addEventListener('change', () => { draw(); watchDpr(); }, { once: true }); })();
 const ro = new ResizeObserver(draw); ro.observe(cv);
 function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, close || p.closed)).join('')); }
 
