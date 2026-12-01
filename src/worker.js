@@ -93,12 +93,16 @@ async function convert(request, env) {
 
   // 1. Afbeelding uploaden naar WaveSpeed (blijft daar 7 dagen staan).
   const images = [await upload(file, auth)];
+  // Cutout vanuit een foto: eerst de achtergrond weghalen (±0,4 cent), zodat ook de gaten tussen arm en lijf of tussen
+  // de benen al doorzichtig zijn in wat de AI ziet en hij ze niet dichttekent. Lukt dat niet, dan de gewone foto.
+  let cut = from3d;
+  if (!from3d && mode.startsWith('omtrek')) try { const u = await run(MODELS.rembg, '', images, auth, {}); if (u) { images[0] = u; cut = true; } } catch { /* gewone foto */ }
   const iso = from3d && form.get('iso') === '1'; // 3D-stand in isometrie
   const fov = from3d && !iso ? +form.get('fov') || 30 : 30; // lens van de perspectief-slider (graden)
   const lens = iso ? 'Draw it as a parallel (isometric/axonometric) projection: parallel lines stay parallel, no perspective convergence. '
     : fov >= 60 ? 'Keep the strong wide-angle perspective of the image exactly: strongly converging lines and wide-angle distortion as shown. '
     : fov <= 12 ? 'Keep the flat telephoto perspective of the image: lines are almost parallel, very little convergence. ' : '';
-  const bg3d = from3d ? 'The input image has a transparent background: every transparent area, including the gaps between arms, legs and body, is background and not part of the subject. ' : '';
+  const bg3d = cut ? 'The input image has a transparent background: every transparent area, including the gaps between arms, legs and body, is background and not part of the subject. ' : '';
   const text = bg3d + lens + (from3d ? PROMPTS3D : PROMPTS)[mode];
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.

@@ -71,6 +71,11 @@ function blockName(n) { const s = String(n || 'FOTO').replace(/\.[a-z0-9]+$/i, '
 
 // Het AI-model tekent in vaste verhoudingen. Daarom zetten we de foto zelf in de
 // dichtstbijzijnde verhouding, met witruimte eromheen in plaats van uitrekken.
+function hasAlpha(im) { // heeft de foto doorzichtige stukken? (verkleind gecontroleerd)
+  const k = Math.min(1, 256 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true; return false;
+}
 function prepare(im) {
   const RS = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '3:2': 3 / 2, '2:3': 2 / 3, '16:9': 16 / 9, '9:16': 9 / 16 }, R = Object.values(RS), r = im.width / im.height;
   const t = R.reduce((a, b) => (Math.abs(Math.log(b / r)) < Math.abs(Math.log(a / r)) ? b : a));
@@ -79,11 +84,13 @@ function prepare(im) {
   if (W / H < t) W = H * t; else H = W / t;
   const s = Math.min(1, 8000 / Math.max(W, H)), c = document.createElement('canvas'); // volle resolutie naar de AI; alleen absurd grote foto's (> 8000 px) verkleinen
   c.width = Math.round(W * s); c.height = Math.round(H * s);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  const alpha = hasAlpha(im), x = c.getContext('2d'); // foto met doorzichtige achtergrond: zo laten (rand ook doorzichtig)
+  if (!alpha) { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
   x.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s);
   st.prepared = c; // dezelfde uitsnede als de AI-tekening: voor de schuifvergelijking
   st.ratio = Object.keys(RS).find((k) => RS[k] === t); // het AI-model tekent in deze verhouding
   st.rect = [(c.width - im.width * s) / 2 / c.width, (c.height - im.height * s) / 2 / c.height, im.width * s / c.width, im.height * s / c.height]; // waar de echte foto zit (zonder witruimte)
+  if (alpha) return new Promise((ok) => c.toBlob(ok, 'image/png')).then(whiteKeyPng);
   const enc = (q) => new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
   return enc(0.95).then((b) => (b.size > 19.5 * 1024 * 1024 ? enc(0.85) : b)); // blijft onder de 20 MB-grens van de server
 }
@@ -116,9 +123,10 @@ async function convert() {
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
 }
-// Cutout: alles wat door de lijnen is ingesloten wordt wit (de AI laat dat soms doorzichtig). Kleine kiertjes in de
-// omtrek worden eerst gedicht. Buiten het onderwerp blijft het doorzichtig. Geldt voor elke route.
-async function fillCutout(blob, mode) {
+// De AI-tekening wordt precies zo gebruikt als hij binnenkomt: doorzichtig blijft doorzichtig (ook gaten tussen arm en
+// lijf). Vroeger vulde de site ingesloten doorzichtige vlakken wit; dat vulde echte gaten op. Nu uit.
+async function fillCutout(blob) { return blob; }
+async function fillCutoutOld(blob, mode) {
   if (!mode.startsWith('omtrek')) return blob;
   const im = await loadImage(blob), w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
@@ -579,8 +587,8 @@ async function smallPhoto(blob) { // foto voor Vergelijk: maximaal 2048 px
   const im = await loadImage(blob), k = Math.min(1, 2048 / Math.max(im.width, im.height));
   if (k === 1 && blob.size < 7.5 * 1024 * 1024 && /^image\/(png|jpeg|webp)$/.test(blob.type)) return blob;
   const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); // WebP houdt doorzichtigheid, JPEG niet
+  return new Promise((ok) => c.toBlob(ok, 'image/webp', 0.92));
 }
 async function libUp(it, sid = it.sid || newSid()) {
   const fd = new FormData();
