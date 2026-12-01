@@ -354,7 +354,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', draw);
 refresh();
 
 /* ---------- recente tekeningen: alleen in deze browser (IndexedDB), geen nieuwe AI-kosten bij terugzetten ---------- */
-const MAX_RECENT = 12;
+const MAX_RECENT = 24;
 function db() {
   return new Promise((ok, bad) => {
     const r = indexedDB.open('foto-naar-cad', 2);
@@ -388,7 +388,7 @@ function thumb() {
 async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
-    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, photo, ai, thumb: t }));
+    st.activeId = await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, photo, ai, thumb: t }));
     const keys = (await store('readonly', (s) => s.getAllKeys())).sort((a, b) => b - a);
     if (keys.length > MAX_RECENT) await store('readwrite', (s) => { for (const k of keys.slice(MAX_RECENT)) s.delete(k); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
@@ -404,8 +404,9 @@ async function renderRecent() {
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button'), img = new Image(), u = URL.createObjectURL(it.thumb);
     urls.push(u); img.src = u; img.alt = '';
     const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.from3d ? ' · 3D' : '');
-    card.className = 'card'; open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
-    open.append(img, Object.assign(document.createElement('span'), { className: 't', textContent: it.name }), Object.assign(document.createElement('small'), { textContent: when }));
+    card.className = 'card' + (it.id === st.activeId ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
+    open.title = it.name + ' · ' + when; open.append(img);
+    if (it.from3d) card.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: '3D' }));
     open.setAttribute('aria-label', 'Terugzetten: ' + it.name + ', ' + when); open.onclick = () => restore(it);
     del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder ' + it.name); del.onclick = async () => { try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
     card.append(open, del); return card;
@@ -413,6 +414,7 @@ async function renderRecent() {
 }
 async function restore(it) {
   try {
+    st.activeId = it.id; renderRecent();
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
     st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = it.glbKey || it.name; st.has3d = false;
