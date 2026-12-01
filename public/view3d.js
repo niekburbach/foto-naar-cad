@@ -59,6 +59,7 @@ export async function show(container, glb) {
   setPersp(pv, true); // lens van de slider toepassen (isometrie: meteen naar de isometrische hoek)
   return true;
 }
+export const getModel = () => model; // voor de Rhino-export
 export function front() { if (!camera || !model) return; const d = camera.position.length(); camera.position.set(0, 0, d); controls.target.set(0, 0, 0); controls.update(); render(); }
 // Huidige weergave als PNG (voor de AI op wit, langste kant ±1536 px; met white=false doorzichtig).
 export function snapshot(long = 1536, white = true) {

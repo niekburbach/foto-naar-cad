@@ -262,7 +262,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('persp').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -328,6 +328,19 @@ function makePng() {
   paintLines(x, 1 / k, 2, 0.7, '#222'); // bestand op 2x: buitenrand 2 px, haarlijn 0,7 px
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
+// Het 3D-model voor Rhino downloaden (.3dm of .obj in een zip); breedte en eenheid uit het Blok-veld.
+async function rhinoExport(kind) {
+  const m = v3d.getModel(); if (!m) return;
+  const name = (st.file?.name || 'model').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w\- ]+/g, '_').trim() || 'model';
+  const opt = { name, width: Math.max(+$('bw').value || 1000, 0.001), unit: $('unit').value };
+  $('brhino').disabled = true; msg('Rhino-bestand maken…');
+  try {
+    const rh = await import('./rhino.js');
+    if (kind === '3dm') save(name + '.3dm', await rh.to3dm(m, opt)); else save(name + '-obj.zip', await rh.toObjZip(m, opt));
+    msg('Gedownload: ' + name + (kind === '3dm' ? '.3dm' : '-obj.zip') + ' (' + opt.width + ' ' + opt.unit + ' breed, Z omhoog).');
+  } catch (e) { msg('Rhino-bestand maken mislukt: ' + e.message, true); } finally { $('brhino').disabled = false; }
+}
+$('brhino').onchange = (e) => { const k = e.target.value; e.target.value = ''; if (k) rhinoExport(k); };
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 $('dDxf').onclick = () => save(blockName($('bname').value) + '.dxf', new Blob([makeDxf('gevuld')], { type: 'application/dxf' }));
 $('dDxfL').onclick = () => save(blockName($('bname').value) + '-lijnen.dxf', new Blob([makeDxf('lijnen')], { type: 'application/dxf' }));
