@@ -379,7 +379,8 @@ function db() {
   return new Promise((ok, bad) => {
     const r = indexedDB.open('foto-naar-cad', 3);
     r.onupgradeneeded = () => { const d = r.result; for (const n of ['glb', 'obj3d']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); };
-    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => bad(r.error);
+    r.onblocked = () => { banner('Een ander tabblad van deze site houdt de opslag vast. Sluit de andere tabbladen van deze site en herlaad deze pagina.'); };
   });
 }
 async function store(mode, fn, name = 'recent') {
@@ -597,9 +598,17 @@ async function addPlant(open) {
     if (open) { await restore(it); await make3d(null, true); }
   } catch (e) { say('Plant toevoegen mislukt: ' + e.message + '.'); $('bannerAdd').hidden = false; $('bannerAdd').textContent = 'Opnieuw proberen'; }
 }
+// Melding bovenaan (ook voor fouten bij het opstarten).
+function banner(t) { $('banner').hidden = false; $('bannerTxt').textContent = t; }
+window.addEventListener('error', (e) => banner('Fout: ' + (e.message || 'onbekend') + '. Stuur deze tekst door.'));
+window.addEventListener('unhandledrejection', (e) => banner('Fout: ' + (e.reason?.message || e.reason || 'onbekend') + '. Stuur deze tekst door.'));
 async function plantBanner() {
-  await syncLibrary().catch(() => {}); // eerst de bibliotheek binnenhalen: misschien staat hij er al
-  if (!(await hasPlant())) addPlant(new URLSearchParams(location.search).has('plant'));
+  // niet wachten op de bibliotheek (die kan bij veel tekeningen minuten bezig zijn met uploaden): meteen kijken
+  banner('Even kijken of de plant met 3D-model er al staat…');
+  const t = setTimeout(() => banner('De opslag in je browser reageert niet. Sluit andere tabbladen van deze site en herlaad deze pagina.'), 8000);
+  const has = await hasPlant(); clearTimeout(t);
+  if (has) { banner('De plant staat onderaan bij Recente tekeningen.'); setTimeout(() => { $('banner').hidden = true; }, 5000); }
+  else addPlant(new URLSearchParams(location.search).has('plant'));
 }
 $('bannerAdd').onclick = () => addPlant(true);
 $('bannerX').onclick = () => { $('banner').hidden = true; };

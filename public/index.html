@@ -179,6 +179,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
     <p class="note">Jouw bibliotheekcode: <code id="libCode" style="user-select:all"></code> <button type="button" class="link" id="libCopy">Kopiëren</button> · <button type="button" class="link" id="libOther">Andere code gebruiken</button><br>Vul deze code op een ander apparaat in om daar dezelfde tekeningen te zien. Deel hem niet: wie de code heeft, kan je tekeningen zien en verwijderen.</p>
   </section>
 </div>
+<script>/* fouten bij het opstarten zichtbaar maken */(function(){function show(t){var b=document.getElementById("banner"),x=document.getElementById("bannerTxt");if(b&&x){b.hidden=false;x.textContent=t;}}window.addEventListener("error",function(e){show("Fout bij het laden: "+(e.message||(e.target&&e.target.src)||"onbekend")+". Stuur deze tekst door.");},true);window.addEventListener("unhandledrejection",function(e){show("Fout: "+((e.reason&&e.reason.message)||e.reason||"onbekend")+". Stuur deze tekst door.");});})();</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="app.js"></script>
 </body>
