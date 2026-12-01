@@ -91,7 +91,8 @@ async function convert(request, env) {
 
   // 1. Afbeelding uploaden naar WaveSpeed (blijft daar 7 dagen staan).
   const images = [await upload(file, auth)];
-  const text = (from3d ? PROMPTS3D : PROMPTS)[mode];
+  const iso = from3d && form.get('iso') === '1'; // 3D-stand in isometrie
+  const text = (iso ? 'Draw it as a parallel (isometric/axonometric) projection: parallel lines stay parallel, no perspective convergence. ' : '') + (from3d ? PROMPTS3D : PROMPTS)[mode];
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.
   let last = 'onbekende fout';
@@ -210,7 +211,7 @@ async function lib(request, env, url) {
   if (url.pathname === '/api/lib/item' && request.method === 'PUT') {
     const form = await request.formData().catch(() => { throw err(400, 'Geen gegevens ontvangen.'); });
     let meta; try { meta = JSON.parse(form.get('meta') || ''); } catch { throw err(400, 'Ongeldige gegevens.'); }
-    meta = { sid: id, date: +meta.date || Date.now(), name: String(meta.name || 'foto').slice(0, 80), mode: String(meta.mode || 'omtrek').slice(0, 16), rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, glbKey: String(meta.glbKey || '').slice(0, 160), glbUrl: /^https:\/\/d2h7xmz5gqybh9\.cloudfront\.net\/[\w./-]+\.glb$/.test(meta.glbUrl || '') ? meta.glbUrl : '' };
+    meta = { sid: id, date: +meta.date || Date.now(), name: String(meta.name || 'foto').slice(0, 80), mode: String(meta.mode || 'omtrek').slice(0, 16), rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, iso: !!meta.iso, glbKey: String(meta.glbKey || '').slice(0, 160), glbUrl: /^https:\/\/d2h7xmz5gqybh9\.cloudfront\.net\/[\w./-]+\.glb$/.test(meta.glbUrl || '') ? meta.glbUrl : '' };
     if (JSON.stringify(meta).length > 1000) throw err(400, 'Gegevens te groot.');
     const n = (await env.LIB.list({ prefix: p + 'm:', limit: LIB_MAX })).keys.length;
     if (n >= LIB_MAX) throw err(409, 'Je bibliotheek is vol (' + LIB_MAX + ' tekeningen). Verwijder er eerst een paar.');

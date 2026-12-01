@@ -54,6 +54,7 @@ aside{display:flex;flex-direction:column;gap:14px}
 .stage .v3d{position:absolute;inset:0;z-index:1;cursor:grab}
 .stage .v3d canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
 .tools3d{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;gap:8px;align-items:center}
+.b3d[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 .b3d.small{font-weight:500;font-size:13px;padding:7px 12px}
 .b3d{display:flex;align-items:center;gap:6px;font:600 14px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:8px 14px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .b3d:hover{border-color:var(--blue)}
@@ -117,7 +118,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
       <canvas id="cv"></canvas>
       <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
       <div class="v3d" id="v3d" hidden></div>
-      <div class="tools3d" id="tools3d" hidden><button type="button" class="b3d small" id="bglb" title="Een 3D-model (.glb) dat je al hebt, bijvoorbeeld uit WaveSpeed, gebruiken voor deze foto: gratis">Bestaand 3D-model gebruiken</button><button type="button" class="b3d" id="b3d" title="3D maken" aria-label="3D maken (ongeveer 20 cent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4 12 12l8-4.6M12 12v9.2"/></svg><span>3D</span></button></div><input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden>
+      <div class="tools3d" id="tools3d" hidden><button type="button" class="b3d small" id="biso" hidden aria-pressed="false" title="Evenwijdige projectie zonder perspectief (isometrie)">Isometrie uit</button><button type="button" class="b3d small" id="bglb" title="Een 3D-model (.glb) dat je al hebt, bijvoorbeeld uit WaveSpeed, gebruiken voor deze foto: gratis">Bestaand 3D-model gebruiken</button><button type="button" class="b3d" id="b3d" title="3D maken" aria-label="3D maken (ongeveer 20 cent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4 12 12l8-4.6M12 12v9.2"/></svg><span>3D</span></button></div><input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden>
       <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.</div></div>
       <div class="views" id="views" hidden>
         <button type="button" data-v="photo" aria-pressed="false">Foto</button>
@@ -179,7 +180,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
     <p class="note">Jouw bibliotheekcode: <code id="libCode" style="user-select:all"></code> <button type="button" class="link" id="libCopy">Kopiëren</button> · <button type="button" class="link" id="libOther">Andere code gebruiken</button><br>Vul deze code op een ander apparaat in om daar dezelfde tekeningen te zien. Deel hem niet: wie de code heeft, kan je tekeningen zien en verwijderen.</p>
   </section>
 </div>
-<script>/* fouten bij het opstarten zichtbaar maken */(function(){function show(t){var b=document.getElementById("banner"),x=document.getElementById("bannerTxt");if(b&&x){b.hidden=false;x.textContent=t;}}window.addEventListener("error",function(e){show("Fout bij het laden: "+(e.message||(e.target&&e.target.src)||"onbekend")+". Stuur deze tekst door.");},true);window.addEventListener("unhandledrejection",function(e){show("Fout: "+((e.reason&&e.reason.message)||e.reason||"onbekend")+". Stuur deze tekst door.");});})();</script>
+<script>/* fouten bij het opstarten zichtbaar maken */(function(){function show(t){var b=document.getElementById("banner"),x=document.getElementById("bannerTxt");if(b&&x){b.hidden=false;x.textContent=t;}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Fout bij het laden: "+(e.message||(e.target&&e.target.src)||"onbekend")+". Stuur deze tekst door.");},true);window.addEventListener("unhandledrejection",function(e){show("Fout: "+((e.reason&&e.reason.message)||e.reason||"onbekend")+". Stuur deze tekst door.");});})();</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="app.js"></script>
 </body>

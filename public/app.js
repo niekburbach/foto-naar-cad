@@ -65,7 +65,7 @@ async function convert() {
     let photoBlob;
     if (from3d) {
       photoBlob = await v3d.snapshot(1536); const im = await loadImage(photoBlob);
-      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d');
+      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1');
       fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
     } else {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
@@ -74,7 +74,7 @@ async function convert() {
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     st.resultMode = st.mode;
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
-    st.from3d = from3d;
+    st.from3d = from3d; st.iso = from3d && v3d.isIso();
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
     if (st.res.paths.length) { msg('Klaar' + (from3d ? ' (vanuit het 3D-model)' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
@@ -188,7 +188,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('biso').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -350,6 +350,10 @@ async function download(url, onProgress) {
   return new Blob(parts, { type: 'model/gltf-binary' });
 }
 $('b3d').onclick = () => make3d();
+// Isometrie aan/uit (onthouden in deze browser)
+function showIso() { const on = v3d.isIso(); $('biso').setAttribute('aria-pressed', on); $('biso').textContent = 'Isometrie ' + (on ? 'aan' : 'uit'); }
+$('biso').onclick = () => { v3d.setIso(!v3d.isIso()); localStorage.setItem('iso', v3d.isIso() ? '1' : ''); showIso(); };
+if (localStorage.getItem('iso')) v3d.setIso(true); showIso();
 // Eigen 3D-model gebruiken (link of .glb-bestand), bijvoorbeeld een model dat al in WaveSpeed staat: kost niets.
 $('bglb').onclick = async () => {
   const link = prompt('Plak de link naar je 3D-model (.glb), bijvoorbeeld uit WaveSpeed.\nLaat leeg en klik OK om een .glb-bestand van je computer te kiezen.', '');
@@ -410,7 +414,7 @@ async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
     st.objKey = st.glbKey;
-    st.activeId = await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, glbUrl: st.glbUrl || '', photo, ai, thumb: t }));
+    st.activeId = await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, iso: !!st.iso, glbKey: st.glbKey, glbUrl: st.glbUrl || '', photo, ai, thumb: t }));
     const groups = groupsOf(await store('readonly', (s) => s.getAll()));
     if (groups.length > MAX_OBJECTS) await store('readwrite', (s) => { for (const g of groups.slice(MAX_OBJECTS)) for (const it of g.items) s.delete(it.id); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
@@ -459,10 +463,10 @@ async function renderRecent() {
   $('cluster').hidden = !cur;
   $('cluster').replaceChildren(...(cur ? cur.items : []).map((it, i) => {
     const tile = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
-    const what = it.from3d ? 'vanuit 3D' : 'vooraanzicht';
+    const what = it.from3d ? (it.iso ? 'vanuit 3D, isometrie' : 'vanuit 3D') : 'vooraanzicht';
     tile.className = 'tile' + (it.id === st.activeId ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
     open.append(thumbImg(it.thumb)); open.title = what + ' · ' + fmtWhen(it.date); open.setAttribute('aria-label', 'Toon ' + what + ' van ' + fmtWhen(it.date)); open.onclick = () => restore(it);
-    if (it.from3d) tile.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: '3D' }));
+    if (it.from3d) tile.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: it.iso ? 'ISO' : '3D' }));
     del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder deze kijkhoek');
     del.onclick = async () => { libDelete(it); try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
     tile.append(open, del); return tile;
@@ -514,7 +518,7 @@ async function smallPhoto(blob) { // foto voor Vergelijk: maximaal 2048 px
 }
 async function libUp(it, sid = it.sid || newSid()) {
   const fd = new FormData();
-  fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, glbKey: it.glbKey, glbUrl: it.glbUrl || '' }));
+  fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, iso: !!it.iso, glbKey: it.glbKey, glbUrl: it.glbUrl || '' }));
   fd.append('a', it.ai, 'a.png'); fd.append('p', await smallPhoto(it.photo), 'p.jpg'); fd.append('t', it.thumb, 't.png');
   const r = await fetch(libUrl('/api/lib/item', { id: sid }), { method: 'PUT', body: fd, headers: libHdr() });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Opslaan in de bibliotheek mislukt (' + r.status + ').');
@@ -536,7 +540,7 @@ async function doSync() {
     const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
     for (const m of items) if (!have.has(m.sid)) {
       const get = async (k) => { const q = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind: k }), { headers: libHdr() }); if (!q.ok) throw new Error('ophalen mislukt'); return q.blob(); };
-      try { const [ai, photo, t] = await Promise.all([get('a'), get('p'), get('t')]); await store('readwrite', (s) => s.add({ date: m.date, name: m.name, mode: m.mode, rect: m.rect, from3d: m.from3d, glbKey: m.glbKey || undefined, glbUrl: m.glbUrl || '', sid: m.sid, ai, photo, thumb: t })); down++; } catch { /* volgende keer opnieuw */ }
+      try { const [ai, photo, t] = await Promise.all([get('a'), get('p'), get('t')]); await store('readwrite', (s) => s.add({ date: m.date, name: m.name, mode: m.mode, rect: m.rect, from3d: m.from3d, iso: !!m.iso, glbKey: m.glbKey || undefined, glbUrl: m.glbUrl || '', sid: m.sid, ai, photo, thumb: t })); down++; } catch { /* volgende keer opnieuw */ }
     }
   } catch (e) { problem = e.message; }
   if (up || down) renderRecent();
@@ -600,7 +604,7 @@ async function addPlant(open) {
 }
 // Melding bovenaan (ook voor fouten bij het opstarten).
 function banner(t) { $('banner').hidden = false; $('bannerTxt').textContent = t; }
-window.addEventListener('error', (e) => banner('Fout: ' + (e.message || 'onbekend') + '. Stuur deze tekst door.'));
+window.addEventListener('error', (e) => /ResizeObserver/.test(e.message) || banner('Fout: ' + (e.message || 'onbekend') + '. Stuur deze tekst door.'));
 window.addEventListener('unhandledrejection', (e) => banner('Fout: ' + (e.reason?.message || e.reason || 'onbekend') + '. Stuur deze tekst door.'));
 async function plantBanner() {
   // niet wachten op de bibliotheek (die kan bij veel tekeningen minuten bezig zijn met uploaden): meteen kijken
