@@ -1,6 +1,6 @@
 // 3D-weergave: het TRELLIS.2-model (GLB) in de pagina, vrij te draaien (ook recht van boven en onder).
 // three.js en de hulpstukken worden pas geladen als je op "3D maken" klikt.
-let T = null, renderer = null, scene = null, camera = null, persp = null, ortho = null, controls = null, model = null, el = null, size = 1, iso = false, anim = 0;
+let T = null, renderer = null, scene = null, camera = null, persp = null, ortho = null, controls = null, model = null, el = null, size = 1, anim = 0, rad = 0.5;
 
 async function setup(container) {
   if (renderer) return true;
@@ -45,10 +45,11 @@ export async function show(container, glb) {
   g.scene.position.sub(c); // midden op de oorsprong
   scene.add(model);
   const r = (size = Math.max(sz.x, sz.y, sz.z));
-  for (const c of [persp, ortho]) { c.near = r / 100; c.far = r * 100; c.position.set(0, 0, r * 2.4); c.updateProjectionMatrix(); }
+  rad = sz.length() / 2; // straal van de bol om het model
+  for (const c of [persp, ortho]) { c.near = r / 100; c.far = r * 100; c.zoom = 1; c.position.set(0, 0, r * 2.4); c.updateProjectionMatrix(); }
   controls.target.set(0, 0, 0); controls.update();
   resize();
-  if (iso) setIso(true, true);
+  setPersp(pv, true); // lens van de slider toepassen (isometrie: meteen naar de isometrische hoek)
   return true;
 }
 export function front() { if (!camera || !model) return; const d = camera.position.length(); camera.position.set(0, 0, d); controls.target.set(0, 0, 0); controls.update(); render(); }
@@ -72,26 +73,42 @@ export async function thumb(size = 240) {
   return blob;
 }
 
-// Isometrie aan/uit. Aan: evenwijdige (orthografische) camera, één keer naar de klassieke isometrische hoek
-// (45 graden opzij, 35,26 graden van boven); daarna vrij te draaien. Uit: weer perspectief, zelfde kijkrichting.
+// Perspectief-slider: 0 = isometrie (evenwijdige camera), 1..100 = perspectief van tele (smalle hoek) tot groothoek.
+// Het model blijft even groot in beeld: bij een bredere lens schuift de camera dichterbij (dolly-zoom).
+// Zelf in- of uitzoomen blijft behouden. Bij het bereiken van isometrie draait de camera één keer naar de
+// klassieke isometrische hoek (45 graden opzij, 35,26 graden van boven); daarna vrij te draaien.
 function fitOrtho() {
   if (!ortho || !el?.clientWidth) return;
-  const a = el.clientWidth / el.clientHeight, hh = size * 0.62; // zelfde grootte in beeld als het perspectief op afstand 2,4
+  const a = el.clientWidth / el.clientHeight, hh = size * 0.62; // zelfde grootte in beeld als het perspectief
   ortho.left = -hh * a; ortho.right = hh * a; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
 }
-export const isIso = () => iso;
-export function setIso(on, snap = true) {
-  iso = !!on;
+let pv = 47; // ±30 graden, de oude standaardlens
+const fovOf = (v) => 3 + 87 * Math.pow(v / 100, 1.5); // 3..90 graden (verticaal)
+// afstand: model even groot in beeld, maar nooit zo dichtbij dat het buiten beeld valt (bol om het model blijft in beeld)
+const distOf = (fov) => { const h = (fov * Math.PI) / 360; return Math.max((size * 0.62) / Math.tan(h), rad / Math.sin(h)); };
+export const getPersp = () => pv;
+export const isIso = () => pv === 0;
+export const fovNow = () => (pv === 0 ? 0 : Math.round(fovOf(pv)));
+export function setPersp(v, snap = false) {
+  v = Math.max(0, Math.min(100, Math.round(+v || 0)));
+  const wasIso = pv === 0; pv = v;
   if (!camera || !controls) return;
-  const from = camera, to = iso ? ortho : persp, t = controls.target, d = from.position.distanceTo(t) || size * 2.4;
-  to.position.copy(from.position); to.up.copy(from.up); to.zoom = 1; to.updateProjectionMatrix(); fitOrtho();
-  camera = to; controls.object = to; to.lookAt(t);
+  const t = controls.target, from = camera;
+  const zf = from.isOrthographicCamera ? 1 / (from.zoom || 1) : from.position.distanceTo(t) / distOf(from.fov);
+  const dir = from.position.clone().sub(t).normalize();
   cancelAnimationFrame(anim);
-  if (iso && snap) { // vloeiend naar de isometrische hoek
-    const e = Math.atan(1 / Math.SQRT2), goal = new T.Vector3(Math.sin(Math.PI / 4) * Math.cos(e), Math.sin(e), Math.cos(Math.PI / 4) * Math.cos(e)).multiplyScalar(d).add(t);
-    const start = to.position.clone(), t0 = performance.now();
-    const step = (now) => { const k = Math.min(1, (now - t0) / 450), s = k * k * (3 - 2 * k); to.position.lerpVectors(start, goal, s).sub(t).setLength(d).add(t); to.lookAt(t); controls.update(); render(); if (k < 1) anim = requestAnimationFrame(step); };
-    anim = requestAnimationFrame(step);
+  if (v === 0) {
+    ortho.zoom = 1 / zf; ortho.position.copy(dir).multiplyScalar(size * 2.4).add(t); ortho.up.copy(from.up); fitOrtho(); camera = ortho;
+  } else {
+    persp.fov = fovOf(v); persp.zoom = 1; persp.position.copy(dir).multiplyScalar(distOf(persp.fov) * zf).add(t); persp.up.copy(from.up); persp.updateProjectionMatrix(); camera = persp;
   }
-  controls.update(); render();
+  controls.object = camera; camera.lookAt(t); controls.update(); render();
+  if (v === 0 && (snap || !wasIso)) snapIso();
+}
+function snapIso() { // vloeiend naar de isometrische hoek
+  const c = camera, t = controls.target, d = c.position.distanceTo(t), e = Math.atan(1 / Math.SQRT2);
+  const goal = new T.Vector3(Math.sin(Math.PI / 4) * Math.cos(e), Math.sin(e), Math.cos(Math.PI / 4) * Math.cos(e)).multiplyScalar(d).add(t);
+  const start = c.position.clone(), t0 = performance.now();
+  const step = (now) => { const k = Math.min(1, (now - t0) / 450), s = k * k * (3 - 2 * k); c.position.lerpVectors(start, goal, s).sub(t).setLength(d).add(t); c.lookAt(t); controls.update(); render(); if (k < 1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
 }

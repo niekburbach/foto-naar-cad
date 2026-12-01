@@ -55,6 +55,7 @@ aside{display:flex;flex-direction:column;gap:14px}
 .stage .v3d canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
 .tools3d{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;gap:8px;align-items:center}
 .b3d[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.persp{cursor:default;gap:8px}.persp input[type=range]{width:130px;height:20px}.persp output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums;color:var(--blue);font-weight:600}
 .b3d.small{font-weight:500;font-size:13px;padding:7px 12px}
 .b3d{display:flex;align-items:center;gap:6px;font:600 14px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:8px 14px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .b3d:hover{border-color:var(--blue)}
@@ -118,7 +119,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
       <canvas id="cv"></canvas>
       <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
       <div class="v3d" id="v3d" hidden></div>
-      <div class="tools3d" id="tools3d" hidden><button type="button" class="b3d small" id="biso" hidden aria-pressed="false" title="Evenwijdige projectie zonder perspectief (isometrie)">Isometrie uit</button><button type="button" class="b3d small" id="bglb" title="Een 3D-model (.glb) dat je al hebt, bijvoorbeeld uit WaveSpeed, gebruiken voor deze foto: gratis">Bestaand 3D-model gebruiken</button><button type="button" class="b3d" id="b3d" title="3D maken" aria-label="3D maken (ongeveer 20 cent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4 12 12l8-4.6M12 12v9.2"/></svg><span>3D</span></button></div><input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden>
+      <div class="tools3d" id="tools3d" hidden><div class="b3d small persp" id="persp" hidden title="Helemaal links: isometrie (geen perspectief). Naar rechts: steeds meer perspectief, tot groothoeklens."><span>Isometrie</span><input type="range" id="perspR" min="0" max="100" step="1" value="47" aria-label="Perspectief: van isometrie tot groothoek" autocomplete="off"><span>Groothoek</span><output id="perspOut">45 mm</output></div><button type="button" class="b3d small" id="bglb" title="Een 3D-model (.glb) dat je al hebt, bijvoorbeeld uit WaveSpeed, gebruiken voor deze foto: gratis">Bestaand 3D-model gebruiken</button><button type="button" class="b3d" id="b3d" title="3D maken" aria-label="3D maken (ongeveer 20 cent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4 12 12l8-4.6M12 12v9.2"/></svg><span>3D</span></button></div><input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden>
       <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.</div></div>
       <div class="views" id="views" hidden>
         <button type="button" data-v="photo" aria-pressed="false">Foto</button>

@@ -65,7 +65,7 @@ async function convert() {
     let photoBlob;
     if (from3d) {
       photoBlob = await v3d.snapshot(1536); const im = await loadImage(photoBlob);
-      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1');
+      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow());
       fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
     } else {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
@@ -188,7 +188,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('biso').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('persp').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -350,10 +350,11 @@ async function download(url, onProgress) {
   return new Blob(parts, { type: 'model/gltf-binary' });
 }
 $('b3d').onclick = () => make3d();
-// Isometrie aan/uit (onthouden in deze browser)
-function showIso() { const on = v3d.isIso(); $('biso').setAttribute('aria-pressed', on); $('biso').textContent = 'Isometrie ' + (on ? 'aan' : 'uit'); }
-$('biso').onclick = () => { v3d.setIso(!v3d.isIso()); localStorage.setItem('iso', v3d.isIso() ? '1' : ''); showIso(); };
-if (localStorage.getItem('iso')) v3d.setIso(true); showIso();
+// Perspectief-slider: helemaal links isometrie, naar rechts steeds meer groothoek (onthouden in deze browser).
+// Het getal is de brandpuntsafstand op kleinbeeld (36x24 mm), zoals bij een fotocamera.
+function showPersp() { const f = v3d.fovNow(); $('perspR').value = v3d.getPersp(); $('perspOut').textContent = f ? Math.round(12 / Math.tan((f * Math.PI) / 360)) + ' mm' : 'iso'; }
+$('perspR').oninput = () => { v3d.setPersp($('perspR').value); try { localStorage.setItem('persp', String(v3d.getPersp())); } catch { /* niet erg */ } showPersp(); };
+{ let p = null; try { p = localStorage.getItem('persp'); if (p == null && localStorage.getItem('iso')) p = '0'; } catch { /* niet erg */ } if (p != null && p !== '') v3d.setPersp(+p); showPersp(); }
 // Eigen 3D-model gebruiken (link of .glb-bestand), bijvoorbeeld een model dat al in WaveSpeed staat: kost niets.
 $('bglb').onclick = async () => {
   const link = prompt('Plak de link naar je 3D-model (.glb), bijvoorbeeld uit WaveSpeed.\nLaat leeg en klik OK om een .glb-bestand van je computer te kiezen.', '');
