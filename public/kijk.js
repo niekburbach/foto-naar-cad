@@ -50,7 +50,8 @@ export function setPhoto(img) {
 }
 export function set(yaw, pitch) {
   ang.yaw = Math.round(Math.max(-180, Math.min(180, yaw)));
-  ang.pitch = Math.round(Math.max(-60, Math.min(80, pitch)));
+  ang.pitch = Math.round(Math.max(-90, Math.min(90, pitch)));
+  if (Math.abs(ang.pitch) >= 87) ang.pitch = Math.sign(ang.pitch) * 90; // vlak bij recht boven/onder: precies 90
   render(); onChange(ang);
 }
 export const angles = () => ({ ...ang });

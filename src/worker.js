@@ -19,7 +19,9 @@ const prompt = (...parts) => [NO_TONE, STYLE, ...parts, KEEP, NO_TONE].join(' ')
 // Andere kijkhoek: in cameratermen (dat volgen beeldmodellen beter dan graden), plus het blokje als voorbeeld.
 const VIEW = (yaw, pitch) => {
   const p = [];
-  if (pitch <= -30) p.push("WORM'S-EYE VIEW: the camera is BELOW the object looking UP at it. The underside of the object faces the viewer and is the largest visible part; the top is hidden or strongly foreshortened.");
+  if (pitch <= -85) p.push("VIEW FROM DIRECTLY BELOW: the camera looks straight up at the underside of the object, perpendicular to the ground; only the underside is visible, with no perspective of the sides.");
+  else if (pitch >= 85) p.push("PLAN VIEW / TOP VIEW: the camera looks straight down from directly above, perpendicular to the ground; only the top of the object is visible, like an architectural top view, with no perspective of the sides.");
+  else if (pitch <= -30) p.push("WORM'S-EYE VIEW: the camera is BELOW the object looking UP at it. The underside of the object faces the viewer and is the largest visible part; the top is hidden or strongly foreshortened.");
   else if (pitch <= -10) p.push('LOW-ANGLE VIEW: the camera is slightly below the object, looking up at it.');
   else if (pitch >= 60) p.push("TOP-DOWN BIRD'S-EYE VIEW: the camera looks straight down onto the object from above; we mainly see its top.");
   else if (pitch >= 30) p.push('HIGH-ANGLE VIEW from above: the camera looks down at the object and its top surface is clearly visible.');
@@ -74,7 +76,7 @@ async function convert(request, env) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
   const view = form.get('view'), num = (k, lo, hi) => Math.round(Math.max(lo, Math.min(hi, Number(form.get(k)) || 0)));
-  const yaw = num('yaw', -180, 180), pitch = num('pitch', -60, 80);
+  const yaw = num('yaw', -180, 180), pitch = num('pitch', -90, 90);
   const turned = (yaw || pitch) && view && typeof view !== 'string' && view.type === 'image/png' && view.size < 2 * 1024 * 1024;
 
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
