@@ -153,20 +153,32 @@ function draw() {
   const cmp = st.view === 'cmp', vec = cmp || st.view === 'vec';
   $('v3d').hidden = st.view !== '3d'; if (st.view === '3d') { $('cmp').hidden = true; $('vsvg').toggleAttribute('hidden', true); return; }
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
-  const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; $('vsvg').toggleAttribute('hidden', !vec || !iw); if (!iw) return;
+  const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; $('vsvg').toggleAttribute('hidden', !vec || !iw); $('vimg').hidden = true; if (!iw) return;
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
-  if (img) { x.drawImage(img, ox, oy, iw * s, ih * s); return; }
+  // Foto en AI-tekening als gewone afbeelding in de pagina (niet via het canvas): de browser verkleint die zelf, scherp
+  // op elk scherm en bij elke zoom. Het canvas gaf een extra, vage verkleinstap.
+  if (img) { showImg(img.src, ox, oy, iw * s, ih * s, ''); return; }
   drawSvg(ox, oy, iw * s, ih * s, s, cmp);
   if (cmp) { // links van de schuif de foto, rechts de vectortekening
     const sx = Math.round((ox + iw * s * st.split) * dpr) / dpr; // op een hele schermpixel: geen naad
     const P = st.prepared, k = Math.min(iw * s / P.width, ih * s / P.height), px0 = ox + (iw * s - P.width * k) / 2, py0 = oy + (ih * s - P.height * k) / 2, [rx, ry, rw, rh] = st.rect;
-    x.save(); x.beginPath(); x.rect(0, 0, sx, H); x.clip(); x.fillStyle = getComputedStyle($('stage')).backgroundColor; x.fillRect(0, 0, sx, H);
-    x.drawImage(P, rx * P.width, ry * P.height, rw * P.width, rh * P.height, px0 + rx * P.width * k, py0 + ry * P.height * k, rw * P.width * k, rh * P.height * k); x.restore();
+    if (P instanceof HTMLImageElement) { // hele (opgevulde) foto, alleen het stuk 'rect' en links van de schuif tonen
+      const bw = P.width * k, bh = P.height * k, cr = Math.max(bw * (1 - rx - rw), px0 + bw - sx);
+      showImg(P.src, px0, py0, bw, bh, `inset(${bh * ry}px ${Math.max(0, cr)}px ${bh * (1 - ry - rh)}px ${bw * rx}px)`);
+    } else { // P is de opgevulde kopie; de originele foto past precies in 'rect'
+      const L = px0 + rx * P.width * k, bw = rw * P.width * k, bh = rh * P.height * k;
+      showImg(st.photo.src, L, py0 + ry * P.height * k, bw, bh, `inset(0 ${Math.max(0, L + bw - sx)}px 0 0)`);
+    }
     Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
     $('cmp').style.setProperty('--x', st.split * 100 + '%'); $('orig').hidden = !st.from3d; // links staat dan de weergave van het 3D-model
     $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
     return;
   }
+}
+function showImg(src, left, top, width, height, clip) {
+  const el = $('vimg'); if (el.getAttribute('src') !== src) el.src = src;
+  Object.assign(el.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px', clipPath: clip });
+  el.hidden = false;
 }
 // De vectortekening als echte SVG in de pagina: blijft scherp bij elke zoom (browserzoom, knijpen).
 let svgFor = null;
