@@ -210,7 +210,7 @@ async function lib(request, env, url) {
   if (url.pathname === '/api/lib/item' && request.method === 'PUT') {
     const form = await request.formData().catch(() => { throw err(400, 'Geen gegevens ontvangen.'); });
     let meta; try { meta = JSON.parse(form.get('meta') || ''); } catch { throw err(400, 'Ongeldige gegevens.'); }
-    meta = { sid: id, date: +meta.date || Date.now(), name: String(meta.name || 'foto').slice(0, 80), mode: String(meta.mode || 'omtrek').slice(0, 16), rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, glbKey: String(meta.glbKey || '').slice(0, 160) };
+    meta = { sid: id, date: +meta.date || Date.now(), name: String(meta.name || 'foto').slice(0, 80), mode: String(meta.mode || 'omtrek').slice(0, 16), rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, glbKey: String(meta.glbKey || '').slice(0, 160), glbUrl: /^https:\/\/d2h7xmz5gqybh9\.cloudfront\.net\/[\w./-]+\.glb$/.test(meta.glbUrl || '') ? meta.glbUrl : '' };
     if (JSON.stringify(meta).length > 1000) throw err(400, 'Gegevens te groot.');
     const n = (await env.LIB.list({ prefix: p + 'm:', limit: LIB_MAX })).keys.length;
     if (n >= LIB_MAX) throw err(409, 'Je bibliotheek is vol (' + LIB_MAX + ' tekeningen). Verwijder er eerst een paar.');

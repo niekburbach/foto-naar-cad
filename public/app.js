@@ -28,7 +28,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; $('tools3d').hidden = true; renderRecent();
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; st.glbUrl = ''; $('tools3d').hidden = true; renderRecent();
   $('go').disabled = false;
   msg('');
 }
@@ -294,6 +294,10 @@ async function make3d(own) {
   try {
     // eerst kijken of dit model er al is (geheugen of deze browser): dan niet nog eens betalen, meteen tonen
     let glb = own || glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
+    if (!glb) {
+      const known = (await store('readonly', (s) => s.getAll()).catch(() => [])).find((i) => objKey(i) === st.glbKey && i.glbUrl);
+      if (known) { st.glbUrl = known.glbUrl; glb = await download(known.glbUrl, (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%')); putGlb(st.glbKey, glb); }
+    }
     if (own) putGlb(st.glbKey, own); // eigen model: bij deze foto bewaren
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
@@ -310,7 +314,7 @@ async function make3d(own) {
         const q = await fetch('/api/3d/status?id=' + encodeURIComponent(j.id), { headers: code });
         const s2 = await q.json().catch(() => ({}));
         if (!q.ok) throw new Error(s2.error || 'Status opvragen mislukt (' + q.status + ').');
-        if (s2.status === 'completed') { url = s2.glb; break; }
+        if (s2.status === 'completed') { url = s2.glb; st.glbUrl = url; break; }
         if (s2.status === 'failed') throw new Error('Het 3D-model maken mislukte (' + (s2.error || 'onbekende fout') + '). Probeer het opnieuw.');
         if (secs() > 600) throw new Error('Het 3D-model duurt te lang. Probeer het later opnieuw.');
       }
@@ -353,7 +357,7 @@ $('bglb').onclick = async () => {
   let ok = false;
   try { const u = new URL(link.trim(), location.href); ok = (u.protocol === 'https:' && u.hostname === 'd2h7xmz5gqybh9.cloudfront.net' && /\.glb$/i.test(u.pathname)) || u.origin === location.origin; } catch { ok = false; }
   if (!ok) return msg('Gebruik een .glb-link uit WaveSpeed (https://d2h7xmz5gqybh9.cloudfront.net/…) of kies een bestand.', true);
-  try { bar(5, '3D-model laden…'); make3d(await download(link.trim(), (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%'))); }
+  try { bar(5, '3D-model laden…'); if (/cloudfront\.net/.test(link)) st.glbUrl = link.trim(); make3d(await download(link.trim(), (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%'))); }
   catch (e) { bar(null); msg('Het 3D-model kon niet worden geladen (' + e.message + ').', true); }
 };
 $('glbFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) make3d(f); });
@@ -403,7 +407,7 @@ async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
     st.objKey = st.glbKey;
-    st.activeId = await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, photo, ai, thumb: t }));
+    st.activeId = await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, glbUrl: st.glbUrl || '', photo, ai, thumb: t }));
     const groups = groupsOf(await store('readonly', (s) => s.getAll()));
     if (groups.length > MAX_OBJECTS) await store('readwrite', (s) => { for (const g of groups.slice(MAX_OBJECTS)) for (const it of g.items) s.delete(it.id); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
@@ -470,7 +474,7 @@ async function restore(it) {
     st.activeId = it.id; st.objKey = objKey(it); renderRecent();
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false;
+    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false; st.glbUrl = it.glbUrl || '';
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
@@ -507,7 +511,7 @@ async function smallPhoto(blob) { // foto voor Vergelijk: maximaal 2048 px
 }
 async function libUp(it, sid = it.sid || newSid()) {
   const fd = new FormData();
-  fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, glbKey: it.glbKey }));
+  fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, glbKey: it.glbKey, glbUrl: it.glbUrl || '' }));
   fd.append('a', it.ai, 'a.png'); fd.append('p', await smallPhoto(it.photo), 'p.jpg'); fd.append('t', it.thumb, 't.png');
   const r = await fetch(libUrl('/api/lib/item', { id: sid }), { method: 'PUT', body: fd, headers: libHdr() });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Opslaan in de bibliotheek mislukt (' + r.status + ').');
@@ -529,7 +533,7 @@ async function doSync() {
     const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
     for (const m of items) if (!have.has(m.sid)) {
       const get = async (k) => { const q = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind: k }), { headers: libHdr() }); if (!q.ok) throw new Error('ophalen mislukt'); return q.blob(); };
-      try { const [ai, photo, t] = await Promise.all([get('a'), get('p'), get('t')]); await store('readwrite', (s) => s.add({ date: m.date, name: m.name, mode: m.mode, rect: m.rect, from3d: m.from3d, glbKey: m.glbKey || undefined, sid: m.sid, ai, photo, thumb: t })); down++; } catch { /* volgende keer opnieuw */ }
+      try { const [ai, photo, t] = await Promise.all([get('a'), get('p'), get('t')]); await store('readwrite', (s) => s.add({ date: m.date, name: m.name, mode: m.mode, rect: m.rect, from3d: m.from3d, glbKey: m.glbKey || undefined, glbUrl: m.glbUrl || '', sid: m.sid, ai, photo, thumb: t })); down++; } catch { /* volgende keer opnieuw */ }
     }
   } catch (e) { problem = e.message; }
   if (up || down) renderRecent();
@@ -557,9 +561,11 @@ async function importWaveSpeed(token) {
     for (const it of todo) {
       msg('Tekeningen uit WaveSpeed ophalen… ' + (n + 1) + ' van ' + todo.length);
       try {
-        const raw = await (await fetch(it.url)).blob(), mode = (await hasClear(raw)) ? 'omtrek' : 'lijnen';
+        const raw = await (await fetch(it.url)).blob(), mode = it.mode || ((await hasClear(raw)) ? 'omtrek' : 'lijnen');
+        const photo = it.photo ? await (await fetch(it.photo)).blob() : null;
         const ai = await fillCutout(raw, mode), t = await smallThumb(ai), date = Date.parse(it.date);
-        const item = { date, name: 'WaveSpeed ' + fmtWhen(date), mode, rect: [0, 0, 1, 1], from3d: false, glbKey: it.sid, ai, photo: ai, thumb: t };
+        const item = { date, name: it.name || 'WaveSpeed ' + fmtWhen(date), mode, rect: [0, 0, 1, 1], from3d: false, glbKey: it.sid, glbUrl: it.glb || '', ai, photo: photo || ai, thumb: t };
+        if (it.glb) { try { putGlb(it.sid, await download(it.glb, (f) => msg('3D-model van ' + item.name + ' laden… ' + Math.round(f * 100) + '%'))); } catch { /* later bij 3D opnieuw */ } }
         const id = await store('readwrite', (s) => s.add(item)); await libUp({ ...item, id }, it.sid); n++;
       } catch { /* deze overslaan */ }
     }

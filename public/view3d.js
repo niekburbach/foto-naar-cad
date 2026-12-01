@@ -7,12 +7,13 @@ async function setup(container) {
   try {
     T = await import('three');
     const { OrbitControls } = await import('./vendor/jsm/controls/OrbitControls.js');
-    renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); // doorzichtig: de pagina schijnt erdoor
     el = container;
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.outputColorSpace = T.SRGBColorSpace;
     el.append(renderer.domElement);
-    scene = new T.Scene(); scene.background = new T.Color(0xf7f4ec); // licht en neutraal
+    renderer.setClearColor(0x000000, 0);
+    scene = new T.Scene(); // geen achtergrond: doorzichtig
     scene.add(new T.HemisphereLight(0xffffff, 0xd8d8d8, 2.4));
     const sun = new T.DirectionalLight(0xffffff, 1.2); sun.position.set(1, 2, 2); scene.add(sun);
     camera = new T.PerspectiveCamera(30, 1, 0.01, 100);
@@ -49,14 +50,14 @@ export async function show(container, glb) {
   return true;
 }
 export function front() { if (!camera || !model) return; const d = camera.position.length(); camera.position.set(0, 0, d); controls.target.set(0, 0, 0); controls.update(); render(); }
-// Huidige weergave als PNG op wit, langste kant ±1536 px, voor de AI.
-export function snapshot(long = 1536) {
+// Huidige weergave als PNG (voor de AI op wit, langste kant ±1536 px; met white=false doorzichtig).
+export function snapshot(long = 1536, white = true) {
   if (!renderer || !model) return Promise.resolve(null);
   const w = el.clientWidth, h = el.clientHeight, k = long / Math.max(w, h), pr = renderer.getPixelRatio();
   renderer.setPixelRatio(1); renderer.setSize(Math.round(w * k), Math.round(h * k), false);
-  scene.background = new T.Color(0xffffff); render();
+  if (white) scene.background = new T.Color(0xffffff); render(); // voor de AI op wit; het kaartje doorzichtig
   const p = new Promise((ok) => renderer.domElement.toBlob(ok, 'image/png'));
-  scene.background = new T.Color(0xf7f4ec); renderer.setPixelRatio(pr); renderer.setSize(w, h); render();
+  scene.background = null; renderer.setPixelRatio(pr); renderer.setSize(w, h); render();
   return p;
 }
 // Klein plaatje van het model in 3/4-aanzicht (voor de kaart onderaan); de weergave zelf blijft zoals hij was.
@@ -64,7 +65,7 @@ export async function thumb(size = 240) {
   if (!renderer || !model) return null;
   const p = camera.position.clone(), d = p.length(), a = Math.PI / 5, e = Math.PI / 9;
   camera.position.set(d * Math.sin(a) * Math.cos(e), d * Math.sin(e), d * Math.cos(a) * Math.cos(e)); camera.lookAt(0, 0, 0);
-  const blob = await snapshot(size);
+  const blob = await snapshot(size, false);
   camera.position.copy(p); camera.lookAt(controls.target); controls.update(); render();
   return blob;
 }
