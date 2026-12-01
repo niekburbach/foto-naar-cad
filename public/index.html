@@ -32,7 +32,7 @@ header p{margin:0;color:var(--mute);max-width:40em}
 .cmp{position:absolute;pointer-events:none;--x:50%}
 .cmp .handle{position:absolute;top:50%;left:var(--x);width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:0;background:#fff;color:#222;display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.3);pointer-events:auto;cursor:ew-resize;padding:0}
 .cmp .handle:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.busy{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:color-mix(in srgb,var(--sheet) 80%,transparent);font-weight:600}
+.busy{z-index:4;position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:color-mix(in srgb,var(--sheet) 80%,transparent);font-weight:600}
 .spin{width:36px;height:36px;margin:0 auto;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -48,14 +48,11 @@ aside{display:flex;flex-direction:column;gap:14px}
 .opts{display:flex;gap:22px;margin:14px 0 6px}
 .opts label{display:flex;align-items:center;gap:8px;font:500 15px Inter,sans-serif;cursor:pointer;min-height:40px}
 .opts input{width:18px;height:18px;accent-color:var(--blue);margin:0}
-.kijk{border-top:1px solid var(--line);margin:12px 0 4px;padding-top:12px}
-.kijk .kh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
-.kijk .kh span{font-size:13px;color:var(--mute);text-align:right}
-.kijk .cube{width:100%;max-width:240px;aspect-ratio:1;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:var(--sheet);overflow:hidden;cursor:grab}
-.kijk .cube canvas{display:block;width:100%!important;height:100%!important}
-.kijk .pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.kijk .pre button{font:500 13px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 8px;cursor:pointer;min-height:32px}
-.kijk .pre button:hover{border-color:var(--blue)}
+.stage .v3d{position:absolute;inset:0;z-index:1;cursor:grab}
+.stage .v3d canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+.b3d{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;align-items:center;gap:6px;font:600 14px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:8px 14px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.b3d:hover{border-color:var(--blue)}
+.b3d:disabled{opacity:.5;cursor:default}
 .cmp .orig{position:absolute;left:8px;bottom:8px;font:600 12px Inter,sans-serif;background:rgba(255,255,255,.85);color:#222;border-radius:4px;padding:2px 6px}
 .hint{font-size:13px;color:var(--mute);margin:0 0 12px}
 .row{margin-bottom:12px}
@@ -99,14 +96,17 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>
       <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
+      <div class="v3d" id="v3d" hidden></div>
+      <button type="button" class="b3d" id="b3d" hidden title="3D maken" aria-label="3D maken (ongeveer 20 cent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4 12 12l8-4.6M12 12v9.2"/></svg><span>3D</span></button>
       <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.</div></div>
       <div class="views" id="views" hidden>
         <button type="button" data-v="photo" aria-pressed="false">Foto</button>
         <button type="button" data-v="ai" aria-pressed="false">AI-tekening</button>
         <button type="button" data-v="vec" aria-pressed="true">Vector</button>
         <button type="button" data-v="cmp" aria-pressed="false">Vergelijk</button>
+        <button type="button" data-v="3d" aria-pressed="false" disabled>3D</button>
       </div>
-      <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>Gedraaide foto</span><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en tekening vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
+      <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>3D-weergave</span><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en tekening vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
       <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt">Bezig met tekenen… (±30 s)</div></div>
     </div>
     <aside>
@@ -121,19 +121,6 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
           <label><input type="checkbox" id="cutout" checked> Cutout</label>
         </div>
         <p class="hint" id="modeHint"></p>
-        <div class="kijk" id="kijkBox" hidden>
-          <div class="kh"><b>Kijkhoek</b><span id="kijkTxt" aria-live="polite">Recht van voren</span></div>
-          <div class="cube" id="cube" title="Sleep om het blokje te draaien"></div>
-          <div class="pre" id="kijkPre">
-            <button type="button" data-a="0,0">Recht van voren</button>
-            <button type="button" data-a="-45,0">3/4 links</button>
-            <button type="button" data-a="45,0">3/4 rechts</button>
-            <button type="button" data-a="90,0">Zijkant</button>
-            <button type="button" data-a="180,0">Achter</button>
-            <button type="button" data-a="0,60">Boven</button>
-          </div>
-          <p class="hint">Het hoekmodel kent vaste standen: rondom per 45° en van onder (30°) tot boven (60°). Recht van boven kan niet; 60° is het maximum. Met een andere hoek dan recht van voren kost een omzetting ongeveer 5 cent (2 stappen).</p>
-        </div>
         <div class="f" id="codeRow" hidden><label for="code">Toegangscode</label><input id="code" type="password" autocomplete="off"></div>
         <button class="btn main" id="go" type="button" disabled>Omzetten naar lijnen</button>
         <p id="msg" role="status"></p>
@@ -168,6 +155,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
     <p class="note">Alleen opgeslagen in deze browser. Terugzetten kost geen nieuwe omzetting.</p>
   </section>
 </div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

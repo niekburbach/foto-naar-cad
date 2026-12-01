@@ -13,9 +13,9 @@ Website die een foto omzet in een strakke lijntekening en die downloadt als DXF-
 3. De browser (`public/trace.js`, zonder AI) maakt middellijnen van de tekening (aan elkaar geknoopt over kruisingen, korrel weggemiddeld, als vloeiende curves) en, bij Cutout, de buitenrand uit de doorzichtige achtergrond (of uit de lijnen als die ontbreekt), met een witte vulling waarin gaten open blijven.
 4. Downloaden als SVG, transparante PNG of DXF: OMTREK (buitenrand, 0,18 mm), LIJNEN (binnenin, 0,05 mm), VULLING (wit). "DXF gevuld" tekent de buitenrand bovendien als gevulde band.
 
-Kijkhoek: met het draaibare blokje (`public/kijk.js`, three.js) kies je van welke kant het object getekend wordt (rondom per 45 graden, hoogte -30/0/30/60). Bij een andere hoek dan recht van voren draait eerst Qwen Image Edit Multiple Angles de foto (ongeveer $0,025), daarna maakt Seedream er de lijntekening van: samen ongeveer $0,05.
+3D: na het omzetten staat rechtsonder een knop "3D". Die laat TRELLIS.2 van de originele foto een 3D-model maken (GLB, ongeveer $0,20, ±1 minuut), dat je in de browser vrij draait (`public/view3d.js`, three.js met OrbitControls en GLTFLoader), ook recht van boven. "Omzetten vanuit deze 3D-stand" maakt van die stand een nieuwe AI-tekening en vectortekening (Seedream, ±$0,027). Het model wordt per foto bewaard in deze browser, zodat een volgende stand niets extra kost.
 
-De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie) en het blokje met three.js (MIT-licentie), beide in `public/vendor/`.
+De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie) en de 3D-weergave met three.js (MIT-licentie), beide in `public/vendor/`.
 
 ## Online zetten (Cloudflare, gratis plan)
 1. Maak een WaveSpeed API-sleutel aan op https://wavespeed.ai/accesskey

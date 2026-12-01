@@ -2,7 +2,7 @@
 // 1. foto klaarmaken (verhouding + witruimte)  2. /api/convert: AI maakt lijntekening
 // 3. trace.js: lijntekening -> vectoren (lagen, vulling)  4. export DXF / SVG / PNG.
 import { vectorize, objectMaskR } from './trace.js';
-import * as kijk from './kijk.js';
+import * as v3d from './view3d.js';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +28,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); showKijk(im); });
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; $('b3d').hidden = true;
   $('go').disabled = false;
   msg('');
 }
@@ -60,22 +60,23 @@ async function convert() {
   if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
-    const photoBlob = await prepare(st.photo), fd = new FormData(); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
-    const ang = kijk.angles();
-    if (kijk.turned()) { fd.append('yaw', ang.yaw); fd.append('pitch', ang.pitch); $('busyTxt').textContent = 'Foto draaien en tekenen… (±60 s)'; }
+    // In de 3D-weergave: de huidige stand van het model als afbeelding (op wit) gebruiken in plaats van de foto.
+    const from3d = st.view === '3d' && st.has3d, fd = new FormData();
+    let photoBlob;
+    if (from3d) {
+      photoBlob = await v3d.snapshot(1536); const im = await loadImage(photoBlob);
+      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d');
+      fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
+    } else {
+      photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
+    }
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     st.resultMode = st.mode;
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
-    // Gedraaid: de server geeft ook de gedraaide foto terug; die gebruiken we in Vergelijk (dan past hij precies).
-    let shown = photoBlob; st.angle = null;
-    const rot = r.headers.get('X-Rotated-Url');
-    if (rot) {
-      const [h, v] = (r.headers.get('X-View') || '0,0').split(',').map(Number); st.angle = { yaw: h > 180 ? h - 360 : h, pitch: v };
-      try { shown = await (await fetch(rot)).blob(); const im = await loadImage(shown); st.prepared = im; st.rect = [0, 0, 1, 1]; } catch { shown = photoBlob; }
-    }
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
-    if (st.res.paths.length) { msg('Klaar' + (st.angle ? ' (kijkhoek: ' + kijk.text(st.angle) + ')' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(shown, aiBlob); }
+    st.from3d = from3d;
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('b3d').hidden = false;
+    if (st.res.paths.length) { msg('Klaar' + (from3d ? ' (vanuit het 3D-model)' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
@@ -94,6 +95,8 @@ async function fillCutout(blob, mode) {
   x.putImageData(id, 0, 0);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
+const RATIOS = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '3:2': 3 / 2, '2:3': 2 / 3, '16:9': 16 / 9, '9:16': 9 / 16 };
+const ratioOf = (r) => Object.keys(RATIOS).reduce((a, b) => (Math.abs(Math.log(RATIOS[b] / r)) < Math.abs(Math.log(RATIOS[a] / r)) ? b : a));
 function analyse() {
   const src = st.ai, s = Math.min(1, MAXD / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -130,6 +133,7 @@ function draw() {
   const x = cv.getContext('2d'), W = r.width, H = r.height;
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cmp = st.view === 'cmp', vec = cmp || st.view === 'vec';
+  $('v3d').hidden = st.view !== '3d'; if (st.view === '3d') { $('cmp').hidden = true; $('vsvg').toggleAttribute('hidden', true); return; }
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
   const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; $('vsvg').toggleAttribute('hidden', !vec || !iw); if (!iw) return;
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
@@ -141,7 +145,7 @@ function draw() {
     x.save(); x.beginPath(); x.rect(0, 0, sx, H); x.clip(); x.fillStyle = getComputedStyle($('stage')).backgroundColor; x.fillRect(0, 0, sx, H);
     x.drawImage(P, rx * P.width, ry * P.height, rw * P.width, rh * P.height, px0 + rx * P.width * k, py0 + ry * P.height * k, rw * P.width * k, rh * P.height * k); x.restore();
     Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
-    $('cmp').style.setProperty('--x', st.split * 100 + '%'); $('orig').hidden = !st.angle; // links staat dan de gedraaide foto
+    $('cmp').style.setProperty('--x', st.split * 100 + '%'); $('orig').hidden = !st.from3d; // links staat dan de weergave van het 3D-model
     $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
     return;
   }
@@ -184,7 +188,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = b.dataset.v === '3d' ? !st.has3d : !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -280,17 +284,32 @@ $('handle').addEventListener('keydown', (e) => {
   if (d) setSplit(st.split + d); else if (e.key === 'Home') setSplit(0); else if (e.key === 'End') setSplit(1); else return;
   e.preventDefault();
 });
-/* ---------- kijkhoek ---------- */
-let kijkReady = null;
-function showKijk(im) {
-  $('kijkBox').hidden = false;
-  kijkReady ||= kijk.initKijk($('cube'), () => { $('kijkTxt').textContent = kijk.text(); }).then((ok) => {
-    if (!ok) { $('cube').replaceWith(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Je browser kan het 3D-blokje niet tonen (geen WebGL). De tekening wordt recht van voren gemaakt.' })); $('kijkPre').hidden = true; }
-    return ok;
-  });
-  kijkReady.then((ok) => ok && kijk.setPhoto(im));
+/* ---------- 3D maken: TRELLIS.2-model, vrij te draaien ---------- */
+const glbMem = new Map();
+async function make3d() {
+  if (!st.file) return;
+  if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
+  $('b3d').disabled = true; $('busy').hidden = false; $('busyTxt').textContent = '3D-model maken… (±1 minuut)'; msg('');
+  try {
+    // eerst kijken of dit model er al is (geheugen of deze browser): dan niet nog eens betalen
+    let glb = glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
+    if (!glb) {
+      const fd = new FormData(); fd.append('photo', st.file, st.file.name);
+      const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.glb) throw new Error(j.error || '3D-model maken mislukt (' + r.status + ').');
+      const g = await fetch(j.glb); if (!g.ok) throw new Error('3D-model kon niet worden opgehaald.');
+      glb = await g.blob(); putGlb(st.glbKey, glb);
+    }
+    glbMem.set(st.glbKey, glb);
+    st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
+    if (!(await v3d.show($('v3d'), glb))) throw new Error('Je browser kan geen 3D tonen (geen WebGL).');
+    st.has3d = true; setView('3d');
+    msg('Draai het model met je muis of vinger (ook recht van boven). Klik daarna op "Omzetten vanuit deze 3D-stand".');
+  } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
+  finally { $('b3d').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
 }
-$('kijkPre').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) kijk.set(...b.dataset.a.split(',').map(Number)); });
+$('b3d').onclick = make3d;
 pickMode();
 $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
@@ -305,17 +324,26 @@ refresh();
 const MAX_RECENT = 12;
 function db() {
   return new Promise((ok, bad) => {
-    const r = indexedDB.open('foto-naar-cad', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('recent', { keyPath: 'id', autoIncrement: true });
+    const r = indexedDB.open('foto-naar-cad', 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); if (!d.objectStoreNames.contains('glb')) d.createObjectStore('glb'); };
     r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
   });
 }
-async function store(mode, fn) {
+async function store(mode, fn, name = 'recent') {
   const d = await db();
   return new Promise((ok, bad) => {
-    const t = d.transaction('recent', mode), req = fn(t.objectStore('recent'));
+    const t = d.transaction(name, mode), req = fn(t.objectStore(name));
     t.oncomplete = () => ok(req?.result); t.onerror = t.onabort = () => bad(t.error);
   });
+}
+// 3D-modellen per foto bewaren, zodat een tweede kijkhoek niet opnieuw 20 cent kost (alleen de laatste 6).
+async function getGlb(key) { try { return (await store('readonly', (s) => s.get(key), 'glb')) || null; } catch { return null; } }
+async function putGlb(key, blob) {
+  try {
+    await store('readwrite', (s) => s.put(blob, key), 'glb');
+    const keys = await store('readonly', (s) => s.getAllKeys(), 'glb');
+    if (keys.length > 6) await store('readwrite', (s) => { for (const k of keys.slice(0, keys.length - 6)) s.delete(k); }, 'glb');
+  } catch { /* opslag vol of geblokkeerd: dan alleen in het geheugen */ }
 }
 function thumb() {
   const M = 240, k = M / Math.max(st.w, st.h), c = document.createElement('canvas');
@@ -327,7 +355,7 @@ function thumb() {
 async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
-    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, angle: st.angle || null, photo, ai, thumb: t }));
+    await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, photo, ai, thumb: t }));
     const keys = (await store('readonly', (s) => s.getAllKeys())).sort((a, b) => b - a);
     if (keys.length > MAX_RECENT) await store('readwrite', (s) => { for (const k of keys.slice(MAX_RECENT)) s.delete(k); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
@@ -342,7 +370,7 @@ async function renderRecent() {
   $('recent').replaceChildren(...list.map((it) => {
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button'), img = new Image(), u = URL.createObjectURL(it.thumb);
     urls.push(u); img.src = u; img.alt = '';
-    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.angle ? ' · ' + kijk.text(it.angle) : '');
+    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.from3d ? ' · 3D' : '');
     card.className = 'card'; open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
     open.append(img, Object.assign(document.createElement('span'), { className: 't', textContent: it.name }), Object.assign(document.createElement('small'), { textContent: when }));
     open.setAttribute('aria-label', 'Terugzetten: ' + it.name + ', ' + when); open.onclick = () => restore(it);
@@ -354,11 +382,11 @@ async function restore(it) {
   try {
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.angle = it.angle || null;
+    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = it.glbKey || it.name; st.has3d = false;
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('b3d').hidden = false;
     msg('Teruggezet uit je recente tekeningen.');
     $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
