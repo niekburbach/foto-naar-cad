@@ -34,6 +34,23 @@ function pickFile(f) {
 }
 // 3D-weergave (op wit voor de AI): het wit dat vanaf de rand bereikbaar is doorzichtig maken, zodat in Vergelijk
 // het model zonder witte achtergrond op de pagina staat. Wit binnen het model blijft.
+// PNG met doorzichtige achtergrond, waarbij de doorzichtige pixels als kleur wit hebben (niet zwart). Een AI-dienst die
+// de doorzichtigheid weggooit, ziet dan een witte achtergrond in plaats van een zwarte. Eigen kleine PNG-maker,
+// omdat een canvas doorzichtige pixels altijd zwart opslaat.
+async function whiteKeyPng(blob) {
+  const im = await createImageBitmap(blob), w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 0) d[i] = d[i + 1] = d[i + 2] = 255;
+  const raw = new Uint8Array((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 4 + 1)] = 0; raw.set(d.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1); }
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const T = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = ~0; for (const v of b) c = T[(c ^ v) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const chunk = (type, data) => { const o = new Uint8Array(12 + data.length), v = new DataView(o.buffer); v.setUint32(0, data.length); o.set(new TextEncoder().encode(type), 4); o.set(data, 8); v.setUint32(8 + data.length, crc(o.subarray(4, 8 + data.length))); return o; };
+  const hd = new Uint8Array(13), hv = new DataView(hd.buffer); hv.setUint32(0, w); hv.setUint32(4, h); hd.set([8, 6, 0, 0, 0], 8);
+  return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', hd), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
+}
 async function clearWhite(im) {
   const w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
@@ -77,12 +94,13 @@ async function convert() {
   if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
-    // In de 3D-weergave: de huidige stand van het model als afbeelding (op wit) gebruiken in plaats van de foto.
+    // In de 3D-weergave: de huidige stand van het model als afbeelding met doorzichtige achtergrond (ook de gaten
+    // tussen armen en benen) gebruiken in plaats van de foto.
     const from3d = st.view === '3d' && st.has3d, fd = new FormData();
     let photoBlob;
     if (from3d) {
-      photoBlob = await v3d.snapshot(1536); const im = await loadImage(photoBlob);
-      st.prepared = await clearWhite(im); st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow().toFixed(1));
+      photoBlob = await whiteKeyPng(await v3d.snapshot(1536, false)); const im = await loadImage(photoBlob);
+      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow().toFixed(1));
       fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
     } else {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
