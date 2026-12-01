@@ -28,8 +28,9 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
     } else { obj = dilate(erode(objectMask(ink, w, h), w, h, 2), w, h, 2); edgeFrom = 'lijnen'; regions(obj, w, h, 1, (px) => { if (px.length < n * 0.0005) for (const i of px) obj[i] = 0; }); } // losse snippers (van dunne stelen) niet als vorm // losse lijnen die uit de vorm steken weg
     const { band } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
     near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
-    outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
-      .map((p) => ({ pts: rdp(smoothPath(p, true, 2.5), 0.25), closed: true, layer: 'OMTREK' })); // pixeltrapjes eruit, bladpunten (> 45 graden) blijven scherp
+    // Met alfa: elk gat telt (ook heel kleine). Kleine vormen minder gladstrijken, anders krimpen ze weg.
+    outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > (edgeFrom === 'transparant' ? 3 : n * 0.00005))
+      .map((p) => ({ pts: rdp(smoothPath(p, true, Math.min(2.5, Math.max(0.6, p.length / 16))), Math.min(0.25, p.length / 80)), closed: true, layer: 'OMTREK' })); // pixeltrapjes eruit, bladpunten (> 45 graden) blijven scherp
     fills = outer.map((p) => ({ pts: p.pts }));
   }
 
@@ -58,7 +59,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
 function alphaMask(alpha, w, h) {
   const n = w * h, obj = alpha.slice(); clearBorder(obj, w, h);
   regions(obj, w, h, 1, (px) => { if (px.length < n * 0.0005) for (const i of px) obj[i] = 0; });
-  regions(obj, w, h, 0, (px, edge) => { if (!edge && px.length < n * 0.002) for (const i of px) obj[i] = 1; });
+  regions(obj, w, h, 0, (px, edge) => { if (!edge && px.length < 4) for (const i of px) obj[i] = 1; }); // elk echt gat blijft open, ook heel kleine; alleen losse ruispixels dicht
   let cnt = 0; for (let i = 0; i < n; i++) cnt += obj[i];
   return cnt > n * 0.01 && cnt < n * 0.95 ? obj : null;
 }
