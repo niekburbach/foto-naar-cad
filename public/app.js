@@ -32,6 +32,23 @@ function pickFile(f) {
   $('go').disabled = false;
   msg('');
 }
+// 3D-weergave (op wit voor de AI): het wit dat vanaf de rand bereikbaar is doorzichtig maken, zodat in Vergelijk
+// het model zonder witte achtergrond op de pagina staat. Wit binnen het model blijft.
+async function clearWhite(im) {
+  const w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const id = x.getImageData(0, 0, w, h), d = id.data, n = w * h, seen = new Uint8Array(n), stack = [];
+  const white = (i) => d[i * 4] > 244 && d[i * 4 + 1] > 244 && d[i * 4 + 2] > 244;
+  for (let k = 0; k < w; k++) stack.push(k, n - w + k); for (let k = 0; k < h; k++) stack.push(k * w, k * w + w - 1);
+  while (stack.length) {
+    const i = stack.pop(); if (seen[i] || !white(i)) continue; seen[i] = 1; d[i * 4 + 3] = 0;
+    const px = i % w; if (px > 0) stack.push(i - 1); if (px < w - 1) stack.push(i + 1); if (i >= w) stack.push(i - w); if (i < n - w) stack.push(i + w);
+  }
+  // zachte rand: lichte randpixels naast het weggehaalde wit half doorzichtig
+  for (let i = 0; i < n; i++) if (!seen[i]) { const px = i % w; if ((px > 0 && seen[i - 1]) || (px < w - 1 && seen[i + 1]) || (i >= w && seen[i - w]) || (i < n - w && seen[i + w])) { const l = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); if (l > 200) d[i * 4 + 3] = Math.round(255 * (255 - l) / 55); } }
+  x.putImageData(id, 0, 0);
+  return loadImage(await new Promise((ok) => c.toBlob(ok, 'image/png')));
+}
 const loadImage = (blob) => new Promise((ok, bad) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error('Afbeelding kon niet worden geopend.')); im.src = u; });
 function blockName(n) { const s = String(n || 'FOTO').replace(/\.[a-z0-9]+$/i, '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 31); return s || 'FOTO'; }
 
@@ -65,7 +82,7 @@ async function convert() {
     let photoBlob;
     if (from3d) {
       photoBlob = await v3d.snapshot(1536); const im = await loadImage(photoBlob);
-      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow().toFixed(1));
+      st.prepared = await clearWhite(im); st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow().toFixed(1));
       fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
     } else {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
@@ -512,7 +529,7 @@ async function restore(it) {
     st.activeId = it.id; st.objKey = objKey(it); renderRecent();
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false; st.glbUrl = it.glbUrl || '';
+    st.photo = st.prepared = it.from3d ? await clearWhite(ph) : ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false; st.glbUrl = it.glbUrl || '';
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
