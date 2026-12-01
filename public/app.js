@@ -91,6 +91,23 @@ async function fillCutout(blob, mode) {
   let clear = 0; for (let i = 0; i < n; i++) { op[i] = d[i * 4 + 3] > 64 ? 1 : 0; clear += 1 - op[i]; }
   if (clear < n * 0.01) return blob; // geen doorzichtige achtergrond: niets te doen
   const inside = objectMaskR(op, w, h, Math.max(2, Math.round(Math.max(w, h) * 0.002)));
+  // Doorkijkgaten (tussen arm en lijf, tussen benen en scooter, tussen spaken) blijven doorzichtig: een doorzichtig vlak
+  // dat helemaal door het onderwerp is ingesloten, wordt alleen wit als het een piepklein stipje is (AI-ruis).
+  // Wat via een klein kiertje met de buitenkant verbonden is, wordt zoals eerder wit (een lek in de omtrek).
+  const comp = new Int32Array(n).fill(-1), sizes = [], stack = []; let solidN = 0;
+  for (let i = 0; i < n; i++) solidN += op[i];
+  for (let s0 = 0; s0 < n; s0++) {
+    if (op[s0] || comp[s0] >= 0) continue;
+    const id = sizes.length; let size = 0, edge = false; comp[s0] = id; stack.push(s0);
+    while (stack.length) {
+      const i = stack.pop(), px = i % w; size++;
+      if (px === 0 || px === w - 1 || i < w || i >= n - w) edge = true;
+      for (const j of [px > 0 ? i - 1 : -1, px < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < n - w ? i + w : -1]) if (j >= 0 && !op[j] && comp[j] < 0) { comp[j] = id; stack.push(j); }
+    }
+    sizes.push(edge ? -1 : size);
+  }
+  const speck = Math.max(30, solidN * 0.003);
+  for (let i = 0; i < n; i++) if (inside[i] && !op[i] && sizes[comp[i]] > speck) inside[i] = 0;
   for (let i = 0; i < n; i++) if (inside[i] && d[i * 4 + 3] < 255) { const a = d[i * 4 + 3] / 255; for (let k = 0; k < 3; k++) d[i * 4 + k] = d[i * 4 + k] * a + 255 * (1 - a); d[i * 4 + 3] = 255; }
   x.putImageData(id, 0, 0);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
