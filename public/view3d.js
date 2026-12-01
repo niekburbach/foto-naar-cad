@@ -37,8 +37,7 @@ export async function show(container, glb) {
   const g = await new GLTFLoader().parseAsync(await glb.arrayBuffer(), '');
   if (model) scene.remove(model);
   model = new T.Group(); model.add(g.scene);
-  // TRELLIS levert het model gespiegeld t.o.v. de foto: links/rechts omdraaien (en beide kanten van de vlakken tekenen).
-  g.scene.scale.x = -1;
+  // Standaard glTF: voorkant naar +z, dus de camera op +z ziet het model zoals op de foto (gecontroleerd met het opa-model).
   g.scene.traverse((m) => { if (m.isMesh) m.material.side = T.DoubleSide; });
   const box = new T.Box3().setFromObject(g.scene), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
   g.scene.position.sub(c); // midden op de oorsprong

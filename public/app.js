@@ -28,7 +28,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; $('b3d').hidden = true; renderRecent();
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; $('tools3d').hidden = true; renderRecent();
   $('go').disabled = false;
   msg('');
 }
@@ -75,7 +75,7 @@ async function convert() {
     st.resultMode = st.mode;
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
     st.from3d = from3d;
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('b3d').hidden = false;
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
     if (st.res.paths.length) { msg('Klaar' + (from3d ? ' (vanuit het 3D-model)' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
@@ -286,14 +286,15 @@ $('handle').addEventListener('keydown', (e) => {
 });
 /* ---------- 3D maken: TRELLIS.2-model, vrij te draaien ---------- */
 const glbMem = new Map();
-async function make3d() {
+async function make3d(own) {
   if (!st.file) return;
   if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
   $('b3d').disabled = true; msg('');
   let timer = 0;
   try {
     // eerst kijken of dit model er al is (geheugen of deze browser): dan niet nog eens betalen, meteen tonen
-    let glb = glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
+    let glb = own || glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
+    if (own) putGlb(st.glbKey, own); // eigen model: bij deze foto bewaren
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
       bar(2, 'Foto versturen…');
@@ -342,7 +343,20 @@ async function download(url, onProgress) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got / total); }
   return new Blob(parts, { type: 'model/gltf-binary' });
 }
-$('b3d').onclick = make3d;
+$('b3d').onclick = () => make3d();
+// Eigen 3D-model gebruiken (link of .glb-bestand), bijvoorbeeld een model dat al in WaveSpeed staat: kost niets.
+$('bglb').onclick = async () => {
+  const link = prompt('Plak de link naar je 3D-model (.glb), bijvoorbeeld uit WaveSpeed.\nLaat leeg en klik OK om een .glb-bestand van je computer te kiezen.', '');
+  if (link === null) return;
+  if (!link.trim()) return $('glbFile').click();
+  // alleen links naar WaveSpeed-uitvoer of deze site zelf
+  let ok = false;
+  try { const u = new URL(link.trim(), location.href); ok = (u.protocol === 'https:' && u.hostname === 'd2h7xmz5gqybh9.cloudfront.net' && /\.glb$/i.test(u.pathname)) || u.origin === location.origin; } catch { ok = false; }
+  if (!ok) return msg('Gebruik een .glb-link uit WaveSpeed (https://d2h7xmz5gqybh9.cloudfront.net/…) of kies een bestand.', true);
+  try { bar(5, '3D-model laden…'); make3d(await download(link.trim(), (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%'))); }
+  catch (e) { bar(null); msg('Het 3D-model kon niet worden geladen (' + e.message + ').', true); }
+};
+$('glbFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) make3d(f); });
 pickMode();
 $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
@@ -458,7 +472,7 @@ async function restore(it) {
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('b3d').hidden = false;
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
     msg('Teruggezet uit je recente tekeningen.');
     $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
