@@ -702,6 +702,40 @@ async function smallThumb(blob) {
   const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
+// Eenmalig: de AI-tekeningen van elf-src-duo, young-woman-driving en de plant opnieuw ophalen uit WaveSpeed, onbewerkt
+// (vroeger vulde de site gaten wit). Per tekening zoekt de site de WaveSpeed-uitvoer die er precies op lijkt: op wit
+// gelegd zijn de oude en de onbewerkte versie gelijk. Alleen bij een (bijna) exacte match wordt hij vervangen.
+const REDO = '202612011724-ad0f2057-a190-4552-8353-f740132d9e43 202612011721-7cf79557-2b7f-45a7-b800-42e0b62ce5b7 202612011705-5e496eb3-a6ac-453b-9f39-a8f6aca17bde 202612011420-279f4c0d-6fdc-4a1c-ac72-5d1dd297c909 202612011416-77f82bfe-a538-45f0-aa0c-b4fc2d22acc6 202612011028-044b34ed-ce03-46b5-b3a8-2cc51f13d8c0 202612010933-bad4e179-dfaa-433d-a26a-d4128eb6ddfd 202612010931-5ad288bf-7e7c-4cfa-a544-9044e47360ea 202612010034-d69d7508-6e84-4328-91a9-1925ebcc29b5 202612010034-a4642b92-c42f-4288-84a6-219f2f2c5c51 202612010026-839cbe68-2e74-48df-8c81-e4d041564d68 202612010005-11d7be78-d7bb-48c8-a264-fce1a15e67e9 202612010002-8e3c2501-4e06-4c86-9c09-4e800cefc651'.split(' ').map((k) => 'https://d2h7xmz5gqybh9.cloudfront.net/output/' + k + '.png');
+const REDO_NAMES = /elf|young-woman|woman-driving|plant/i;
+async function sig(blob) {
+  const im = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = c.height = 48;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, 48, 48); x.drawImage(im, 0, 0, 48, 48);
+  const d = x.getImageData(0, 0, 48, 48).data, g = new Float32Array(48 * 48); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  return { g, r: im.width / im.height };
+}
+async function redoFromWaveSpeed() {
+  try { if (localStorage.getItem('redo1')) return; } catch { /* niet erg */ }
+  const items = (await store('readonly', (s) => s.getAll()).catch(() => [])).filter((i) => REDO_NAMES.test(i.name || '') && i.ai);
+  if (!items.length) return;
+  banner('AI-tekeningen van ' + items.length + ' tekening' + (items.length === 1 ? '' : 'en') + ' opnieuw ophalen uit WaveSpeed (gaten weer doorzichtig)…');
+  const cands = [];
+  for (const u of REDO) { try { const r = await fetch(u); if (r.ok) { const b = await r.blob(); cands.push({ b, s: await sig(b) }); } } catch { /* overslaan */ } }
+  let n = 0, fail = 0;
+  for (const it of items) {
+    try {
+      const s = await sig(it.ai); let best = null, err = Infinity;
+      for (const c of cands) { if (Math.abs(Math.log(c.s.r / s.r)) > 0.02) continue; let e = 0; for (let i = 0; i < s.g.length; i++) e += Math.abs(c.s.g[i] - s.g[i]); e /= s.g.length; if (e < err) { err = e; best = c; } }
+      if (!best || err > 6) continue;
+      const upd = { ...it, ai: best.b, thumb: await smallThumb(best.b) };
+      await store('readwrite', (st2) => st2.put(upd)); n++;
+      if (it.sid) await libUp(upd, it.sid).catch(() => { fail++; });
+      if (st.activeId === it.id) await restore(upd);
+    } catch (e) { console.warn('Opnieuw ophalen mislukt:', it.name, e); fail++; }
+  }
+  if (!fail) try { localStorage.setItem('redo1', '1'); } catch { /* niet erg */ }
+  renderRecent();
+  banner(n + ' AI-tekening' + (n === 1 ? '' : 'en') + ' opnieuw opgehaald uit WaveSpeed. De gaten zijn weer doorzichtig.'); setTimeout(() => { $('banner').hidden = true; }, 10000);
+}
 const imp = new URLSearchParams(location.search).get('import');
-if (imp) importWaveSpeed(imp); else syncLibrary();
+if (imp) importWaveSpeed(imp); else syncLibrary().catch(() => {}).finally(() => redoFromWaveSpeed().catch((e) => console.warn(e)));
 plantBanner();
