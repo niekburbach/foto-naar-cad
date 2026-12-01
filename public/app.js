@@ -149,6 +149,7 @@ function draw() {
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const x = cv.getContext('2d'), W = r.width, H = r.height;
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; // scherp verkleinen (standaard is 'low': korrelig en vaag)
   const cmp = st.view === 'cmp', vec = cmp || st.view === 'vec';
   $('v3d').hidden = st.view !== '3d'; if (st.view === '3d') { $('cmp').hidden = true; $('vsvg').toggleAttribute('hidden', true); return; }
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
