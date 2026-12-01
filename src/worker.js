@@ -49,6 +49,13 @@ export default {
         return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
       }
     }
+    if (url.pathname.startsWith('/api/lib')) {
+      try {
+        return await lib(request, env, url);
+      } catch (e) {
+        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+      }
+    }
     if (url.pathname === '/api/3d/status') {
       try {
         return await status3d(request, env, url.searchParams.get('id') || '');
@@ -162,3 +169,75 @@ async function run(model, prompt, images, auth, opts) {
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
+
+// ===== Bibliotheek: tekeningen blijvend bewaren in Workers KV =====
+// Alles staat onder een bibliotheekcode (lang, willekeurig, gemaakt in de browser). Wie de code niet weet, ziet niets;
+// er is geen openbare lijst. Is ACCESS_CODE gezet, dan is die ook nodig.
+// Sleutels: lib:<code>:m:<id> (gegevens in de metadata), :a: AI-tekening, :p: foto, :t: voorbeeldje.
+const LIB_CODE = /^[a-z0-9]{24,48}$/, LIB_ID = /^[a-z0-9-]{6,48}$/, LIB_KINDS = { a: 8, p: 8, t: 0.5 }, LIB_MAX = 400;
+// Eenmalige import van eerdere AI-tekeningen uit WaveSpeed (link met token; hier staat alleen de hash van het token).
+const IMPORT_HASH = '9e71cb5bdbc9c54082ac49324a5f53a4d945db29faa6354ce031a099755bc725';
+const IMPORT = [
+  ['0524a525127f4a49a2adc8c306c8f62c', '2026-12-01T09:33:18Z', '202612010933-bad4e179-dfaa-433d-a26a-d4128eb6ddfd.png'],
+  ['13b623c7f4434dbb8a6f506bc7af1531', '2026-12-01T09:30:54Z', '202612010931-5ad288bf-7e7c-4cfa-a544-9044e47360ea.png'],
+  ['763d14e9a80d4dda892e0486f231a90b', '2026-12-01T00:26:25Z', '202612010026-839cbe68-2e74-48df-8c81-e4d041564d68.png'],
+  ['5f0b1a8874aa4996b8c1e86e3b6362dd', '2026-12-01T00:04:42Z', '202612010005-11d7be78-d7bb-48c8-a264-fce1a15e67e9.png'],
+  ['6fd54399fb9348a2a678f75388cc2886', '2026-12-01T00:02:14Z', '202612010002-8e3c2501-4e06-4c86-9c09-4e800cefc651.png'],
+  ['7b4e2abb21664ef6b0dc86ffaed4178d', '2026-11-30T23:54:44Z', '202611302355-8c0a874c-869c-472a-9d6b-5a61f5ee713a.png'],
+  ['4789fd7742c14ec7aa36d45f2ac8e998', '2026-11-30T23:53:29Z', '202611302353-40311362-abb8-4206-a85d-1a147f67f447.png'],
+  ['ce933d52edab4fc6b5349d76fac1d5ca', '2026-11-30T23:15:33Z', '202611302315-eb44983e-8a03-46df-92bc-6c5e928bef51.png'],
+  ['220f2a54815a4121a1bdbc0c2496902d', '2026-11-30T23:13:45Z', '202611302314-0d7ba813-87fd-43ad-b1c7-7232cc6889d6.png'],
+  ['5b971cebd9684e9ca5a31badf64ef328', '2026-11-30T23:08:58Z', '202611302309-a287cf05-527f-47f1-88fd-a9e0b48b2699.png'],
+  ['13069b8dc22541a2a6bfc313261abfe8', '2026-11-30T23:03:15Z', '202611302303-77e34a6d-9772-47d5-a9c2-b16322a87ef9.png'],
+  ['ee28f9de8bca4552a7372e0ba98f03ed', '2026-11-30T22:54:17Z', '202611302254-7fbe6693-3a05-40c6-9822-1c46a847eca1.png'],
+  ['bd6d2ec864fb45e1811d3b9ed36f0868', '2026-11-30T22:45:19Z', '202611302245-4432ef2a-cf6a-47ce-aa4c-df4ec5771579.png'],
+  ['9c7ed6c15d5246eb924847fa304054cc', '2026-11-30T22:44:25Z', '202611302244-3c016879-e75b-4cec-b402-edf5a938f769.png'],
+  ['5094a79906574ba9a9513b4412c5f15f', '2026-11-30T22:42:34Z', '202611302242-1b8506fe-72fe-424e-a01b-54745e5728c4.png'],
+];
+async function lib(request, env, url) {
+  if (!env.LIB) throw err(503, 'De bibliotheek staat nog niet aan.');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
+  if (url.pathname === '/api/lib/import') {
+    const t = url.searchParams.get('token') || '';
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (h !== IMPORT_HASH) throw err(403, 'Deze importlink klopt niet.');
+    return json({ items: IMPORT.map(([id, date, file]) => ({ sid: 'ws-' + id, date, url: 'https://d2h7xmz5gqybh9.cloudfront.net/output/' + file })) });
+  }
+  const code = url.searchParams.get('code') || '', p = 'lib:' + code + ':';
+  if (!LIB_CODE.test(code)) throw err(400, 'Ongeldige bibliotheekcode.');
+  const id = url.searchParams.get('id') || '';
+  if (url.pathname === '/api/lib' && request.method === 'GET') {
+    const items = []; let cursor;
+    do { const r = await env.LIB.list({ prefix: p + 'm:', cursor }); for (const k of r.keys) if (k.metadata) items.push(k.metadata); cursor = r.list_complete ? null : r.cursor; } while (cursor);
+    return json({ items });
+  }
+  if (!LIB_ID.test(id)) throw err(400, 'Ongeldige tekening.');
+  if (url.pathname === '/api/lib/blob' && request.method === 'GET') {
+    const kind = url.searchParams.get('kind');
+    if (!LIB_KINDS[kind]) throw err(400, 'Onbekend onderdeel.');
+    const { value, metadata } = await env.LIB.getWithMetadata(p + kind + ':' + id, 'stream');
+    if (!value) throw err(404, 'Niet gevonden.');
+    return new Response(value, { headers: { 'Content-Type': metadata?.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' } });
+  }
+  if (url.pathname === '/api/lib/item' && request.method === 'DELETE') {
+    await Promise.all(['m', ...Object.keys(LIB_KINDS)].map((k) => env.LIB.delete(p + k + ':' + id)));
+    return json({ ok: true });
+  }
+  if (url.pathname === '/api/lib/item' && request.method === 'PUT') {
+    const form = await request.formData().catch(() => { throw err(400, 'Geen gegevens ontvangen.'); });
+    let meta; try { meta = JSON.parse(form.get('meta') || ''); } catch { throw err(400, 'Ongeldige gegevens.'); }
+    meta = { sid: id, date: +meta.date || Date.now(), name: String(meta.name || 'foto').slice(0, 80), mode: String(meta.mode || 'omtrek').slice(0, 16), rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, glbKey: String(meta.glbKey || '').slice(0, 160) };
+    if (JSON.stringify(meta).length > 1000) throw err(400, 'Gegevens te groot.');
+    const n = (await env.LIB.list({ prefix: p + 'm:', limit: LIB_MAX })).keys.length;
+    if (n >= LIB_MAX) throw err(409, 'Je bibliotheek is vol (' + LIB_MAX + ' tekeningen). Verwijder er eerst een paar.');
+    for (const [k, mb] of Object.entries(LIB_KINDS)) {
+      const f = form.get(k);
+      if (!f || typeof f === 'string') throw err(400, 'Onderdeel ontbreekt.');
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > mb * 1024 * 1024) throw err(413, 'Onderdeel te groot of geen afbeelding.');
+      await env.LIB.put(p + k + ':' + id, await f.arrayBuffer(), { metadata: { type: f.type } });
+    }
+    await env.LIB.put(p + 'm:' + id, '1', { metadata: meta });
+    return json({ ok: true });
+  }
+  throw err(404, 'Onbekend adres.');
+}

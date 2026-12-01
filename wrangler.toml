@@ -6,3 +6,7 @@ compatibility_date = "2026-11-01"
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
+
+[[kv_namespaces]]
+binding = "LIB"
+id = "7c7cb5f52518471fba3c449d54893157"

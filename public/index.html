@@ -167,10 +167,12 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
       </div>
     </aside>
   </div>
-  <section class="recent" id="recentBox" hidden>
+  <section class="recent" id="recentBox">
     <div class="rhead"><h2>Recente tekeningen</h2><button type="button" class="link" id="wis">Wis alles</button></div>
     <div class="rlist" id="recent"></div>
-    <p class="note">Eén kaart per foto. Met een 3D-model zie je het 3D-object. Terughalen kost niets. Alleen opgeslagen in deze browser.</p>
+    <p class="note" id="recentEmpty">Nog geen tekeningen.</p>
+    <p class="note">Eén kaart per foto. Met een 3D-model zie je het 3D-object. Terughalen kost niets. <span id="libLine">Bibliotheek laden…</span></p>
+    <p class="note">Jouw bibliotheekcode: <code id="libCode" style="user-select:all"></code> <button type="button" class="link" id="libCopy">Kopiëren</button> · <button type="button" class="link" id="libOther">Andere code gebruiken</button><br>Vul deze code op een ander apparaat in om daar dezelfde tekeningen te zien. Deel hem niet: wie de code heeft, kan je tekeningen zien en verwijderen.</p>
   </section>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>

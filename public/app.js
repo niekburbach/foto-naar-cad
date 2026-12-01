@@ -368,7 +368,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', draw);
 refresh();
 
 /* ---------- recente tekeningen: alleen in deze browser (IndexedDB), geen nieuwe AI-kosten bij terugzetten ---------- */
-const MAX_OBJECTS = 24; // objecten (foto's); per object alle kijkhoeken
+const MAX_OBJECTS = 200; // objecten (foto's) in deze browser; de bibliotheek op de server is de vaste bewaarplek
 function db() {
   return new Promise((ok, bad) => {
     const r = indexedDB.open('foto-naar-cad', 3);
@@ -408,6 +408,7 @@ async function saveRecent(photo, ai) {
     if (groups.length > MAX_OBJECTS) await store('readwrite', (s) => { for (const g of groups.slice(MAX_OBJECTS)) for (const it of g.items) s.delete(it.id); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
   renderRecent();
+  syncLibrary();
 }
 // Eén object = één foto (sleutel glbKey); daarin de vooraanzicht-tekening en de tekeningen vanuit het 3D-model.
 // Oudere tekeningen zonder sleutel zijn elk een eigen object.
@@ -429,7 +430,7 @@ async function renderRecent() {
   urls.forEach(URL.revokeObjectURL); urls = [];
   const groups = groupsOf(list);
   // onderaan: één kaart per object, met het 3D-object als dat er is
-  $('recentBox').hidden = !groups.length;
+  $('recentEmpty').hidden = !!groups.length;
   $('recent').replaceChildren(...groups.map((g) => {
     const front = g.items[0], newest = g.items.reduce((a, b) => (b.id > a.id ? b : a));
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
@@ -440,6 +441,7 @@ async function renderRecent() {
     del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder ' + front.name + ' met alle kijkhoeken');
     del.onclick = async () => {
       if (!confirm('Deze foto met alle kijkhoeken (en het 3D-model) verwijderen?')) return;
+      for (const it of g.items) libDelete(it);
       try { await store('readwrite', (s) => { for (const it of g.items) s.delete(it.id); }); await store('readwrite', (s) => s.delete(g.key), 'obj3d'); await store('readwrite', (s) => s.delete(g.key), 'glb'); } catch { /* niets */ }
       renderRecent();
     };
@@ -455,7 +457,7 @@ async function renderRecent() {
     open.append(thumbImg(it.thumb)); open.title = what + ' · ' + fmtWhen(it.date); open.setAttribute('aria-label', 'Toon ' + what + ' van ' + fmtWhen(it.date)); open.onclick = () => restore(it);
     if (it.from3d) tile.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: '3D' }));
     del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder deze kijkhoek');
-    del.onclick = async () => { try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
+    del.onclick = async () => { libDelete(it); try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
     tile.append(open, del); return tile;
   }));
 }
@@ -478,8 +480,104 @@ async function restore(it) {
   } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
 }
 $('wis').onclick = async () => {
-  if (!confirm('Alle recente tekeningen (en 3D-modellen) wissen?')) return;
-  try { await store('readwrite', (s) => s.clear()); await store('readwrite', (s) => s.clear(), 'obj3d'); await store('readwrite', (s) => s.clear(), 'glb'); } catch { /* niets */ }
+  if (!confirm('Alle tekeningen wissen, ook uit je bibliotheek (en de 3D-modellen in deze browser)?')) return;
+  try { for (const it of await store('readonly', (s) => s.getAll())) libDelete(it); await store('readwrite', (s) => s.clear()); await store('readwrite', (s) => s.clear(), 'obj3d'); await store('readwrite', (s) => s.clear(), 'glb'); } catch { /* niets */ }
   renderRecent();
 };
 renderRecent();
+
+/* ---------- bibliotheek op de server: blijvend bewaard, ook op andere apparaten ---------- */
+// Alles staat onder een lange geheime bibliotheekcode (alleen in deze browser bekend). Op een ander apparaat vul je die
+// code één keer in. Deze browser is de snelle kopie; nieuwe tekeningen gaan vanzelf naar de bibliotheek.
+const CODE_RE = /^[a-z0-9]{24,48}$/;
+function libCode() {
+  let c = localStorage.getItem('libcode');
+  if (!CODE_RE.test(c || '')) { c = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); localStorage.setItem('libcode', c); }
+  return c;
+}
+const libUrl = (path, q = {}) => path + '?' + new URLSearchParams({ code: libCode(), ...q });
+const libHdr = () => ({ 'x-access-code': $('code').value || '' });
+const newSid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+async function smallPhoto(blob) { // foto voor Vergelijk: maximaal 2048 px
+  const im = await loadImage(blob), k = Math.min(1, 2048 / Math.max(im.width, im.height));
+  if (k === 1 && blob.size < 7.5 * 1024 * 1024 && /^image\/(png|jpeg|webp)$/.test(blob.type)) return blob;
+  const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+}
+async function libUp(it, sid = it.sid || newSid()) {
+  const fd = new FormData();
+  fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, glbKey: it.glbKey }));
+  fd.append('a', it.ai, 'a.png'); fd.append('p', await smallPhoto(it.photo), 'p.jpg'); fd.append('t', it.thumb, 't.png');
+  const r = await fetch(libUrl('/api/lib/item', { id: sid }), { method: 'PUT', body: fd, headers: libHdr() });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Opslaan in de bibliotheek mislukt (' + r.status + ').');
+  await store('readwrite', (s) => s.put({ ...it, sid }));
+  return sid;
+}
+function libDelete(it) { if (it.sid) fetch(libUrl('/api/lib/item', { id: it.sid }), { method: 'DELETE', headers: libHdr() }).catch(() => {}); }
+let syncing = null;
+function syncLibrary() { return (syncing ||= doSync().finally(() => { syncing = null; })); }
+async function doSync() {
+  let up = 0, down = 0, total = 0, problem = '';
+  try {
+    // 1. wat alleen in deze browser staat (ook alles van de afgelopen dagen) naar de bibliotheek
+    for (const it of await store('readonly', (s) => s.getAll())) if (!it.sid) { try { await libUp(it); up++; } catch (e) { problem = e.message; break; } }
+    // 2. wat in de bibliotheek staat maar hier nog niet (bijvoorbeeld van een ander apparaat) ophalen
+    const r = await fetch(libUrl('/api/lib'), { headers: libHdr() });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Bibliotheek niet bereikbaar.');
+    const { items } = await r.json(); total = items.length;
+    const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
+    for (const m of items) if (!have.has(m.sid)) {
+      const get = async (k) => { const q = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind: k }), { headers: libHdr() }); if (!q.ok) throw new Error('ophalen mislukt'); return q.blob(); };
+      try { const [ai, photo, t] = await Promise.all([get('a'), get('p'), get('t')]); await store('readwrite', (s) => s.add({ date: m.date, name: m.name, mode: m.mode, rect: m.rect, from3d: m.from3d, glbKey: m.glbKey || undefined, sid: m.sid, ai, photo, thumb: t })); down++; } catch { /* volgende keer opnieuw */ }
+    }
+  } catch (e) { problem = e.message; }
+  if (up || down) renderRecent();
+  $('libLine').textContent = problem ? 'Bibliotheek: ' + problem : 'Bewaard in je bibliotheek: ' + total + ' tekening' + (total === 1 ? '' : 'en') + (up ? ' (net ' + up + ' toegevoegd)' : '') + '.';
+}
+$('libCode').textContent = libCode();
+$('libOther').onclick = () => {
+  const c = (prompt('Vul de bibliotheekcode van je andere apparaat in (staat daar onderaan de pagina):', '') || '').trim().toLowerCase();
+  if (!c) return;
+  if (!CODE_RE.test(c)) return alert('Dat is geen geldige bibliotheekcode.');
+  localStorage.setItem('libcode', c); $('libCode').textContent = c; syncLibrary();
+};
+$('libCopy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() => { $('libCopy').textContent = 'Gekopieerd'; setTimeout(() => { $('libCopy').textContent = 'Kopiëren'; }, 1500); });
+
+// Eenmalige import van eerdere AI-tekeningen uit WaveSpeed (link met ?import=…). Gaat in deze bibliotheek.
+async function importWaveSpeed(token) {
+  history.replaceState(null, '', location.pathname);
+  try {
+    const r = await fetch('/api/lib/import?token=' + encodeURIComponent(token), { headers: libHdr() });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Import mislukt.');
+    await syncLibrary();
+    const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
+    const todo = j.items.filter((it) => !have.has(it.sid)); let n = 0;
+    for (const it of todo) {
+      msg('Tekeningen uit WaveSpeed ophalen… ' + (n + 1) + ' van ' + todo.length);
+      try {
+        const raw = await (await fetch(it.url)).blob(), mode = (await hasClear(raw)) ? 'omtrek' : 'lijnen';
+        const ai = await fillCutout(raw, mode), t = await smallThumb(ai), date = Date.parse(it.date);
+        const item = { date, name: 'WaveSpeed ' + fmtWhen(date), mode, rect: [0, 0, 1, 1], from3d: false, glbKey: it.sid, ai, photo: ai, thumb: t };
+        const id = await store('readwrite', (s) => s.add(item)); await libUp({ ...item, id }, it.sid); n++;
+      } catch { /* deze overslaan */ }
+    }
+    renderRecent(); syncLibrary();
+    msg(n + ' tekening' + (n === 1 ? '' : 'en') + ' uit WaveSpeed toegevoegd aan je bibliotheek.');
+  } catch (e) { msg(e.message, true); }
+}
+async function hasClear(blob) {
+  const im = await loadImage(blob), c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 64, 64);
+  const d = x.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 128) n++;
+  return n > 40;
+}
+async function smallThumb(blob) {
+  const im = await loadImage(blob), k = 240 / Math.max(im.width, im.height), c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, 'image/png'));
+}
+const imp = new URLSearchParams(location.search).get('import');
+if (imp) importWaveSpeed(imp); else syncLibrary();
