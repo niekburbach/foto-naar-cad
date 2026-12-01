@@ -25,7 +25,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
       obj = am; const halo = haloBand(edgeOf(obj, w, h), ink, obj, w, h, maxW);
       for (let i = 0; i < n; i++) if (halo[i]) obj[i] = 0;
       edgeFrom = 'transparant';
-    } else { obj = dilate(erode(objectMask(ink, w, h), w, h, 2), w, h, 2); edgeFrom = 'lijnen'; } // losse lijnen die uit de vorm steken weg
+    } else { obj = dilate(erode(objectMask(ink, w, h), w, h, 2), w, h, 2); edgeFrom = 'lijnen'; regions(obj, w, h, 1, (px) => { if (px.length < n * 0.0005) for (const i of px) obj[i] = 0; }); } // losse snippers (van dunne stelen) niet als vorm // losse lijnen die uit de vorm steken weg
     const { band } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
     near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
     outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > n * 0.00005)
@@ -39,7 +39,8 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
   const minL = Math.max(3, minlen * ({ detail: 0.5, omtrekdetail: 0.5, omtrek: 1.5 }[mode] || 1));
   let raw = trace(skel, w, true);
   if (cutout) { // alleen binnen het onderwerp en niet bovenop de omtrek
-    const keep = ([x, y]) => obj[y * w + x] && !near[y * w + x], cut = [];
+    // Met alfa: alleen lijnen binnen het onderwerp. Zonder alfa is de vorm geschat en vallen dunne delen (stelen) erbuiten: dan alle lijnen houden.
+    const inside = edgeFrom === 'transparant', keep = ([x, y]) => (!inside || obj[y * w + x]) && !near[y * w + x], cut = [];
     for (const p of raw) { let run = []; for (const q of p) { if (keep(q)) run.push(q); else { if (run.length) cut.push(run); run = []; } } if (run.length) cut.push(run); }
     raw = cut;
   }
@@ -199,7 +200,7 @@ function objectMask(ink, w, h) {
   regions(extra, w, h, 1, (px) => { if (px.length > n * 0.0015) for (const i of px) obj[i] = 0; });
   return obj;
 }
-function objectMaskR(ink, w, h, R) {
+export function objectMaskR(ink, w, h, R) {
   const n = w * h, wall = dilate(ink, w, h, R), bg = new Uint8Array(n), stack = [];
   // Randen: stuk tussen eerste en laatste inkt vlak naast de rand wordt muur (als < 90% van die rand).
   const edges = [[(k) => k, w, (k) => w + k], [(k) => (h - 1) * w + k, w, (k) => (h - 2) * w + k], [(k) => k * w, h, (k) => k * w + 1], [(k) => k * w + w - 1, h, (k) => k * w + w - 2]];

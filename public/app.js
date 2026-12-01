@@ -1,7 +1,7 @@
 // Foto naar CAD-blok, front-end.
 // 1. foto klaarmaken (verhouding + witruimte)  2. /api/convert: AI maakt lijntekening
 // 3. trace.js: lijntekening -> vectoren (lagen, vulling)  4. export DXF / SVG / PNG.
-import { vectorize } from './trace.js';
+import { vectorize, objectMaskR } from './trace.js';
 import * as kijk from './kijk.js';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
@@ -65,7 +65,8 @@ async function convert() {
     if (kijk.turned()) { fd.append('yaw', ang.yaw); fd.append('pitch', ang.pitch); $('busyTxt').textContent = 'Foto draaien en tekenen… (±60 s)'; }
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
-    const aiBlob = await r.blob(); st.ai = await loadImage(aiBlob); st.resultMode = st.mode;
+    st.resultMode = st.mode;
+    const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
     // Gedraaid: de server geeft ook de gedraaide foto terug; die gebruiken we in Vergelijk (dan past hij precies).
     let shown = photoBlob; st.angle = null;
     const rot = r.headers.get('X-Rotated-Url');
@@ -79,6 +80,20 @@ async function convert() {
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
 }
+// Cutout: alles wat door de lijnen is ingesloten wordt wit (de AI laat dat soms doorzichtig). Kleine kiertjes in de
+// omtrek worden eerst gedicht. Buiten het onderwerp blijft het doorzichtig. Geldt voor elke route.
+async function fillCutout(blob, mode) {
+  if (!mode.startsWith('omtrek')) return blob;
+  const im = await loadImage(blob), w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const id = x.getImageData(0, 0, w, h), d = id.data, n = w * h, op = new Uint8Array(n);
+  let clear = 0; for (let i = 0; i < n; i++) { op[i] = d[i * 4 + 3] > 64 ? 1 : 0; clear += 1 - op[i]; }
+  if (clear < n * 0.01) return blob; // geen doorzichtige achtergrond: niets te doen
+  const inside = objectMaskR(op, w, h, Math.max(2, Math.round(Math.max(w, h) * 0.002)));
+  for (let i = 0; i < n; i++) if (inside[i] && d[i * 4 + 3] < 255) { const a = d[i * 4 + 3] / 255; for (let k = 0; k < 3; k++) d[i * 4 + k] = d[i * 4 + k] * a + 255 * (1 - a); d[i * 4 + 3] = 255; }
+  x.putImageData(id, 0, 0);
+  return new Promise((ok) => c.toBlob(ok, 'image/png'));
+}
 function analyse() {
   const src = st.ai, s = Math.min(1, MAXD / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -86,7 +101,11 @@ function analyse() {
   const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), a = new Uint8Array(w * h); let clear = 0;
   // Op wit leggen voor de lijnen; de dekking (alfa) apart bewaren als de AI een doorzichtige achtergrond gaf.
   for (let i = 0, j = 0; i < g.length; i++, j += 4) { const al = d[j + 3] / 255; g[i] = al * (.299 * d[j] + .587 * d[j + 1] + .114 * d[j + 2]) + (1 - al) * 255; a[i] = d[j + 3] > 128 ? 1 : 0; clear += 1 - a[i]; }
-  Object.assign(st, { w, h, gray: g, alpha: clear > g.length * 0.01 ? a : null });
+  // Alleen een bruikbare alfa als het onderwerp echt wit gevuld is. Is bijna alles wat dekkend is lijn (geen witte vulling),
+  // dan klopt de alfa niet als vorm: dan de vorm uit de lijnen halen.
+  let solid = 0, light = 0; for (let i = 0; i < g.length; i++) if (a[i]) { solid++; if (g[i] > 200) light++; }
+  const alphaOk = clear > g.length * 0.01 && light > solid * 0.35;
+  Object.assign(st, { w, h, gray: g, alpha: alphaOk ? a : null });
 }
 function vectorizeNow() {
   if (!st.gray) return;
