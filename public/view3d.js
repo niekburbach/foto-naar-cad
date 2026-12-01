@@ -60,3 +60,12 @@ export function snapshot(long = 1536) {
   scene.background = new T.Color(0xf7f4ec); renderer.setPixelRatio(pr); renderer.setSize(w, h); render();
   return p;
 }
+// Klein plaatje van het model in 3/4-aanzicht (voor de kaart onderaan); de weergave zelf blijft zoals hij was.
+export async function thumb(size = 240) {
+  if (!renderer || !model) return null;
+  const p = camera.position.clone(), d = p.length(), a = Math.PI / 5, e = Math.PI / 9;
+  camera.position.set(d * Math.sin(a) * Math.cos(e), d * Math.sin(e), d * Math.cos(a) * Math.cos(e)); camera.lookAt(0, 0, 0);
+  const blob = await snapshot(size);
+  camera.position.copy(p); camera.lookAt(controls.target); controls.update(); render();
+  return blob;
+}

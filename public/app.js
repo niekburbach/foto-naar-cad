@@ -28,7 +28,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; $('b3d').hidden = true;
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; $('b3d').hidden = true; renderRecent();
   $('go').disabled = false;
   msg('');
 }
@@ -321,7 +321,7 @@ async function make3d() {
     glbMem.set(st.glbKey, glb);
     st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
     if (!(await v3d.show($('v3d'), glb))) throw new Error('Je browser kan geen 3D tonen (geen WebGL).');
-    st.has3d = true; setView('3d');
+    st.has3d = true; setView('3d'); save3dThumb(st.glbKey);
     msg('Draai het model met je muis of vinger (ook recht van boven). Klik daarna op "Omzetten vanuit deze 3D-stand".');
   } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
   finally { clearInterval(timer); bar(null); $('b3d').disabled = false; }
@@ -354,11 +354,11 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', draw);
 refresh();
 
 /* ---------- recente tekeningen: alleen in deze browser (IndexedDB), geen nieuwe AI-kosten bij terugzetten ---------- */
-const MAX_RECENT = 24;
+const MAX_OBJECTS = 24; // objecten (foto's); per object alle kijkhoeken
 function db() {
   return new Promise((ok, bad) => {
-    const r = indexedDB.open('foto-naar-cad', 2);
-    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); if (!d.objectStoreNames.contains('glb')) d.createObjectStore('glb'); };
+    const r = indexedDB.open('foto-naar-cad', 3);
+    r.onupgradeneeded = () => { const d = r.result; for (const n of ['glb', 'obj3d']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); };
     r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
   });
 }
@@ -388,36 +388,73 @@ function thumb() {
 async function saveRecent(photo, ai) {
   try {
     const t = await thumb();
+    st.objKey = st.glbKey;
     st.activeId = await store('readwrite', (s) => s.add({ date: Date.now(), name: st.file?.name || 'foto', mode: st.resultMode, rect: st.rect, from3d: !!st.from3d, glbKey: st.glbKey, photo, ai, thumb: t }));
-    const keys = (await store('readonly', (s) => s.getAllKeys())).sort((a, b) => b - a);
-    if (keys.length > MAX_RECENT) await store('readwrite', (s) => { for (const k of keys.slice(MAX_RECENT)) s.delete(k); });
+    const groups = groupsOf(await store('readonly', (s) => s.getAll()));
+    if (groups.length > MAX_OBJECTS) await store('readwrite', (s) => { for (const g of groups.slice(MAX_OBJECTS)) for (const it of g.items) s.delete(it.id); });
   } catch (e) { console.warn('Recente tekening niet opgeslagen:', e); }
   renderRecent();
 }
+// Eén object = één foto (sleutel glbKey); daarin de vooraanzicht-tekening en de tekeningen vanuit het 3D-model.
+// Oudere tekeningen zonder sleutel zijn elk een eigen object.
+const objKey = (it) => it.glbKey || 'item-' + it.id;
+function groupsOf(list) {
+  const m = new Map();
+  for (const it of list) { const k = objKey(it); if (!m.has(k)) m.set(k, { key: k, items: [] }); m.get(k).items.push(it); }
+  const out = [...m.values()];
+  for (const g of out) { g.items.sort((a, b) => (a.from3d - b.from3d) || a.id - b.id); g.last = Math.max(...g.items.map((i) => i.id)); } // vooraanzicht eerst
+  return out.sort((a, b) => b.last - a.last);
+}
 let urls = [];
+const thumbImg = (blob) => { const u = URL.createObjectURL(blob), img = new Image(); urls.push(u); img.src = u; img.alt = ''; return img; };
+const fmtWhen = (t) => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function renderRecent() {
-  let list = [];
-  try { list = (await store('readonly', (s) => s.getAll())).sort((a, b) => b.id - a.id); } catch { /* opslag geblokkeerd: geen geschiedenis */ }
+  let list = [], obj3d = new Map();
+  try { list = await store('readonly', (s) => s.getAll()); } catch { /* opslag geblokkeerd: geen geschiedenis */ }
+  try { const keys = await store('readonly', (s) => s.getAllKeys(), 'obj3d'), vals = await store('readonly', (s) => s.getAll(), 'obj3d'); keys.forEach((k, i) => obj3d.set(k, vals[i])); } catch { /* niets */ }
   urls.forEach(URL.revokeObjectURL); urls = [];
-  $('recentBox').hidden = !list.length;
-  $('recent').replaceChildren(...list.map((it) => {
-    const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button'), img = new Image(), u = URL.createObjectURL(it.thumb);
-    urls.push(u); img.src = u; img.alt = '';
-    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.from3d ? ' · 3D' : '');
-    card.className = 'card' + (it.id === st.activeId ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
-    open.title = it.name + ' · ' + when; open.append(img);
-    if (it.from3d) card.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: '3D' }));
-    open.setAttribute('aria-label', 'Terugzetten: ' + it.name + ', ' + when); open.onclick = () => restore(it);
-    del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder ' + it.name); del.onclick = async () => { try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
+  const groups = groupsOf(list);
+  // onderaan: één kaart per object, met het 3D-object als dat er is
+  $('recentBox').hidden = !groups.length;
+  $('recent').replaceChildren(...groups.map((g) => {
+    const front = g.items[0], newest = g.items.reduce((a, b) => (b.id > a.id ? b : a));
+    const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
+    const n = g.items.length, sub = fmtWhen(newest.date) + (obj3d.has(g.key) ? ' · 3D' : '') + (n > 1 ? ' · ' + n + ' hoeken' : '');
+    card.className = 'card' + (g.key === st.objKey ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
+    open.append(thumbImg(obj3d.get(g.key) || front.thumb), Object.assign(document.createElement('span'), { className: 't', textContent: front.name }), Object.assign(document.createElement('small'), { textContent: sub }));
+    open.setAttribute('aria-label', 'Terughalen: ' + front.name + ', ' + sub); open.onclick = () => restore(front);
+    del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder ' + front.name + ' met alle kijkhoeken');
+    del.onclick = async () => {
+      if (!confirm('Deze foto met alle kijkhoeken (en het 3D-model) verwijderen?')) return;
+      try { await store('readwrite', (s) => { for (const it of g.items) s.delete(it.id); }); await store('readwrite', (s) => s.delete(g.key), 'obj3d'); await store('readwrite', (s) => s.delete(g.key), 'glb'); } catch { /* niets */ }
+      renderRecent();
+    };
     card.append(open, del); return card;
   }));
+  // onder de voorvertoning: alle kijkhoeken van het huidige object als vierkante tegels
+  const cur = groups.find((g) => g.key === st.objKey);
+  $('cluster').hidden = !cur;
+  $('cluster').replaceChildren(...(cur ? cur.items : []).map((it, i) => {
+    const tile = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
+    const what = it.from3d ? 'vanuit 3D' : 'vooraanzicht';
+    tile.className = 'tile' + (it.id === st.activeId ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
+    open.append(thumbImg(it.thumb)); open.title = what + ' · ' + fmtWhen(it.date); open.setAttribute('aria-label', 'Toon ' + what + ' van ' + fmtWhen(it.date)); open.onclick = () => restore(it);
+    if (it.from3d) tile.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: '3D' }));
+    del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder deze kijkhoek');
+    del.onclick = async () => { try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
+    tile.append(open, del); return tile;
+  }));
+}
+// 3D-object als plaatje bij het object bewaren (voor de kaart onderaan)
+async function save3dThumb(key) {
+  try { if (await store('readonly', (s) => s.get(key), 'obj3d')) return; const t = await v3d.thumb(240); if (t) await store('readwrite', (s) => s.put(t, key), 'obj3d'); renderRecent(); } catch { /* niets */ }
 }
 async function restore(it) {
   try {
-    st.activeId = it.id; renderRecent();
+    st.activeId = it.id; st.objKey = objKey(it); renderRecent();
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = it.glbKey || it.name; st.has3d = false;
+    st.photo = st.prepared = ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false;
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
@@ -427,8 +464,8 @@ async function restore(it) {
   } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
 }
 $('wis').onclick = async () => {
-  if (!confirm('Alle recente tekeningen wissen?')) return;
-  try { await store('readwrite', (s) => s.clear()); } catch { /* niets */ }
+  if (!confirm('Alle recente tekeningen (en 3D-modellen) wissen?')) return;
+  try { await store('readwrite', (s) => s.clear()); await store('readwrite', (s) => s.clear(), 'obj3d'); await store('readwrite', (s) => s.clear(), 'glb'); } catch { /* niets */ }
   renderRecent();
 };
 renderRecent();
