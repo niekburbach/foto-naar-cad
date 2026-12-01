@@ -110,15 +110,16 @@ async function convert() {
       st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow().toFixed(1));
       fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
     } else {
-      photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
+      photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, photoBlob.type === 'image/png' ? 'foto.png' : 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
     }
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     st.resultMode = st.mode;
+    const xe = decodeURIComponent(r.headers.get('X-Errors') || ''), viaMuse = r.headers.get('X-Model') === 'muse'; if (xe) console.warn('AI-dienst:', xe);
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
     st.from3d = from3d; st.iso = from3d && v3d.isIso();
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
-    if (st.res.paths.length) { msg('Klaar' + (from3d ? ' (vanuit het 3D-model)' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
+    if (st.res.paths.length) { msg('Klaar' + (from3d ? ' (vanuit het 3D-model)' : '') + '. Controleer de lijnen en download het blok.' + (viaMuse && st.mode.startsWith('omtrek') ? ' Let op: Seedream lukte niet (' + xe + '), daarom de reserve gebruikt; die kan de achtergrond niet doorzichtig maken. Probeer het opnieuw.' : '')); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }

@@ -38,7 +38,8 @@ const MODELS = {
   seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, imgs, o) => ({ prompt, images: imgs, resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), background: o.cutout ? 'transparent' : 'opaque' }) },
 };
 const RATIOS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
-const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'muse'], omtrekdetail: ['seedream', 'muse'] };
+// Cutout: Seedream twee keer proberen voordat Muse invalt (Muse kan geen doorzichtige achtergrond maken).
+const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'seedream', 'muse'], omtrekdetail: ['seedream', 'seedream', 'muse'] };
 
 export default {
   async fetch(request, env) {
@@ -105,24 +106,25 @@ async function convert(request, env) {
   const text = bg3d + lens + (from3d ? PROMPTS3D : PROMPTS)[mode];
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.
-  let last = 'onbekende fout';
+  let last = 'onbekende fout', tried = [];
   for (const key of CHAIN[mode]) {
     try {
       const out = await run(MODELS[key], text, images, auth, { ratio, cutout: mode.startsWith('omtrek') });
       const img = await fetch(out);
       if (!img.ok) throw new Error('resultaat niet op te halen');
       return new Response(img.body, {
-        headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key },
+        headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key, 'X-Errors': encodeURIComponent(tried.join(' | ').slice(0, 300)) },
       });
     } catch (e) {
-      last = e.message;
+      last = e.message; tried.push(key + ': ' + last);
     }
   }
   throw err(502, 'De AI-dienst gaf geen tekening terug (' + last + '). Probeer het opnieuw.');
 }
 
 async function upload(f, auth) {
-  const up = new FormData(); up.append('file', f, f.name || 'foto.' + f.type.split('/')[1]);
+  const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[f.type] || 'png'; // extensie altijd gelijk aan de inhoud
+  const up = new FormData(); up.append('file', f, 'foto.' + ext);
   const r = await fetch(`${API}/media/upload/binary`, { method: 'POST', headers: auth, body: up });
   const u = (await r.json().catch(() => ({})))?.data?.download_url;
   if (!r.ok || !u) throw err(502, 'Uploaden naar de AI-dienst mislukte.');
@@ -167,8 +169,8 @@ async function run(model, prompt, images, auth, opts) {
     headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...model.body(prompt, images, opts), enable_sync_mode: true }),
   });
-  let data = (await res.json().catch(() => ({})))?.data;
-  if (!res.ok || !data?.id) throw new Error('opdracht geweigerd (' + res.status + ')');
+  const j = await res.json().catch(() => ({})); let data = j?.data;
+  if (!res.ok || !data?.id) throw new Error('opdracht geweigerd (' + res.status + (j?.message ? ': ' + String(j.message).slice(0, 160) : '') + ')');
   // Nog bezig? Pollen tot ~90 s. Nooit opnieuw indienen (dat kost dubbel).
   for (let i = 0; i < 45 && !['completed', 'failed', 'cancelled', 'timeout', 'deleted'].includes(data?.status); i++) {
     await new Promise((r) => setTimeout(r, 2000));
