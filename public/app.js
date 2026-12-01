@@ -585,23 +585,24 @@ const PLANT = { sid: 'plant-3d', date: '2026-12-01T00:05:00Z', name: 'Plant', mo
   url: 'https://d2h7xmz5gqybh9.cloudfront.net/output/202612010005-11d7be78-d7bb-48c8-a264-fce1a15e67e9.png',
   photo: 'https://d2h7xmz5gqybh9.cloudfront.net/media/images/202612010033-e54a7a58-a01d-4d4a-a5ea-a34d087213ee.png',
   glb: 'https://d2h7xmz5gqybh9.cloudfront.net/output/e87cd476-bb42-4840-86ee-85d24e952532-u1_b833126c83114cf8a675d0864665227e.glb' };
-async function plantBanner() {
-  if (localStorage.getItem('plantDone')) return;
-  let list = []; try { list = await store('readonly', (s) => s.getAll()); } catch { return; }
-  if (!list.length) return; // alleen in een browser waar al tekeningen staan
-  const has = list.find((i) => i.sid === PLANT.sid || i.glbKey === PLANT.sid);
-  if (has) { localStorage.setItem('plantDone', '1'); return; }
-  $('banner').hidden = false;
-}
-$('bannerAdd').onclick = async () => {
-  $('bannerAdd').disabled = true; $('bannerTxt').textContent = 'Plant toevoegen…';
+// De plant vanzelf toevoegen zolang hij niet in deze browser staat (geen voorwaarden meer); de melding bovenaan
+// toont de voortgang en bij een fout een knop om het opnieuw te proberen.
+const hasPlant = async () => (await store('readonly', (s) => s.getAll()).catch(() => [])).some((i) => i.sid === PLANT.sid || i.glbKey === PLANT.sid);
+async function addPlant(open) {
+  const say = (t) => { $('banner').hidden = false; $('bannerTxt').textContent = t; };
+  $('bannerAdd').hidden = true; say('Plant met 3D-model wordt toegevoegd… (ophalen van foto, tekening en 3D-model)');
   try {
-    const it = await addEntry(PLANT);
-    localStorage.setItem('plantDone', '1'); $('banner').hidden = true;
-    await restore(it); await make3d(null, true); // meteen openen, met het 3D-model
-  } catch (e) { $('bannerTxt').textContent = 'Toevoegen mislukt: ' + e.message; $('bannerAdd').disabled = false; }
-};
-$('bannerX').onclick = () => { localStorage.setItem('plantDone', '1'); $('banner').hidden = true; };
+    const it = await addEntry(PLANT); renderRecent();
+    say('Plant met 3D-model staat nu onderaan bij Recente tekeningen.'); setTimeout(() => { $('banner').hidden = true; }, 8000);
+    if (open) { await restore(it); await make3d(null, true); }
+  } catch (e) { say('Plant toevoegen mislukt: ' + e.message + '.'); $('bannerAdd').hidden = false; $('bannerAdd').textContent = 'Opnieuw proberen'; }
+}
+async function plantBanner() {
+  await syncLibrary().catch(() => {}); // eerst de bibliotheek binnenhalen: misschien staat hij er al
+  if (!(await hasPlant())) addPlant(new URLSearchParams(location.search).has('plant'));
+}
+$('bannerAdd').onclick = () => addPlant(true);
+$('bannerX').onclick = () => { $('banner').hidden = true; };
 async function hasClear(blob) {
   const im = await loadImage(blob), c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 64, 64);
