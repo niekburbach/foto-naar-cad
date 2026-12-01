@@ -16,23 +16,6 @@ const DETAIL = 'Very detailed: add lines for fine surface details, patterns, joi
 const SIMPLE = 'Draw only the main shapes and their essential edges and folds, with few long clean lines.';
 const prompt = (...parts) => [NO_TONE, STYLE, ...parts, KEEP, NO_TONE].join(' ');
 // Andere kijkhoek: het tweede beeld is een draaibaar blokje met de foto op de voorkant.
-// Andere kijkhoek: in cameratermen (dat volgen beeldmodellen beter dan graden), plus het blokje als voorbeeld.
-const VIEW = (yaw, pitch) => {
-  const p = [];
-  if (pitch <= -85) p.push("VIEW FROM DIRECTLY BELOW: the camera looks straight up at the underside of the object, perpendicular to the ground; only the underside is visible, with no perspective of the sides.");
-  else if (pitch >= 85) p.push("PLAN VIEW / TOP VIEW: the camera looks straight down from directly above, perpendicular to the ground; only the top of the object is visible, like an architectural top view, with no perspective of the sides.");
-  else if (pitch <= -30) p.push("WORM'S-EYE VIEW: the camera is BELOW the object looking UP at it. The underside of the object faces the viewer and is the largest visible part; the top is hidden or strongly foreshortened.");
-  else if (pitch <= -10) p.push('LOW-ANGLE VIEW: the camera is slightly below the object, looking up at it.');
-  else if (pitch >= 60) p.push("TOP-DOWN BIRD'S-EYE VIEW: the camera looks straight down onto the object from above; we mainly see its top.");
-  else if (pitch >= 30) p.push('HIGH-ANGLE VIEW from above: the camera looks down at the object and its top surface is clearly visible.');
-  else if (pitch >= 10) p.push('HIGH-ANGLE VIEW from slightly above.');
-  const y = Math.abs(yaw), side = yaw > 0 ? 'left' : 'right';
-  if (y >= 150) p.push('BACK VIEW: the object is turned around so we see its back.');
-  else if (y >= 70) p.push('SIDE VIEW: the object is turned so we see its ' + side + ' side straight on.');
-  else if (y >= 25) p.push('THREE-QUARTER VIEW: the object is turned about ' + y + ' degrees so we see its front and its ' + side + ' side.');
-  else if (y >= 8) p.push('The object is turned slightly (about ' + y + ' degrees) so a little of its ' + side + ' side shows.');
-  return 'CAMERA VIEWPOINT: ' + p.join(' ') + ' Do NOT reproduce the original front view of the photo. Re-imagine the object in 3D and draw it from this new camera position, inventing hidden parts plausibly and keeping its proportions. The cube in the second image shows the camera direction: its face with the photo is the object\'s front. Do not draw the cube.';
-};
 const PROMPTS = {
   lijnen: prompt('Convert this photo into a line drawing.', WHOLE, SIMPLE),
   detail: prompt('Convert this photo into a line drawing.', WHOLE, DETAIL),
@@ -42,6 +25,8 @@ const PROMPTS = {
 
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
+  // Stap 1 bij een andere kijkhoek: dit model draait de camera echt om het object (vaste standen).
+  angle: { path: 'wavespeed-ai/qwen-image/edit-multiple-angles', body: (prompt, imgs, o) => ({ prompt, images: imgs, horizontal_angle: o.h, vertical_angle: o.v, distance: 1, output_format: 'png' }) },
   muse: { path: 'meta/muse-image/edit', body: (prompt, imgs) => ({ prompt, images: imgs, output_format: 'png' }) },
   // Cutout: doorzichtige achtergrond, dan weet de browser precies wat onderwerp is (ook gaten).
   seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, imgs, o) => ({ prompt, images: imgs, resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), background: o.cutout ? 'transparent' : 'opaque' }) },
@@ -75,13 +60,15 @@ async function convert(request, env) {
   if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
-  const view = form.get('view'), num = (k, lo, hi) => Math.round(Math.max(lo, Math.min(hi, Number(form.get(k)) || 0)));
-  const yaw = num('yaw', -180, 180), pitch = num('pitch', -90, 90);
-  const turned = (yaw || pitch) && view && typeof view !== 'string' && view.type === 'image/png' && view.size < 2 * 1024 * 1024;
+  // Kijkhoek: afronden op de standen die het hoekmodel kent (45 graden rond, -30/0/30/60 hoogte).
+  const num = (k) => Number(form.get(k)) || 0;
+  const h = (((Math.round(num('yaw') / 45) * 45) % 360) + 360) % 360;
+  const v = [-30, 0, 30, 60].reduce((x, y) => (Math.abs(y - num('pitch')) < Math.abs(x - num('pitch')) ? y : x));
+  const turned = Boolean(h || v);
 
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
 
-  // 1. Foto (en bij een andere kijkhoek het blokje) uploaden naar WaveSpeed (blijft daar 7 dagen staan).
+  // 1. Foto uploaden naar WaveSpeed (blijft daar 7 dagen staan).
   const upload = async (f, name) => {
     const up = new FormData(); up.append('file', f, name);
     const r = await fetch(`${API}/media/upload/binary`, { method: 'POST', headers: auth, body: up });
@@ -89,19 +76,24 @@ async function convert(request, env) {
     if (!r.ok || !u) throw err(502, 'Uploaden naar de AI-dienst mislukte.');
     return u;
   };
-  const images = [await upload(file, file.name || 'foto.' + file.type.split('/')[1])];
-  if (turned) images.push(await upload(view, 'kijkhoek.png'));
-  const text = turned ? VIEW(yaw, pitch) + ' ' + PROMPTS[mode] : PROMPTS[mode];
+  let images = [await upload(file, file.name || 'foto.' + file.type.split('/')[1])], rotated = '';
+  // 1b. Andere kijkhoek: eerst de foto draaien met het hoekmodel. Mislukt dat, dan een duidelijke fout (niet stilletjes het vooraanzicht).
+  if (turned) {
+    try { rotated = await run(MODELS.angle, 'Keep the same object with the same proportions and details, on a plain light background.', images, auth, { h, v }); }
+    catch (e) { throw err(502, 'Het draaien naar de gekozen kijkhoek mislukte (' + e.message + '). Probeer het opnieuw of kies recht van voren.'); }
+    images = [rotated];
+  }
+  const text = PROMPTS[mode];
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.
   let last = 'onbekende fout';
   for (const key of CHAIN[mode]) {
     try {
-      const out = await run(MODELS[key], text, images, auth, { ratio, cutout: mode.startsWith('omtrek') });
+      const out = await run(MODELS[key], text, images, auth, { ratio: turned ? '' : ratio, cutout: mode.startsWith('omtrek') }); // gedraaid: verhouding van de gedraaide foto volgen
       const img = await fetch(out);
       if (!img.ok) throw new Error('resultaat niet op te halen');
       return new Response(img.body, {
-        headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key, 'X-Views': String(images.length), 'X-View': turned ? yaw + ',' + pitch : '0,0' },
+        headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key, 'X-View': turned ? h + ',' + v : '0,0', ...(rotated && { 'X-Rotated-Url': rotated }) },
       });
     } catch (e) {
       last = e.message;

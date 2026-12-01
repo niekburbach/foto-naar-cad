@@ -106,7 +106,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
         <button type="button" data-v="vec" aria-pressed="true">Vector</button>
         <button type="button" data-v="cmp" aria-pressed="false">Vergelijk</button>
       </div>
-      <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>Origineel</span><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en tekening vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
+      <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>Gedraaide foto</span><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en tekening vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
       <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt">Bezig met tekenen… (±30 s)</div></div>
     </div>
     <aside>
@@ -126,12 +126,13 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
           <div class="cube" id="cube" title="Sleep om het blokje te draaien"></div>
           <div class="pre" id="kijkPre">
             <button type="button" data-a="0,0">Recht van voren</button>
-            <button type="button" data-a="-35,15">3/4 links</button>
-            <button type="button" data-a="35,15">3/4 rechts</button>
+            <button type="button" data-a="-45,0">3/4 links</button>
+            <button type="button" data-a="45,0">3/4 rechts</button>
             <button type="button" data-a="90,0">Zijkant</button>
-            <button type="button" data-a="0,90">Boven</button>
-            <button type="button" data-a="0,-90">Onder</button>
+            <button type="button" data-a="180,0">Achter</button>
+            <button type="button" data-a="0,60">Boven</button>
           </div>
+          <p class="hint">Het hoekmodel kent vaste standen: rondom per 45° en van onder (30°) tot boven (60°). Recht van boven kan niet; 60° is het maximum. Met een andere hoek dan recht van voren kost een omzetting ongeveer 5 cent (2 stappen).</p>
         </div>
         <div class="f" id="codeRow" hidden><label for="code">Toegangscode</label><input id="code" type="password" autocomplete="off"></div>
         <button class="btn main" id="go" type="button" disabled>Omzetten naar lijnen</button>

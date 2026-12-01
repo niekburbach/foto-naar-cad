@@ -61,17 +61,23 @@ async function convert() {
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
     const photoBlob = await prepare(st.photo), fd = new FormData(); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
-    const ang = kijk.angles(), view = kijk.turned() ? await kijk.snapshot() : null;
-    if (view) { fd.append('view', view, 'kijkhoek.png'); fd.append('yaw', ang.yaw); fd.append('pitch', ang.pitch); }
+    const ang = kijk.angles();
+    if (kijk.turned()) { fd.append('yaw', ang.yaw); fd.append('pitch', ang.pitch); $('busyTxt').textContent = 'Foto draaien en tekenen… (±60 s)'; }
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
     const aiBlob = await r.blob(); st.ai = await loadImage(aiBlob); st.resultMode = st.mode;
-    st.angle = view && r.headers.get('X-Views') === '2' ? ang : null; // alleen als de server het blokje echt heeft meegestuurd
-    analyse(); vectorizeNow(); st.split = 0.5; setView(st.angle ? 'vec' : 'cmp'); // gedraaid: de foto past er niet meer precies onder
-    if (st.res.paths.length) { msg('Klaar' + (st.angle ? ' (' + kijk.text(st.angle).replace('Draai ', 'kijkhoek ') + ')' : view ? ' (let op: de kijkhoek is niet meegestuurd)' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(photoBlob, aiBlob); }
+    // Gedraaid: de server geeft ook de gedraaide foto terug; die gebruiken we in Vergelijk (dan past hij precies).
+    let shown = photoBlob; st.angle = null;
+    const rot = r.headers.get('X-Rotated-Url');
+    if (rot) {
+      const [h, v] = (r.headers.get('X-View') || '0,0').split(',').map(Number); st.angle = { yaw: h > 180 ? h - 360 : h, pitch: v };
+      try { shown = await (await fetch(rot)).blob(); const im = await loadImage(shown); st.prepared = im; st.rect = [0, 0, 1, 1]; } catch { shown = photoBlob; }
+    }
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
+    if (st.res.paths.length) { msg('Klaar' + (st.angle ? ' (kijkhoek: ' + kijk.text(st.angle) + ')' : '') + '. Controleer de lijnen en download het blok.'); saveRecent(shown, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
   } catch (e) { msg(e.message, true); }
-  finally { $('go').disabled = false; $('busy').hidden = true; }
+  finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
 }
 function analyse() {
   const src = st.ai, s = Math.min(1, MAXD / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
@@ -116,7 +122,7 @@ function draw() {
     x.save(); x.beginPath(); x.rect(0, 0, sx, H); x.clip(); x.fillStyle = getComputedStyle($('stage')).backgroundColor; x.fillRect(0, 0, sx, H);
     x.drawImage(P, rx * P.width, ry * P.height, rw * P.width, rh * P.height, px0 + rx * P.width * k, py0 + ry * P.height * k, rw * P.width * k, rh * P.height * k); x.restore();
     Object.assign($('cmp').style, { left: ox + 'px', top: oy + 'px', width: iw * s + 'px', height: ih * s + 'px' });
-    $('cmp').style.setProperty('--x', st.split * 100 + '%'); $('orig').hidden = !st.angle;
+    $('cmp').style.setProperty('--x', st.split * 100 + '%'); $('orig').hidden = !st.angle; // links staat dan de gedraaide foto
     $('handle').setAttribute('aria-valuenow', Math.round(st.split * 100));
     return;
   }
@@ -317,7 +323,7 @@ async function renderRecent() {
   $('recent').replaceChildren(...list.map((it) => {
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button'), img = new Image(), u = URL.createObjectURL(it.thumb);
     urls.push(u); img.src = u; img.alt = '';
-    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.angle ? ' · ' + kijk.text(it.angle).replace('Draai ', '') : '');
+    const when = new Date(it.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (it.angle ? ' · ' + kijk.text(it.angle) : '');
     card.className = 'card'; open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
     open.append(img, Object.assign(document.createElement('span'), { className: 't', textContent: it.name }), Object.assign(document.createElement('small'), { textContent: when }));
     open.setAttribute('aria-label', 'Terugzetten: ' + it.name + ', ' + when); open.onclick = () => restore(it);
@@ -333,7 +339,7 @@ async function restore(it) {
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
-    analyse(); vectorizeNow(); st.split = 0.5; setView(st.angle ? 'vec' : 'cmp');
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp');
     msg('Teruggezet uit je recente tekeningen.');
     $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
