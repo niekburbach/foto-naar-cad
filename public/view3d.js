@@ -30,7 +30,14 @@ function resize() {
   if (!renderer || !el.clientWidth) return;
   renderer.setSize(el.clientWidth, el.clientHeight); persp.aspect = el.clientWidth / el.clientHeight; persp.updateProjectionMatrix(); fitOrtho(); render();
 }
-function render() { if (renderer) renderer.render(scene, camera); }
+function render() {
+  if (!renderer) return;
+  if (camera === persp && controls) { // dieptebereik meeschuiven met de afstand (bij een smalle lens staat de camera ver weg)
+    const dd = persp.position.distanceTo(controls.target), n = Math.max(size / 100, dd - rad * 2), f = dd + rad * 4;
+    if (Math.abs(n - persp.near) > 1e-6 || Math.abs(f - persp.far) > 1e-6) { persp.near = n; persp.far = f; persp.updateProjectionMatrix(); }
+  }
+  renderer.render(scene, camera);
+}
 
 // GLB (als Blob) laden en recht van voren in beeld zetten. Geeft false als WebGL niet kan.
 export async function show(container, glb) {
@@ -46,7 +53,7 @@ export async function show(container, glb) {
   scene.add(model);
   const r = (size = Math.max(sz.x, sz.y, sz.z));
   rad = sz.length() / 2; // straal van de bol om het model
-  for (const c of [persp, ortho]) { c.near = r / 100; c.far = r * 100; c.zoom = 1; c.position.set(0, 0, r * 2.4); c.updateProjectionMatrix(); }
+  persp.fov = 30; for (const c of [persp, ortho]) { c.near = r / 100; c.far = r * 100; c.zoom = 1; c.position.set(0, 0, distOf(30)); c.updateProjectionMatrix(); } // past precies in beeld; de lens volgt hieronder
   controls.target.set(0, 0, 0); controls.update();
   resize();
   setPersp(pv, true); // lens van de slider toepassen (isometrie: meteen naar de isometrische hoek)
@@ -79,19 +86,19 @@ export async function thumb(size = 240) {
 // klassieke isometrische hoek (45 graden opzij, 35,26 graden van boven); daarna vrij te draaien.
 function fitOrtho() {
   if (!ortho || !el?.clientWidth) return;
-  const a = el.clientWidth / el.clientHeight, hh = size * 0.62; // zelfde grootte in beeld als het perspectief
+  const a = el.clientWidth / el.clientHeight, hh = Math.max(size * 0.62, rad); // precies de grens van het perspectief bij een heel smalle lens: geen sprong
   ortho.left = -hh * a; ortho.right = hh * a; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
 }
 let pv = 47; // ±30 graden, de oude standaardlens
-const fovOf = (v) => 3 + 87 * Math.pow(v / 100, 1.5); // 3..90 graden (verticaal)
+const fovOf = (v) => Math.max(0.2, 90 * Math.pow(v / 100, 1.5)); // 0..90 graden (verticaal); vlak bij 0 vrijwel evenwijdig, dus naadloos naar isometrie
 // afstand: model even groot in beeld, maar nooit zo dichtbij dat het buiten beeld valt (bol om het model blijft in beeld)
 const distOf = (fov) => { const h = (fov * Math.PI) / 360; return Math.max((size * 0.62) / Math.tan(h), rad / Math.sin(h)); };
 export const getPersp = () => pv;
 export const isIso = () => pv === 0;
-export const fovNow = () => (pv === 0 ? 0 : Math.round(fovOf(pv)));
+export const fovNow = () => (pv === 0 ? 0 : fovOf(pv));
 export function setPersp(v, snap = false) {
-  v = Math.max(0, Math.min(100, Math.round(+v || 0)));
-  const wasIso = pv === 0; pv = v;
+  v = Math.max(0, Math.min(100, +v || 0));
+  pv = v;
   if (!camera || !controls) return;
   const t = controls.target, from = camera;
   const zf = from.isOrthographicCamera ? 1 / (from.zoom || 1) : from.position.distanceTo(t) / distOf(from.fov);
@@ -103,7 +110,7 @@ export function setPersp(v, snap = false) {
     persp.fov = fovOf(v); persp.zoom = 1; persp.position.copy(dir).multiplyScalar(distOf(persp.fov) * zf).add(t); persp.up.copy(from.up); persp.updateProjectionMatrix(); camera = persp;
   }
   controls.object = camera; camera.lookAt(t); controls.update(); render();
-  if (v === 0 && (snap || !wasIso)) snapIso();
+  if (v === 0 && snap) snapIso(); // alleen bij het openen van een model, niet tijdens het schuiven
 }
 function snapIso() { // vloeiend naar de isometrische hoek
   const c = camera, t = controls.target, d = c.position.distanceTo(t), e = Math.atan(1 / Math.SQRT2);

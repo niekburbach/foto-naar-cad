@@ -65,7 +65,7 @@ async function convert() {
     let photoBlob;
     if (from3d) {
       photoBlob = await v3d.snapshot(1536); const im = await loadImage(photoBlob);
-      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow());
+      st.prepared = im; st.rect = [0, 0, 1, 1]; fd.append('route', '3d'); if (v3d.isIso()) fd.append('iso', '1'); else fd.append('fov', v3d.fovNow().toFixed(1));
       fd.append('photo', photoBlob, '3d.png'); fd.append('mode', st.mode); fd.append('ratio', ratioOf(im.width / im.height));
     } else {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
@@ -352,7 +352,7 @@ async function download(url, onProgress) {
 $('b3d').onclick = () => make3d();
 // Perspectief-slider: helemaal links isometrie, naar rechts steeds meer groothoek (onthouden in deze browser).
 // Het getal is de brandpuntsafstand op kleinbeeld (36x24 mm), zoals bij een fotocamera.
-function showPersp() { const f = v3d.fovNow(); $('perspR').value = v3d.getPersp(); $('perspOut').textContent = f ? Math.round(12 / Math.tan((f * Math.PI) / 360)) + ' mm' : 'iso'; }
+function showPersp() { const f = v3d.fovNow(); $('perspR').value = v3d.getPersp(); const mm = f ? 12 / Math.tan((f * Math.PI) / 360) : 0; $('perspOut').textContent = !f ? 'iso' : mm > 999 ? '>999 mm' : Math.round(mm) + ' mm'; }
 $('perspR').oninput = () => { v3d.setPersp($('perspR').value); try { localStorage.setItem('persp', String(v3d.getPersp())); } catch { /* niet erg */ } showPersp(); };
 { let p = null; try { p = localStorage.getItem('persp'); if (p == null && localStorage.getItem('iso')) p = '0'; } catch { /* niet erg */ } if (p != null && p !== '') v3d.setPersp(+p); showPersp(); }
 // Eigen 3D-model gebruiken (link of .glb-bestand), bijvoorbeeld een model dat al in WaveSpeed staat: kost niets.
