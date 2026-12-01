@@ -30,7 +30,9 @@ const PROMPTS = build(KEEP), PROMPTS3D = build(KEEP3D);
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
   // "3D maken": van de foto een echt 3D-model (GLB), dat je in de browser vrij draait.
-  trellis: { path: 'wavespeed-ai/trellis-2/image-to-3d', body: (prompt, imgs) => ({ image: imgs[0], resolution: '1024', texture_size: 2048, remove_background: true }) },
+  trellis: { path: 'wavespeed-ai/trellis-2/image-to-3d', body: (prompt, imgs, o = {}) => ({ image: imgs[0], resolution: '1024', texture_size: 2048, remove_background: !o.cut }) },
+  // Eerst het onderwerp los van de foto knippen (±0,4 cent): anders bouwt TRELLIS de straat/vloer mee als plaat onder het model.
+  rembg: { path: 'wavespeed-ai/image-background-remover', body: (prompt, imgs) => ({ image: imgs[0] }) },
   muse: { path: 'meta/muse-image/edit', body: (prompt, imgs) => ({ prompt, images: imgs, output_format: 'png' }) },
   // Cutout: doorzichtige achtergrond, dan weet de browser precies wat onderwerp is (ook gaten).
   seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, imgs, o) => ({ prompt, images: imgs, resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), background: o.cutout ? 'transparent' : 'opaque' }) },
@@ -133,9 +135,11 @@ async function make3d(request, env) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
-  const url = await upload(file, auth);
+  let url = await upload(file, auth), cut = false;
+  // Achtergrond (ook vloer, straat en schaduw) eerst weghalen; lukt dat niet, dan de gewone foto (TRELLIS knipt dan zelf).
+  try { const u = await run(MODELS.rembg, '', [url], auth, {}); if (u) { url = u; cut = true; } } catch { /* gewone foto gebruiken */ }
   // Niet wachten: de browser vraagt elke paar seconden de status op (zo loopt de verbinding nooit te lang).
-  const res = await fetch(`${API}/${MODELS.trellis.path}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(MODELS.trellis.body('', [url])) });
+  const res = await fetch(`${API}/${MODELS.trellis.path}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(MODELS.trellis.body('', [url], { cut })) });
   const id = (await res.json().catch(() => ({})))?.data?.id;
   if (!res.ok || !id) throw err(502, 'Het 3D-model maken kon niet starten (' + res.status + '). Probeer het opnieuw.');
   return json({ id });
