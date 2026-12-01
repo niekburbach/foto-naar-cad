@@ -41,6 +41,9 @@ export async function initKijk(el, cb) {
   cv.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; raw = { ...ang }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', (e) => { if (!last) return; raw.yaw = Math.max(-180, Math.min(180, raw.yaw + (e.clientX - last[0]) * 0.6)); raw.pitch = Math.max(-90, Math.min(90, raw.pitch + (e.clientY - last[1]) * 0.6)); set(raw.yaw, raw.pitch); last = [e.clientX, e.clientY]; });
   ['pointerup', 'pointercancel'].forEach((t) => cv.addEventListener(t, () => { last = null; }));
+  // toetsenbord: pijltjes draaien 5 graden
+  cv.tabIndex = 0; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Kijkhoek-blokje: sleep of gebruik de pijltjestoetsen');
+  cv.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]; if (!d) return; e.preventDefault(); set(ang.yaw + d[0], ang.pitch + d[1]); });
   return true;
 }
 export function setPhoto(img) {
