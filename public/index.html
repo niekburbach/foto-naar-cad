@@ -58,6 +58,9 @@ aside{display:flex;flex-direction:column;gap:14px}
 .b3d{display:flex;align-items:center;gap:6px;font:600 14px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:8px 14px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .b3d:hover{border-color:var(--blue)}
 .b3d:disabled{opacity:.5;cursor:default}
+.banner{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.08);font-weight:500}
+.banner .btn.main{width:auto;min-height:36px;padding:0 16px}
+.bannerx{border:0;background:none;font:22px/1 Inter,sans-serif;color:var(--mute);cursor:pointer;padding:4px 8px}
 .cmp .orig{position:absolute;left:8px;bottom:8px;font:600 12px Inter,sans-serif;background:rgba(255,255,255,.85);color:#222;border-radius:4px;padding:2px 6px}
 .hint{font-size:13px;color:var(--mute);margin:0 0 12px}
 .row{margin-bottom:12px}
@@ -102,6 +105,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
 </style>
 </head>
 <body>
+<div class="banner" id="banner" hidden role="status"><span id="bannerTxt">Je plant met 3D-model staat nog niet in je tekeningen.</span> <button type="button" class="btn main" id="bannerAdd">Toevoegen</button> <button type="button" class="bannerx" id="bannerX" aria-label="Melding sluiten">×</button></div>
 <div class="band">
   <header>
     <h1>Foto naar CAD-blok</h1>

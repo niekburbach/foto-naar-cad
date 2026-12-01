@@ -188,7 +188,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = b.dataset.v === '3d' ? !st.has3d : !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -266,7 +266,7 @@ let t = 0;
 ['bw', 'unit', 'base'].forEach((id) => $(id).addEventListener('input', refresh));
 function pickMode() { st.mode = modeOf($('detailed').checked, $('cutout').checked); $('modeHint').textContent = HINTS[st.mode]; }
 ['detailed', 'cutout'].forEach((id) => $(id).addEventListener('change', pickMode));
-document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => (b.dataset.v === '3d' && !st.has3d ? make3d(null, true) : setView(b.dataset.v))));
 
 /* ---------- schuifvergelijking: slepen, klikken, pijltjestoetsen ---------- */
 let raf = 0;
@@ -286,7 +286,8 @@ $('handle').addEventListener('keydown', (e) => {
 });
 /* ---------- 3D maken: TRELLIS.2-model, vrij te draaien ---------- */
 const glbMem = new Map();
-async function make3d(own) {
+// own: eigen GLB; onlyKnown: alleen een al bekend model tonen (bovenste 3D-tab), nooit een nieuw (betaald) model starten
+async function make3d(own, onlyKnown) {
   if (!st.file) return;
   if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
   $('b3d').disabled = true; msg('');
@@ -299,6 +300,7 @@ async function make3d(own) {
       if (known) { st.glbUrl = known.glbUrl; glb = await download(known.glbUrl, (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%')); putGlb(st.glbKey, glb); }
     }
     if (own) putGlb(st.glbKey, own); // eigen model: bij deze foto bewaren
+    if (!glb && onlyKnown) { msg('Voor deze foto is nog geen 3D-model. Klik rechtsonder op "3D" (ongeveer 20 cent) of op "Bestaand 3D-model gebruiken".'); return; }
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
       bar(2, 'Foto versturen…');
@@ -560,19 +562,46 @@ async function importWaveSpeed(token) {
     const todo = j.items.filter((it) => !have.has(it.sid)); let n = 0;
     for (const it of todo) {
       msg('Tekeningen uit WaveSpeed ophalen… ' + (n + 1) + ' van ' + todo.length);
-      try {
-        const raw = await (await fetch(it.url)).blob(), mode = it.mode || ((await hasClear(raw)) ? 'omtrek' : 'lijnen');
-        const photo = it.photo ? await (await fetch(it.photo)).blob() : null;
-        const ai = await fillCutout(raw, mode), t = await smallThumb(ai), date = Date.parse(it.date);
-        const item = { date, name: it.name || 'WaveSpeed ' + fmtWhen(date), mode, rect: [0, 0, 1, 1], from3d: false, glbKey: it.sid, glbUrl: it.glb || '', ai, photo: photo || ai, thumb: t };
-        if (it.glb) { try { putGlb(it.sid, await download(it.glb, (f) => msg('3D-model van ' + item.name + ' laden… ' + Math.round(f * 100) + '%'))); } catch { /* later bij 3D opnieuw */ } }
-        const id = await store('readwrite', (s) => s.add(item)); await libUp({ ...item, id }, it.sid); n++;
-      } catch { /* deze overslaan */ }
+      try { await addEntry(it); n++; } catch (e) { console.warn('Import overgeslagen:', it.sid, e); }
     }
     renderRecent(); syncLibrary();
     msg(n + ' tekening' + (n === 1 ? '' : 'en') + ' uit WaveSpeed toegevoegd aan je bibliotheek.');
   } catch (e) { msg(e.message, true); }
 }
+// Eén tekening van buiten (WaveSpeed-link) toevoegen: in deze browser én in de bibliotheek. Geeft het item terug.
+async function addEntry(it) {
+  const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('ophalen mislukt (' + r.status + ')'); return r.blob(); };
+  const raw = await get(it.url), mode = it.mode || ((await hasClear(raw)) ? 'omtrek' : 'lijnen');
+  const photo = it.photo ? await get(it.photo) : null;
+  const ai = await fillCutout(raw, mode), t = await smallThumb(ai), date = Date.parse(it.date);
+  const item = { date, name: it.name || 'WaveSpeed ' + fmtWhen(date), mode, rect: [0, 0, 1, 1], from3d: false, glbKey: it.sid, glbUrl: it.glb || '', ai, photo: photo || ai, thumb: t };
+  if (it.glb) { try { const g = await download(it.glb, (f) => bar(5 + 90 * f, '3D-model van ' + item.name + ' laden… ' + Math.round(f * 100) + '%')); glbMem.set(it.sid, g); await putGlb(it.sid, g); } catch { /* later via de 3D-tab opnieuw */ } finally { bar(null); } }
+  const id = await store('readwrite', (s) => s.add(item));
+  try { await libUp({ ...item, id }, it.sid); } catch (e) { console.warn('Nog niet in de bibliotheek:', e); } // volgende keer opnieuw
+  return { ...item, id };
+}
+// Snelle melding bovenaan: de plant (met 3D-model) die nooit op de site is gemaakt, in één klik toevoegen.
+const PLANT = { sid: 'plant-3d', date: '2026-12-01T00:05:00Z', name: 'Plant', mode: 'omtrek',
+  url: 'https://d2h7xmz5gqybh9.cloudfront.net/output/202612010005-11d7be78-d7bb-48c8-a264-fce1a15e67e9.png',
+  photo: 'https://d2h7xmz5gqybh9.cloudfront.net/media/images/202612010033-e54a7a58-a01d-4d4a-a5ea-a34d087213ee.png',
+  glb: 'https://d2h7xmz5gqybh9.cloudfront.net/output/e87cd476-bb42-4840-86ee-85d24e952532-u1_b833126c83114cf8a675d0864665227e.glb' };
+async function plantBanner() {
+  if (localStorage.getItem('plantDone')) return;
+  let list = []; try { list = await store('readonly', (s) => s.getAll()); } catch { return; }
+  if (!list.length) return; // alleen in een browser waar al tekeningen staan
+  const has = list.find((i) => i.sid === PLANT.sid || i.glbKey === PLANT.sid);
+  if (has) { localStorage.setItem('plantDone', '1'); return; }
+  $('banner').hidden = false;
+}
+$('bannerAdd').onclick = async () => {
+  $('bannerAdd').disabled = true; $('bannerTxt').textContent = 'Plant toevoegen…';
+  try {
+    const it = await addEntry(PLANT);
+    localStorage.setItem('plantDone', '1'); $('banner').hidden = true;
+    await restore(it); await make3d(null, true); // meteen openen, met het 3D-model
+  } catch (e) { $('bannerTxt').textContent = 'Toevoegen mislukt: ' + e.message; $('bannerAdd').disabled = false; }
+};
+$('bannerX').onclick = () => { localStorage.setItem('plantDone', '1'); $('banner').hidden = true; };
 async function hasClear(blob) {
   const im = await loadImage(blob), c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 64, 64);
@@ -587,3 +616,4 @@ async function smallThumb(blob) {
 }
 const imp = new URLSearchParams(location.search).get('import');
 if (imp) importWaveSpeed(imp); else syncLibrary();
+plantBanner();
