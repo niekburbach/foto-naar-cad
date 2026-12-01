@@ -19,7 +19,7 @@ const prompt = (...parts) => [NO_TONE, STYLE, ...parts, KEEP, NO_TONE].join(' ')
 // Andere kijkhoek: in cameratermen (dat volgen beeldmodellen beter dan graden), plus het blokje als voorbeeld.
 const VIEW = (yaw, pitch) => {
   const p = [];
-  if (pitch <= -30) p.push("WORM'S-EYE VIEW: the camera is BELOW the object looking UP at it. The underside and bottom of the object (for example the bottom of a pot, the undersides of leaves, the soles of feet) face the viewer and are the largest visible part; the top is hidden or strongly foreshortened.");
+  if (pitch <= -30) p.push("WORM'S-EYE VIEW: the camera is BELOW the object looking UP at it. The underside of the object faces the viewer and is the largest visible part; the top is hidden or strongly foreshortened.");
   else if (pitch <= -10) p.push('LOW-ANGLE VIEW: the camera is slightly below the object, looking up at it.');
   else if (pitch >= 60) p.push("TOP-DOWN BIRD'S-EYE VIEW: the camera looks straight down onto the object from above; we mainly see its top.");
   else if (pitch >= 30) p.push('HIGH-ANGLE VIEW from above: the camera looks down at the object and its top surface is clearly visible.');
