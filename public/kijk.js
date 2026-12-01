@@ -36,8 +36,10 @@ export async function initKijk(el, cb) {
   let last = null;
   const cv = renderer.domElement;
   cv.style.touchAction = 'none';
-  cv.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', (e) => { if (!last) return; set(ang.yaw + (e.clientX - last[0]) * 0.6, ang.pitch + (e.clientY - last[1]) * 0.6); last = [e.clientX, e.clientY]; });
+  // ruwe hoek bijhouden tijdens het slepen; de kubus zelf springt in stappen van 5 graden
+  let raw = null;
+  cv.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; raw = { ...ang }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (!last) return; raw.yaw = Math.max(-180, Math.min(180, raw.yaw + (e.clientX - last[0]) * 0.6)); raw.pitch = Math.max(-90, Math.min(90, raw.pitch + (e.clientY - last[1]) * 0.6)); set(raw.yaw, raw.pitch); last = [e.clientX, e.clientY]; });
   ['pointerup', 'pointercancel'].forEach((t) => cv.addEventListener(t, () => { last = null; }));
   return true;
 }
@@ -49,9 +51,10 @@ export function setPhoto(img) {
   render();
 }
 export function set(yaw, pitch) {
-  ang.yaw = Math.round(Math.max(-180, Math.min(180, yaw)));
-  ang.pitch = Math.round(Math.max(-90, Math.min(90, pitch)));
-  if (Math.abs(ang.pitch) >= 87) ang.pitch = Math.sign(ang.pitch) * 90; // vlak bij recht boven/onder: precies 90
+  const step = (v) => Math.round(v / 5) * 5 || 0; // stappen van 5 graden
+  const y = step(Math.max(-180, Math.min(180, yaw))), p = step(Math.max(-90, Math.min(90, pitch)));
+  if (y === ang.yaw && p === ang.pitch) return;
+  ang.yaw = y; ang.pitch = p;
   render(); onChange(ang);
 }
 export const angles = () => ({ ...ang });
