@@ -49,6 +49,13 @@ export default {
         return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
       }
     }
+    if (url.pathname === '/api/3d/status') {
+      try {
+        return await status3d(request, env, url.searchParams.get('id') || '');
+      } catch (e) {
+        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+      }
+    }
     if (url.pathname === '/api/3d') {
       if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
       try {
@@ -104,7 +111,7 @@ async function upload(f, auth) {
   return u;
 }
 
-// "3D maken": originele foto -> TRELLIS.2 -> link naar het GLB-bestand (ongeveer 20 cent, ±1 minuut).
+// "3D maken": originele foto -> TRELLIS.2 (ongeveer 20 cent, ±1 minuut). Geeft meteen een opdracht-id terug.
 async function make3d(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
   if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
@@ -115,11 +122,26 @@ async function make3d(request, env) {
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   const url = await upload(file, auth);
-  try { return json({ glb: await run(MODELS.trellis, '', [url], auth, {}, 120) }); }
-  catch (e) { throw err(502, 'Het 3D-model maken mislukte (' + e.message + '). Probeer het opnieuw.'); }
+  // Niet wachten: de browser vraagt elke paar seconden de status op (zo loopt de verbinding nooit te lang).
+  const res = await fetch(`${API}/${MODELS.trellis.path}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(MODELS.trellis.body('', [url])) });
+  const id = (await res.json().catch(() => ({})))?.data?.id;
+  if (!res.ok || !id) throw err(502, 'Het 3D-model maken kon niet starten (' + res.status + '). Probeer het opnieuw.');
+  return json({ id });
+}
+async function status3d(request, env, id) {
+  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan.');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
+  if (!/^[0-9a-f]{16,64}$/i.test(id)) throw err(400, 'Onbekende opdracht.');
+  const r = await fetch(`${API}/predictions/${id}/result`, { headers: { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` } });
+  const d = (await r.json().catch(() => ({})))?.data;
+  if (!r.ok || !d) throw err(502, 'De status van het 3D-model is niet op te vragen.');
+  const o = d.outputs?.[0], glb = typeof o === 'string' ? o : o?.url;
+  if (d.status === 'completed' && glb) return json({ status: 'completed', glb });
+  if (['failed', 'cancelled', 'timeout', 'deleted'].includes(d.status)) return json({ status: 'failed', error: d.error || d.status });
+  return json({ status: d.status || 'processing' });
 }
 
-async function run(model, prompt, images, auth, opts, polls = 45) {
+async function run(model, prompt, images, auth, opts) {
   const res = await fetch(`${API}/${model.path}`, {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json' },
@@ -127,8 +149,8 @@ async function run(model, prompt, images, auth, opts, polls = 45) {
   });
   let data = (await res.json().catch(() => ({})))?.data;
   if (!res.ok || !data?.id) throw new Error('opdracht geweigerd (' + res.status + ')');
-  // Nog bezig? Pollen (standaard ~90 s, 3D ~4 min). Nooit opnieuw indienen (dat kost dubbel).
-  for (let i = 0; i < polls && !['completed', 'failed', 'cancelled', 'timeout', 'deleted'].includes(data?.status); i++) {
+  // Nog bezig? Pollen tot ~90 s. Nooit opnieuw indienen (dat kost dubbel).
+  for (let i = 0; i < 45 && !['completed', 'failed', 'cancelled', 'timeout', 'deleted'].includes(data?.status); i++) {
     await new Promise((r) => setTimeout(r, 2000));
     const r = await fetch(`${API}/predictions/${data.id}/result`, { headers: auth });
     data = (await r.json().catch(() => ({})))?.data || data;

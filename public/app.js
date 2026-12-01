@@ -289,25 +289,58 @@ const glbMem = new Map();
 async function make3d() {
   if (!st.file) return;
   if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
-  $('b3d').disabled = true; $('busy').hidden = false; $('busyTxt').textContent = '3D-model maken… (±1 minuut)'; msg('');
+  $('b3d').disabled = true; msg('');
+  let timer = 0;
   try {
-    // eerst kijken of dit model er al is (geheugen of deze browser): dan niet nog eens betalen
+    // eerst kijken of dit model er al is (geheugen of deze browser): dan niet nog eens betalen, meteen tonen
     let glb = glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
     if (!glb) {
+      const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
+      bar(2, 'Foto versturen…');
       const fd = new FormData(); fd.append('photo', st.file, st.file.name);
-      const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
+      const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: code });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.glb) throw new Error(j.error || '3D-model maken mislukt (' + r.status + ').');
-      const g = await fetch(j.glb); if (!g.ok) throw new Error('3D-model kon niet worden opgehaald.');
-      glb = await g.blob(); putGlb(st.glbKey, glb);
+      if (!r.ok || !j.id) throw new Error(j.error || '3D-model maken mislukt (' + r.status + ').');
+      // TRELLIS geeft geen echte voortgang: geschatte curve naar ±90% in ruim een minuut
+      timer = setInterval(() => bar(5 + 85 * (1 - Math.exp(-secs() / 35)), '3D-model maken… ' + secs() + ' s'), 250);
+      let url = '';
+      for (;;) {
+        await new Promise((ok) => setTimeout(ok, 3000));
+        const q = await fetch('/api/3d/status?id=' + encodeURIComponent(j.id), { headers: code });
+        const s2 = await q.json().catch(() => ({}));
+        if (!q.ok) throw new Error(s2.error || 'Status opvragen mislukt (' + q.status + ').');
+        if (s2.status === 'completed') { url = s2.glb; break; }
+        if (s2.status === 'failed') throw new Error('Het 3D-model maken mislukte (' + (s2.error || 'onbekende fout') + '). Probeer het opnieuw.');
+        if (secs() > 600) throw new Error('Het 3D-model duurt te lang. Probeer het later opnieuw.');
+      }
+      clearInterval(timer); timer = 0;
+      glb = await download(url, (f) => bar(90 + 9 * f, '3D-model laden… ' + Math.round(f * 100) + '%'));
+      putGlb(st.glbKey, glb);
     }
+    bar(100, '3D-model tonen…');
     glbMem.set(st.glbKey, glb);
     st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
     if (!(await v3d.show($('v3d'), glb))) throw new Error('Je browser kan geen 3D tonen (geen WebGL).');
     st.has3d = true; setView('3d');
     msg('Draai het model met je muis of vinger (ook recht van boven). Klik daarna op "Omzetten vanuit deze 3D-stand".');
   } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
-  finally { $('b3d').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
+  finally { clearInterval(timer); bar(null); $('b3d').disabled = false; }
+}
+// Laadbalk in het tekenvlak; bar(null) verbergt hem weer.
+function bar(pct, text) {
+  if (pct === null) { $('busy').hidden = true; $('barBox').hidden = true; $('busy').classList.remove('withbar'); $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; return; }
+  $('busy').hidden = false; $('busy').classList.add('withbar'); $('barBox').hidden = false;
+  $('barFill').style.width = Math.max(0, Math.min(100, pct)) + '%'; $('barBox').setAttribute('aria-valuenow', Math.round(pct));
+  if (text) $('busyTxt').textContent = text;
+}
+// Bestand ophalen met voortgang (als de server de grootte meegeeft).
+async function download(url, onProgress) {
+  const r = await fetch(url); if (!r.ok) throw new Error('3D-model kon niet worden opgehaald.');
+  const total = +r.headers.get('Content-Length') || 0;
+  if (!total || !r.body) { onProgress(1); return r.blob(); }
+  const reader = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got / total); }
+  return new Blob(parts, { type: 'model/gltf-binary' });
 }
 $('b3d').onclick = make3d;
 pickMode();

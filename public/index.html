@@ -33,6 +33,9 @@ header p{margin:0;color:var(--mute);max-width:40em}
 .cmp .handle{position:absolute;top:50%;left:var(--x);width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:0;background:#fff;color:#222;display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.3);pointer-events:auto;cursor:ew-resize;padding:0}
 .cmp .handle:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .busy{z-index:4;position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:color-mix(in srgb,var(--sheet) 80%,transparent);font-weight:600}
+.barbox{width:min(320px,70vw);height:10px;border-radius:5px;background:var(--panel);border:1px solid var(--line);overflow:hidden;margin:0 auto}
+.barbox i{display:block;height:100%;width:0;background:var(--blue);transition:width .25s linear}
+.busy.withbar .spin{display:none}
 .spin{width:36px;height:36px;margin:0 auto;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -107,7 +110,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px;margin:0}
         <button type="button" data-v="3d" aria-pressed="false" disabled>3D</button>
       </div>
       <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>3D-weergave</span><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en tekening vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
-      <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt">Bezig met tekenen… (±30 s)</div></div>
+      <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt" aria-live="polite">Bezig met tekenen… (±30 s)</div><div class="barbox" id="barBox" role="progressbar" aria-label="Voortgang 3D-model" aria-valuemin="0" aria-valuemax="100" hidden><i id="barFill"></i></div></div>
     </div>
     <aside>
       <div class="box">
