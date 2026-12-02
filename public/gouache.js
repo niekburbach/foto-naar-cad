@@ -79,9 +79,9 @@ function fit(img, max) { // canvas met de afbeelding, langste zijde hoogstens ma
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c;
 }
-async function saveLib(blob) {
+async function saveLib(blob, date = Date.now()) {
   const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), fd = new FormData();
-  fd.append('meta', JSON.stringify({ date: Date.now(), name, mode: made }));
+  fd.append('meta', JSON.stringify({ date, name, mode: made }));
   fd.append('a', blob, 'a.png');
   fd.append('p', await toBlob(fit(src, 2048), 'image/webp', 0.9), 'p.webp'); // WebP houdt doorzichtigheid
   fd.append('t', await toBlob(fit(ai, 320), 'image/webp', 0.85), 't.webp');
@@ -132,7 +132,29 @@ async function openLib(m) {
     stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { say(e.message, true); } finally { $('busy').hidden = true; }
 }
-renderLib();
+renderLib().then(addBrommer);
+
+// Eenmalig: de eerste twee tests (brommerrijder in gouache en retro, 2 dec) in de bibliotheek zetten. Staan ze er al
+// (bijvoorbeeld via een ander apparaat met dezelfde code), dan niet nog eens.
+async function addBrommer() {
+  try { if (localStorage.getItem('brommer1')) return; } catch { return; }
+  try {
+    const have = (await (await fetch(libUrl('/api/lib'))).json()).items.filter((m) => m.name === 'brommerrijder').map((m) => m.mode);
+    const todo = [['gouache', '2026-12-02T14:57:30Z'], ['retro', '2026-12-02T15:21:00Z']].filter(([st]) => !have.includes(st));
+    if (todo.length) {
+      const photo = await createImageBitmap(await (await fetch('voorbeelden/brommer-foto.png')).blob());
+      for (const [st, date] of todo) {
+        const r = await fetch('voorbeelden/brommer-' + st + '.png');
+        if (!r.ok) throw new Error('voorbeeld ontbreekt');
+        name = 'brommerrijder'; $('fileLbl').textContent = name;
+        setSource(photo); const blob = await r.blob(); await showResult(blob, st);
+        await saveLib(blob, Date.parse(date));
+      }
+      say('De brommerrijder (gouache en retro) staat nu bij je illustraties.');
+    }
+    localStorage.setItem('brommer1', '1');
+  } catch (e) { console.warn('Brommerrijder toevoegen mislukt, volgende keer opnieuw:', e); }
+}
 
 // ---------- voorbeeld ----------
 // Vergelijk: links van de schuif de foto, rechts de gouache, allebei in hetzelfde vak (de maat van de gouache).
