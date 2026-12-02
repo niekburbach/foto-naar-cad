@@ -64,7 +64,7 @@ function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
   if (!bg.complete || !bg.naturalWidth || !bi.complete || !bi.naturalWidth) return;
   const key = [W, H, sx | 0, sy | 0, sw | 0].join(); if (key === shKey) return;
   try {
-    const sh = sw * AR, px = sx + sw * WM, py = sy + sh * GV, k = 0.85, s = 0.09, r = (ROT * Math.PI) / 180;
+    const sh = sw * AR, px = sx + sw * WM, py = sy + sh * GV, k = 0.6, s = 0.09, r = (ROT * Math.PI) / 180;
     const m = document.createElement('canvas'); m.width = W; m.height = H; const mc = m.getContext('2d');
     const ground = () => { mc.setTransform(1, 0, 0, 1, 0, 0); mc.translate(px, py); mc.rotate(r); mc.translate(-px, -py); }; // zelfde kanteling als de brommer
     // 1. slagschaduw: het silhouet plat op de grond gelegd, naar rechts (licht van links)
@@ -73,9 +73,9 @@ function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
     // 2. contactschaduw: donker precies onder de banden, zacht ertussen
     ground(); mc.fillStyle = '#000';
     mc.filter = 'blur(1.5px)';
-    for (const f of [WR, WF]) { mc.beginPath(); mc.ellipse(sx + sw * f + sw * 0.01, py + sw * 0.004, sw * 0.075, sw * 0.011, 0, 0, 7); mc.fill(); }
+    for (const f of [WR, WF]) { mc.beginPath(); mc.ellipse(sx + sw * f - sw * 0.008, py + sw * 0.004, sw * 0.068, sw * 0.011, 0, 0, 7); mc.fill(); }
     mc.filter = 'blur(3px)'; mc.globalAlpha = 0.55;
-    mc.beginPath(); mc.ellipse(px + sw * 0.03, py + sw * 0.002, sw * 0.32, sw * 0.016, 0, 0, 7); mc.fill(); mc.globalAlpha = 1;
+    mc.beginPath(); mc.ellipse(px - sw * 0.02, py + sw * 0.002, sw * 0.3, sw * 0.016, 0, 0, 7); mc.fill(); mc.globalAlpha = 1;
     const bx = Math.max(0, Math.floor(sx - 30)), by = Math.max(0, Math.floor(sy + sh * 0.5));
     const bw = Math.min(W, Math.ceil(sx + sw + k * sh + 60)) - bx, bh = Math.min(H, Math.ceil(py + sw * 0.15 + 30)) - by;
     if (bw <= 0 || bh <= 0) return;
@@ -124,7 +124,7 @@ function frame() {
 
   // brommer: op het pad -> opgetild -> groot -> naar kaart 1
   // staat op het pad tussen het rennende kind en het liggende stel; schaal = volwassenen op het gras
-  const sw = ih * 0.178 / AR, sx = cl(ix + iw * 0.505 - sw * WM, 8, W - sw - 8), sy = iy + ih * 0.862 - sw * AR * GV;
+  const sw = ih * 0.178 / AR, sx = cl(ix + iw * 0.505 - sw * WM, 8, W - sw - 8), sy = iy + ih * 0.893 - sw * AR * GV;
   if (lift < 1) buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw);
   shadowCv.style.opacity = 1 - cl(lift * 6);
   const bw = Math.min(narrow ? W * 0.8 : W * 0.4, H * 0.5 / AR), bx = narrow ? (W - bw) / 2 : W * 0.6 - bw / 2, by = narrow ? H * 0.55 - bw * AR / 2 : H * 0.54 - bw * AR / 2;
