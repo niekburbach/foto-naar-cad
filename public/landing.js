@@ -165,7 +165,7 @@ function planScene(W, H, P, pxm) {
     const pick = (n, row, far) => plan.filter((o) => o.name === n && o.row === row).sort((p, q) => far * (q.gx - p.gx))[0];
     const a = pick('jongen-rent', 0, -1), b = pick('struik', 2, 1), size = { 'jongen-rent': [1.35, 0.598], struik: [0.9, 1.102] };
     if (a && b) for (const [o, n] of [[a, 'struik'], [b, 'jongen-rent']]) {
-      const h = size[n][0] * pxm, w = h * size[n][1], fy = o.y + o.h; Object.assign(o, { name: n, x: o.gx - w / 2, y: fy - h, w, h });
+      const h = size[n][0] * pxm, w = h * size[n][1], fy = o.y + o.h - (n === 'struik' ? 0.45 * pxm : 0); Object.assign(o, { name: n, x: o.gx - w / 2, y: fy - h, w, h }); // struik iets hoger (keuze Niek)
     }
   }
   plan.forEach((o, k) => (o.k = k)); plan.sort((a, b) => a.dep - b.dep); // achterste eerst
