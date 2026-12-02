@@ -9,7 +9,7 @@ const slots = K.map((_, i) => ({ el: $('s' + i), env: $('e' + i), ch: $('c' + i)
 const hchar = $('hchar'), photo = $('photo'), pbar = $('pbar'), cv = $('c3d'), lens = $('lens');
 const caps = [...document.querySelectorAll('.cap')];
 // Vijf 2D-versies vanuit de nieuwe 3D-hoek: bij scrollen snel doorbladeren.
-const FLIP = [['gouache', 'Gouache'], ['retro', 'Retro'], ['editorial', 'Editorial'], ['aquarel', 'Watercolour'], ['vector', 'Vector']]; // één ronde, vector als laatste
+const FLIP = [['editorial', 'Editorial'], ['gouache', 'Gouache'], ['retro', 'Retro'], ['aquarel', 'Watercolour'], ['vector', 'Vector']]; // één ronde, editorial eerst, vector als laatste
 const flip = $('flip'); flip.innerHTML = FLIP.map(([k, n]) => `<img src="/onboarding/hoek-${k}.webp" alt="Scooter rider from the 3D angle, ${n}" loading="lazy">`).join('');
 const flipImgs = [...flip.children];
 const AR = 784 / 816; // hoogte/breedte van de brommerbeelden
@@ -120,8 +120,10 @@ for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('i
 // ---------- scroll ----------
 function frame() {
   const W = stage.clientWidth, H = stage.clientHeight, narrow = W < 640;
-  const tot = scroller.offsetHeight - H, p = cl(-scroller.getBoundingClientRect().top / Math.max(1, tot));
-  $('prog').style.width = p * 100 + '%'; $('hint').style.opacity = 1 - seg(p, 0.005, 0.03);
+  const tot = scroller.offsetHeight - H, q = cl(-scroller.getBoundingClientRect().top / Math.max(1, tot));
+  // tweede rondje (over het model heen) is ingevoegd bij 0,8: de rest van de reeks staat dan even stil
+  const E = 0.12, u = q * (1 + E), orbit = ease(seg(u, 0.8, 0.8 + E)), p = u < 0.8 ? u : u < 0.8 + E ? 0.8 : u - E;
+  $('prog').style.width = q * 100 + '%'; $('hint').style.opacity = 1 - seg(p, 0.005, 0.03);
   if (p > 0.25 && !loading) load3d();
 
   // header-afbeelding: cover, onderkant uitgelijnd
@@ -194,8 +196,9 @@ function frame() {
   const spin = ease(seg(p, 0.69, 0.8)), wide = ease(seg(p, 0.7, 0.79)), snap = ease(seg(p, 0.8, 0.87));
   let fov = lerp(30, 100, wide); fov = lerp(fov, 2.5, snap);
   const iso = p >= 0.87;
-  const az = AZ0 + lerp(0, Math.PI * 2, spin) + snap * (Math.PI / 4); // nieuwe hoek: schuin voor-rechts
-  const el = lerp(lerp(EL0, 0.34, spin), EL_END, snap); // 8° -> 19,5° -> 22° (lager dan isometrie, keuze Niek), nooit van onder
+  const az = AZ0 + lerp(0, Math.PI * 2, spin + orbit) + snap * (Math.PI / 4); // nieuwe hoek: schuin voor-rechts
+  let el = lerp(lerp(EL0, 0.34, spin), EL_END, snap);
+  el = lerp(el, 1.5, Math.sin(Math.PI * orbit)); // tweede rondje: camera vliegt omhoog tot bijna recht boven (86°) en weer terug // 8° -> 19,5° -> 22° (lager dan isometrie, keuze Niek), nooit van onder
   lens.style.opacity = seg(p, 0.66, 0.69) * (1 - seg(p, 0.97, 1));
   lens.querySelector('b').textContent = iso ? 'Axonometric' : Math.round(fov) + '°';
   lens.querySelector('span').textContent = iso ? 'parallel projection' : fov > 70 ? 'wide angle' : fov < 12 ? 'telephoto' : 'lens';
