@@ -15,6 +15,9 @@ const flipImgs = [...flip.children];
 const AR = 784 / 816; // hoogte/breedte van de brommerbeelden
 const EL_END = (22 * Math.PI) / 180; // eindhoek van bovenaf, parallelle projectie
 const AZ0 = -Math.PI / 2; // camera links van het model: zijaanzicht met de neus naar rechts, zoals de 2D-beelden
+const EL0 = 0.14; // beginhoek van bovenaf (8°)
+// waar de brommer in de beelden staat (816x784): x 57-798, y 123-768
+const BX0 = 57 / 816, BX1 = 798 / 816, BY0 = 123 / 784, BY1 = 768 / 784;
 
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (p, a, b) => cl((p - a) / (b - a));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), lerp = (a, b, t) => a + (b - a) * t;
@@ -34,23 +37,41 @@ async function load3d() {
     const g = await new GLTFLoader().loadAsync('/onboarding/brommer.glb');
     g.scene.traverse((m) => { if (m.isMesh) { m.material.side = T.DoubleSide; m.material.metalness = 0; m.material.roughness = 0.95; } });
     const box = new T.Box3().setFromObject(g.scene), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
-    g.scene.position.sub(c); scene.add(g.scene);
+    g.scene.position.sub(c); scene.add(g.scene); g.scene.updateMatrixWorld(true);
+    // punten van het model, om uit te rekenen waar het op het scherm staat
+    const pts = []; g.scene.traverse((m) => { if (m.isMesh) { const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count / 4000)); for (let i = 0; i < a.count; i += st) pts.push(new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); } });
     const R = sz.length() / 2;
     const persp = new T.PerspectiveCamera(30, 1, R / 100, R * 2000), ortho = new T.OrthographicCamera(-1, 1, 1, -1, R / 100, R * 2000);
-    three = { renderer, scene, persp, ortho, R };
+    three = { renderer, scene, persp, ortho, R, pts };
     frame();
   } catch (e) { console.warn('3D niet geladen', e); $('loading3d').textContent = ''; }
 }
-function draw3d(az, el, fov, iso, W, H) {
-  const { renderer, scene, persp, ortho, R } = three;
+function cam3d(az, el, fov, iso, W, H) {
+  const { persp, ortho, R } = three;
   const half = (R * 1.25) / Math.min(1, (W / H) * 1.3); // halve hoogte van het beeld op het model: zelfde grootte bij elke lens (dolly-zoom)
   const dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   let cam;
   if (iso) { cam = ortho; const a = W / H; Object.assign(ortho, { top: half, bottom: -half, left: -half * a, right: half * a }); ortho.position.copy(dir).multiplyScalar(R * 6); }
   else { cam = persp; persp.fov = fov; persp.aspect = W / H; persp.position.copy(dir).multiplyScalar(half / Math.tan((fov * Math.PI) / 360)); }
   cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  return cam;
+}
+function draw3d(az, el, fov, iso, W, H) {
+  const { renderer, scene } = three, cam = cam3d(az, el, fov, iso, W, H);
   const s = renderer.getSize(new T.Vector2()); if (s.x !== W || s.y !== H) renderer.setSize(W, H, false);
   renderer.render(scene, cam);
+}
+
+// Rechthoek (x, y, breedte) voor een brommerbeeld dat precies over het 3D-model in de beginstand valt.
+let tKey = '', tRect = null;
+function target3d(W, H) {
+  const key = W + 'x' + H; if (key === tKey) return tRect;
+  const cam = cam3d(AZ0, EL0, 30, false, W, H); cam.updateMatrixWorld();
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const v = new T.Vector3();
+  for (const q of three.pts) { v.copy(q).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  const L = ((x0 + 1) / 2) * W, Rt = ((x1 + 1) / 2) * W, Tp = ((1 - y1) / 2) * H, B = ((1 - y0) / 2) * H;
+  const w = ((Rt - L) / (BX1 - BX0) + (B - Tp) / ((BY1 - BY0) * AR)) / 2;
+  tKey = key; return (tRect = [(L + Rt) / 2 - (w * (BX0 + BX1)) / 2, (Tp + B) / 2 - (w * AR * (BY0 + BY1)) / 2, w]);
 }
 
 // ---------- schaduw van de brommer in de header ----------
@@ -133,11 +154,13 @@ function frame() {
   const [tx, ty, tw] = charIn(0);
   let x = lerp(sx, bx, lift), y = lerp(sy, by, lift) - Math.sin(lift * Math.PI) * H * 0.08, w = lerp(sw, bw, lift);
   x = lerp(x, tx, row); y = lerp(y, ty, row); w = lerp(w, tw, row);
-  const mx = W / 2 - w / 2, my = H * 0.5 - w * AR / 2;
+  // samenkomen: alles gaat naar de plek van het 3D-model, editorial ligt bovenop en gaat er exact in over
+  const tg = three ? target3d(W, H) : [W / 2 - w / 2, H * 0.5 - (w * AR) / 2, w];
+  const fade = seg(p, 0.6, 0.665), edOut = seg(p, 0.67, 0.69);
   // in de header: verf/papiertextuur en iets warmere, zachtere kleuren zodat hij in de gouache past
   const paint = lift < 1 && row < 1 ? `url(#paint) saturate(${lerp(0.82, 1, lift)}) sepia(${lerp(0.14, 0, lift)}) contrast(${lerp(0.92, 1, lift)}) brightness(${lerp(1.03, 1, lift)}) ` : '';
   hchar.style.filter = (paint + (lift > 0 && lift < 1 ? `drop-shadow(0 ${30 * Math.sin(lift * Math.PI)}px 18px rgba(29,29,27,.28))` : '')) || 'none';
-  place(hchar, lerp(x, mx, merge), lerp(y, my, merge), w, null, 1 - merge, ` rotate(${ROT * (1 - lift) + Math.sin(lift * Math.PI) * -5}deg)`);
+  place(hchar, lerp(x, tg[0], merge), lerp(y, tg[1], merge), lerp(w, tg[2], merge), null, 1 - fade, ` rotate(${ROT * (1 - lift) + Math.sin(lift * Math.PI) * -5}deg)`);
 
   // echte foto schuift eroverheen en weer weg
   const pin = ease(seg(p, 0.2, 0.26)), pout = ease(seg(p, 0.3, 0.34));
@@ -151,26 +174,28 @@ function frame() {
   slots.forEach((s, i) => {
     const r = i ? ease(seg(p, 0.35 + i * 0.015, 0.44 + i * 0.015)) : row;
     const [px, py] = slotXY(i);
-    let sx2 = i ? lerp(W + 30 + i * cw * 0.35, px, r) : px, sy2 = lerp(py, H / 2 - chh / 2, merge);
-    sx2 = lerp(sx2, W / 2 - cw / 2, merge); const sc = lerp(1, 0.6, merge);
-    place(s.el, sx2, sy2, cw, chh, (i ? (r > 0 ? 1 : 0) : row > 0 ? 1 : 0) * (1 - merge), ` scale(${sc})`);
-    s.env.style.clipPath = `circle(${env * 95}% at 50% 74%)`;
-    if (i) { const w2 = cw * 0.94; s.ch.style.width = w2 + 'px'; s.ch.style.transform = `translate3d(${(cw - w2) / 2}px,${chh * 0.96 - w2 * AR}px,0)`; }
-    s.el.querySelector('.lbl').style.opacity = s.el.querySelector('.bld').style.opacity = r;
-    s.el.querySelector('.bld').style.opacity = env;
+    // kaart groeit zo dat het figuur erin precies op het 3D-model valt
+    const w2 = cw * 0.94, lx = (cw - w2) / 2, ly = chh * 0.96 - w2 * AR, f = tg[2] / w2;
+    const sx2 = lerp(i ? lerp(W + 30 + i * cw * 0.35, px, r) : px, tg[0] - f * lx, merge), sy2 = lerp(py, tg[1] - f * ly, merge);
+    place(s.el, sx2, sy2, cw, chh, (i ? (r > 0 ? 1 : 0) : row > 0 ? 1 : 0) * (1 - (i === 3 ? edOut : fade)), ` scale(${lerp(1, f, merge)})`);
+    s.env.style.clipPath = `circle(${env * 95}% at 50% 74%)`; s.env.style.opacity = 1 - fade;
+    if (i) { s.ch.style.width = w2 + 'px'; s.ch.style.transform = `translate3d(${lx}px,${ly}px,0)`; }
+    const lo = 1 - seg(p, 0.6, 0.62);
+    s.el.querySelector('.lbl').style.opacity = r * lo;
+    s.el.querySelector('.bld').style.opacity = env * lo;
   });
 
   // teksten
   for (const c of caps) { const a = +c.dataset.a, b = +c.dataset.b, o = Math.min(seg(p, a, a + 0.02), 1 - seg(p, b - 0.02, b)); c.style.opacity = o; c.style.transform = `translateY(${(1 - o) * 14}px)`; }
 
   // 3D: verschijnt, draait (altijd van bovenaf), dolly-zoom naar groothoek, dan terug naar isometrie in een nieuwe hoek
-  const a3 = ease(seg(p, 0.63, 0.67));
+  const a3 = ease(seg(p, 0.65, 0.67)); // onder editorial, die daarna wegvaagt
   cv.style.opacity = a3; $('loading3d').style.opacity = a3 && !three ? 1 : 0;
-  const spin = ease(seg(p, 0.63, 0.8)), wide = ease(seg(p, 0.7, 0.79)), snap = ease(seg(p, 0.8, 0.87));
+  const spin = ease(seg(p, 0.69, 0.8)), wide = ease(seg(p, 0.7, 0.79)), snap = ease(seg(p, 0.8, 0.87));
   let fov = lerp(30, 100, wide); fov = lerp(fov, 2.5, snap);
   const iso = p >= 0.87;
   const az = AZ0 + lerp(0, Math.PI * 2, spin) + snap * (Math.PI / 4); // nieuwe hoek: schuin voor-rechts
-  const el = lerp(lerp(0.14, 0.34, spin), EL_END, snap); // 8° -> 19,5° -> 22° (lager dan isometrie, keuze Niek), nooit van onder
+  const el = lerp(lerp(EL0, 0.34, spin), EL_END, snap); // 8° -> 19,5° -> 22° (lager dan isometrie, keuze Niek), nooit van onder
   lens.style.opacity = seg(p, 0.66, 0.69) * (1 - seg(p, 0.97, 1));
   lens.querySelector('b').textContent = iso ? 'Axonometric' : Math.round(fov) + '°';
   lens.querySelector('span').textContent = iso ? 'parallel projection' : fov > 70 ? 'wide angle' : fov < 12 ? 'telephoto' : 'lens';
