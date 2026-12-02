@@ -9,15 +9,15 @@
 .snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
 .snav-logo i{width:26px;height:26px;border-radius:8px;background:#3e6b3c;display:grid;place-items:center}
 .snav-links{display:flex;gap:6px}
-.snav-links a,.snav-login{border:1.5px solid rgba(29,29,27,.35);border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
-.snav-links a:hover,.snav-login:hover{border-color:#1d1d1b}
+.snav-links a,.snav-login{border:0;border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
+.snav-links a:not([aria-current]):hover{background:#fff}
 .snav-links a[aria-current=page]{background:#1d1d1b;color:#f5ecd2;border-color:#1d1d1b}
 .snav-login{margin-left:auto;background:#1d1d1b!important;color:#f5ecd2!important;border-color:#1d1d1b!important}
-.snav-me{margin-left:auto;display:flex;align-items:center;gap:8px;border:1.5px solid rgba(29,29,27,.35);border-radius:9px;padding:4px 12px 4px 4px;background:rgba(251,244,224,.92)}
+.snav-me{margin-left:auto;display:flex;align-items:center;gap:8px;border:0;border-radius:9px;padding:4px 12px 4px 4px;background:rgba(251,244,224,.92)}
 .snav-me b{width:28px;height:28px;border-radius:7px;background:#e8853a;color:#fff;display:grid;place-items:center;font-weight:600}
-.snav-menu{display:none;margin-left:auto;border:1.5px solid rgba(29,29,27,.35);border-radius:9px;background:rgba(251,244,224,.92);padding:7px 12px;font:inherit;cursor:pointer}
+.snav-menu{display:none;margin-left:auto;border:0;border-radius:9px;background:rgba(251,244,224,.92);padding:7px 12px;font:inherit;cursor:pointer}
 @media(max-width:720px){.snav-links{display:none}.snav-menu{display:block}.snav-login,.snav-me{margin-left:6px}
- .snav.open .snav-links{display:flex;flex-direction:column;position:absolute;top:100%;left:16px;right:16px;background:#fbf4e0;border:1.5px solid #1d1d1b;border-radius:12px;padding:8px}}
+ .snav.open .snav-links{display:flex;flex-direction:column;position:absolute;top:100%;left:16px;right:16px;background:#fbf4e0;border:0;box-shadow:0 12px 30px -12px rgba(29,29,27,.35);border-radius:12px;padding:8px}}
 .sfoot{position:relative;font:15px/1.5 Outfit,system-ui,sans-serif;color:#1d1d1b;background:#3e6b3c url(/onboarding/header.webp) center 92%/cover no-repeat;min-height:420px;display:flex;align-items:center;justify-content:center}
 .sfoot-in{margin:40px auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1100px,100% - 32px)}
 .sfoot-in b{display:block;margin-bottom:6px;font-weight:600}
@@ -27,7 +27,7 @@
   const st = document.createElement('style'); st.textContent = css; document.head.append(st);
   if (!document.querySelector('link[href*="Outfit"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap'; document.head.append(l); }
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
-  const links = [['Gallery', '/gallery'], ['Make', '/make'], ['Pricing', '/pricing'], ['Packs', '/packs']];
+  const links = [['Home', '/'], ['Gallery', '/gallery'], ['Make', '/make'], ['Pricing', '/pricing'], ['Packs', '/packs']];
   const toolPages = ['/vector', '/gouache'];
   const cur = (h) => here === h || (h === '/make' && toolPages.includes(here));
   let name = ''; try { name = localStorage.getItem('profileName') || ''; } catch {}
