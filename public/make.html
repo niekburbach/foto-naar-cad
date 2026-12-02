@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700\&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<title>Make · Foto naar lijnen</title>
+<style>
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(240px,1fr));gap:10px;height:calc(100svh - 66px);padding:0 max(1.2vw,10px) max(1.2vw,10px)}
+.tile{position:relative;border-radius:16px;overflow:hidden;color:var(--ink);text-decoration:none;display:block;isolation:isolate}
+.tile img.e{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.tile img.c{position:absolute;left:50%;bottom:5%;width:min(62%,340px);transform:translateX(-50%);transition:transform .4s}
+.tile:hover img.e{transform:scale(1.04)}.tile:hover img.c{transform:translateX(-50%) translateY(-6px)}
+.tile .t{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.tile .t b{background:var(--card);border-radius:10px;padding:6px 14px;font-size:clamp(20px,2vw,28px);font-weight:500;letter-spacing:-.02em}
+.tile .t span{background:rgba(251,244,224,.9);border-radius:8px;padding:2px 10px;font-size:14px}
+.tile .go{position:absolute;right:14px;bottom:14px}
+.tile canvas{position:absolute;inset:0;width:100%;height:100%}
+.t3d{background:radial-gradient(circle at 50% 60%,#fbf4e0,#e9dcb6)}
+@media(max-width:820px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(260px,40svh);height:auto}}
+@media(max-width:480px){.tiles{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-foot="none">
+<main class="tiles" id="tiles">
+  <a class="tile t3d" href="/vector#3d" id="tile3d"><canvas id="c3"></canvas><div class="t"><b>3D model</b><span>From one photo · 5 tokens</span></div><span class="btn go">Make 3D</span></a>
+  <a class="tile" href="/vector"><img class="e" src="/onboarding/env-vector.webp" alt=""><img class="c" src="/onboarding/brommer-vector.webp" alt="Scooter rider as a line drawing"><div class="t"><b>Vector</b><span>DXF, SVG, PNG · 1 token</span></div><span class="btn go">Make vector</span></a>
+  <a class="tile" href="/gouache?style=gouache"><img class="e" src="/onboarding/env-gouache.webp" alt=""><img class="c" src="/onboarding/brommer-gouache.webp" alt="Scooter rider in gouache"><div class="t"><b>Gouache</b><span>Flat, matte paint · 1 token</span></div><span class="btn go">Make gouache</span></a>
+  <a class="tile" href="/gouache?style=retro"><img class="e" src="/onboarding/env-retro.webp" alt=""><img class="c" src="/onboarding/brommer-retro.webp" alt="Scooter rider in retro style"><div class="t"><b>Retro</b><span>1950s hand-tinted · 1 token</span></div><span class="btn go">Make retro</span></a>
+  <a class="tile" href="/gouache?style=editorial"><img class="e" src="/onboarding/env-editorial.webp" alt=""><img class="c" src="/onboarding/brommer-editorial.webp" alt="Scooter rider in editorial style"><div class="t"><b>Editorial</b><span>Soft and grainy · 1 token</span></div><span class="btn go">Make editorial</span></a>
+  <a class="tile" href="/gouache?style=aquarel"><img class="e" src="/onboarding/env-aquarel.webp" alt=""><img class="c" src="/onboarding/brommer-aquarel.webp" alt="Scooter rider in watercolour"><div class="t"><b>Watercolour</b><span>Loose washes · 1 token</span></div><span class="btn go">Make watercolour</span></a>
+</main>
+<script src="/site.js"></script>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<script type="module">
+// Draaiend 3D-model in de 3D-tegel (van bovenaf bekeken).
+import * as T from 'three';
+const cv = document.getElementById('c3');
+try {
+  const r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.outputColorSpace = T.SRGBColorSpace; r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xfffbef, 0xcfc2a0, 2.6)); const sun = new T.DirectionalLight(0xffffff, 1.3); sun.position.set(2, 4, 3); sc.add(sun);
+  const { GLTFLoader } = await import('/vendor/jsm/loaders/GLTFLoader.js');
+  const g = await new GLTFLoader().loadAsync('/onboarding/brommer.glb');
+  g.scene.traverse((m) => { if (m.isMesh) { m.material.metalness = 0; m.material.roughness = 0.95; m.material.side = T.DoubleSide; } });
+  const box = new T.Box3().setFromObject(g.scene), R = box.getSize(new T.Vector3()).length() / 2; g.scene.position.sub(box.getCenter(new T.Vector3())); sc.add(g.scene);
+  const cam = new T.PerspectiveCamera(30, 1, R / 50, R * 50);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const loop = (t) => {
+    const w = cv.clientWidth, h = cv.clientHeight; if (r.getSize(new T.Vector2()).x !== w) r.setSize(w, h, false);
+    const a = still ? -0.8 : -Math.PI / 2 + t / 4000, el = 0.45, half = R * 1.15 / Math.min(1, w / h * 1.2), d = half / Math.tan(Math.PI / 12);
+    cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(a) * Math.cos(el) * d); cam.lookAt(0, -R * 0.05, 0); cam.updateProjectionMatrix();
+    r.render(sc, cam); if (!still) requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+} catch (e) { console.warn(e); }
+</script>
+</body>
+</html>

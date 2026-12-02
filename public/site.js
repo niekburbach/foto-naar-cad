@@ -1,0 +1,61 @@
+// Gedeeld menu (Gallery, Make, Pricing, Packs, Login/profiel) voor alle pagina's.
+// Werkt ook op de bestaande tool-pagina's: alle stijlen hebben het voorvoegsel "snav".
+(() => {
+  const css = `
+.snav{position:relative;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(3vw,16px);font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
+.snav.over{position:absolute;top:0;left:0;right:0}
+.snav.solid{background:#f5ecd2;border-bottom:1px solid #e2d4ad}
+.snav a{color:#1d1d1b;text-decoration:none}
+.snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
+.snav-logo i{width:26px;height:26px;border-radius:8px;background:#3e6b3c;display:grid;place-items:center}
+.snav-links{display:flex;gap:6px}
+.snav-links a,.snav-login{border:1.5px solid rgba(29,29,27,.35);border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
+.snav-links a:hover,.snav-login:hover{border-color:#1d1d1b}
+.snav-links a[aria-current=page]{background:#1d1d1b;color:#f5ecd2;border-color:#1d1d1b}
+.snav-login{margin-left:auto;background:#1d1d1b!important;color:#f5ecd2!important;border-color:#1d1d1b!important}
+.snav-me{margin-left:auto;display:flex;align-items:center;gap:8px;border:1.5px solid rgba(29,29,27,.35);border-radius:9px;padding:4px 12px 4px 4px;background:rgba(251,244,224,.92)}
+.snav-me b{width:28px;height:28px;border-radius:7px;background:#e8853a;color:#fff;display:grid;place-items:center;font-weight:600}
+.snav-menu{display:none;margin-left:auto;border:1.5px solid rgba(29,29,27,.35);border-radius:9px;background:rgba(251,244,224,.92);padding:7px 12px;font:inherit;cursor:pointer}
+@media(max-width:720px){.snav-links{display:none}.snav-menu{display:block}.snav-login,.snav-me{margin-left:6px}
+ .snav.open .snav-links{display:flex;flex-direction:column;position:absolute;top:100%;left:16px;right:16px;background:#fbf4e0;border:1.5px solid #1d1d1b;border-radius:12px;padding:8px}}
+.sfoot{position:relative;font:15px/1.5 Outfit,system-ui,sans-serif;color:#1d1d1b;background:#3e6b3c url(/onboarding/header.webp) center 92%/cover no-repeat;min-height:420px;display:flex;align-items:flex-start}
+.sfoot-in{margin:40px max(3vw,16px) auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1100px,100% - 32px)}
+.sfoot-in b{display:block;margin-bottom:6px;font-weight:600}
+.sfoot-in a{display:block;color:#1d1d1b;text-decoration:none;opacity:.8;font-size:14px}.sfoot-in a:hover{opacity:1;text-decoration:underline}
+.sfoot-in p{margin:0;font-size:14px;max-width:30em}
+@media(max-width:720px){.sfoot-in{grid-template-columns:1fr 1fr}}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.append(st);
+  if (!document.querySelector('link[href*="Outfit"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap'; document.head.append(l); }
+  const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+  const links = [['Gallery', '/gallery'], ['Make', '/make'], ['Pricing', '/pricing'], ['Packs', '/packs']];
+  const toolPages = ['/vector', '/gouache'];
+  const cur = (h) => here === h || (h === '/make' && toolPages.includes(here));
+  let name = ''; try { name = localStorage.getItem('profileName') || ''; } catch {}
+  const nav = document.createElement('nav');
+  nav.className = 'snav ' + (document.body.dataset.nav || 'solid');
+  nav.setAttribute('aria-label', 'Hoofdmenu');
+  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5ecd2" stroke-width="2.2" stroke-linecap="round"><path d="M4 18c3-8 6-12 8-12s3 5 8 12"/><circle cx="12" cy="6" r="1.4" fill="#f5ecd2"/></svg></i>Foto naar lijnen</a>
+<div class="snav-links">${links.map(([t, h]) => `<a href="${h}"${cur(h) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>
+<button class="snav-menu" type="button" aria-expanded="false">Menu</button>
+${name ? `<a class="snav-me" href="/profile"><b></b><span></span></a>` : `<a class="snav-login" href="/profile">Login</a>`}`;
+  if (name) { nav.querySelector('.snav-me b').textContent = name.trim()[0].toUpperCase(); nav.querySelector('.snav-me span').textContent = name; }
+  const mb = nav.querySelector('.snav-menu');
+  mb.onclick = () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); };
+  document.body.prepend(nav);
+  if (document.body.dataset.foot !== 'none') {
+    const f = document.createElement('footer'); f.className = 'sfoot';
+    f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
+<div><b>Make</b><a href="/vector">Vector / DXF</a><a href="/vector#3d">3D model</a><a href="/gouache?style=gouache">Illustration</a></div>
+<div><b>Explore</b><a href="/gallery">Gallery</a><a href="/packs">Packs</a><a href="/pricing">Pricing</a></div>
+<div><b>Account</b><a href="/profile">Profile</a><a href="/profile#settings">Settings</a></div></div>`;
+    document.body.append(f);
+  }
+})();
+// Bibliotheekcode: dezelfde als in de tools (localStorage 'libcode').
+window.libCode = () => {
+  let c = ''; try { c = localStorage.getItem('libcode') || ''; } catch {}
+  if (!/^[a-z0-9]{24,48}$/.test(c)) { c = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); try { localStorage.setItem('libcode', c); } catch {} }
+  return c;
+};
+// Voorkeur uit het profiel: standaard eenheid voor DXF-blokken in de vectortool.
+try { const u = localStorage.getItem('prefUnit'), el = document.getElementById('unit'); if (u && el && el.tagName === 'SELECT' && location.pathname.startsWith('/vector')) { el.value = u; el.dispatchEvent(new Event('change', { bubbles: true })); } } catch {}

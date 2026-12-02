@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700\&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<title>Pricing · Foto naar lijnen</title>
+<style>
+.costs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}
+.costs .card b{display:block;font-size:34px;font-weight:500;letter-spacing:-.03em}
+@media(max-width:820px){.costs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.faq details{border-top:1.5px solid var(--line);padding:14px 0}
+.faq summary{cursor:pointer;font-weight:500;font-size:18px}
+.note{background:var(--card);border:1.5px dashed var(--or);border-radius:12px;padding:10px 14px;display:inline-block;margin-top:18px;font-size:15px}
+</style>
+</head>
+<body>
+<header class="pagehead wrap"><h1 class="h1">Simple <span class="o">pricing.</span></h1><p class="lead" style="margin-top:12px">Pay with tokens. Prices include 21% VAT.</p></header>
+<main>
+<section class="band" style="padding-top:20px"><div class="wrap">
+  <div class="plans" id="plans"></div>
+  <div class="card" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between"><div><b style="font-size:20px">Need a few more?</b><p class="mute" style="margin:0">Bundle of 10 tokens, valid for every style and 3D.</p></div><div style="display:flex;gap:16px;align-items:center"><span style="font-size:34px;font-weight:500;letter-spacing:-.03em">€2,99</span><button class="btn soon" type="button">Buy bundle</button></div></div>
+  <p class="note" id="soonNote">Payments are coming soon. Until then you can keep using the site as it is.</p>
+</div></section>
+<section class="band tint"><div class="wrap">
+  <h2 class="h2">What a token buys</h2>
+  <div class="costs">
+    <div class="card"><b>1</b>Vector drawing<br><span class="mute">DXF, SVG and PNG</span></div>
+    <div class="card"><b>1</b>Illustration<br><span class="mute">Gouache, retro, editorial or watercolour</span></div>
+    <div class="card"><b>5</b>3D model<br><span class="mute">Includes one free view</span></div>
+    <div class="card"><b>1</b>Extra 3D view<br><span class="mute">Any angle, any style</span></div>
+  </div>
+</div></section>
+<section class="band"><div class="wrap faq" style="max-width:820px">
+  <h2 class="h2">Questions</h2>
+  <details open><summary>When can I buy a plan?</summary><p class="mute">Payments are coming soon. Until then the site works as it does now.</p></details>
+  <details><summary>Does a failed result cost a token?</summary><p class="mute">No. Only a finished drawing, illustration or 3D model costs tokens.</p></details>
+  <details><summary>Which files do I get?</summary><p class="mute">Vector: DXF (filled or lines), SVG and transparent PNG. Illustrations: transparent PNG. 3D: GLB, Rhino (.3dm) and OBJ.</p></details>
+</div></section>
+</main>
+<script src="/site.js"></script>
+<script src="/plans.js"></script>
+<script>
+renderPlans(document.getElementById('plans'));
+document.querySelectorAll('#plans .btn').forEach((b) => { b.removeAttribute('href'); b.setAttribute('role', 'button'); b.classList.add('soon'); });
+document.addEventListener('click', (e) => { const b = e.target.closest('.soon'); if (!b) return; e.preventDefault(); b.textContent = 'Coming soon'; document.getElementById('soonNote').animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], 300); });
+</script>
+</body>
+</html>

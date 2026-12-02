@@ -207,3 +207,6 @@ function saveFile(blob, file) {
 $('styles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; for (const x of $('styles').children) x.setAttribute('aria-pressed', String(x === b)); };
 
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
+
+// Stijl kiezen via de link vanaf Make (gouache.html?style=retro).
+{ const q = new URLSearchParams(location.search).get('style'), b = q && document.querySelector(`#styles button[data-s="${q}"]`); if (b) b.click(); }

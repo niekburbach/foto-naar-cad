@@ -1,0 +1,129 @@
+// Scrollreeks op de startpagina: brommerrijder uit de gouache-header, echte foto, vijf stijlen, omgevingen, 3D.
+import * as T from 'three';
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), scroller = $('scroll');
+const K = [['gouache', 'Gouache', 'Rietveld Schröder House'], ['vector', 'Vector', 'Villa Savoye'], ['retro', 'Retro', 'Atomium'], ['editorial', 'Editorial', 'Pantheon'], ['aquarel', 'Watercolour', 'Sagrada Família']];
+$('slots').innerHTML = K.map(([k, n, b], i) => `<div class="slot" id="s${i}"><div class="env" id="e${i}"><img src="/onboarding/env-${k}.webp" alt="${b}, ${n.toLowerCase()} style" loading="${i ? 'lazy' : 'eager'}"></div><div class="char" id="c${i}"${i ? '' : ' style="display:none"'}><img src="/onboarding/brommer-${k}.webp" alt="Scooter rider, ${n}"></div><div class="bld">${b}</div><div class="lbl">${n}</div></div>`).join('');
+const slots = K.map((_, i) => ({ el: $('s' + i), env: $('e' + i), ch: $('c' + i) }));
+const hchar = $('hchar'), photo = $('photo'), pbar = $('pbar'), cv = $('c3d'), lens = $('lens');
+const caps = [...document.querySelectorAll('.cap')];
+const AR = 784 / 816; // hoogte/breedte van de brommerbeelden
+const AZ0 = -Math.PI / 2; // camera links van het model: zijaanzicht met de neus naar rechts, zoals de 2D-beelden
+
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (p, a, b) => cl((p - a) / (b - a));
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), lerp = (a, b, t) => a + (b - a) * t;
+const place = (el, x, y, w, h, o = 1, extra = '') => { el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; el.style.transform = `translate3d(${x}px,${y}px,0)${extra}`; el.style.opacity = o; };
+
+// ---------- 3D ----------
+let three = null, loading = false;
+async function load3d() {
+  if (loading) return; loading = true;
+  try {
+    const renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    renderer.outputColorSpace = T.SRGBColorSpace; renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const scene = new T.Scene();
+    scene.add(new T.HemisphereLight(0xfffbef, 0xcfc2a0, 2.6));
+    const sun = new T.DirectionalLight(0xffffff, 1.3); sun.position.set(2, 4, 3); scene.add(sun);
+    const { GLTFLoader } = await import('/vendor/jsm/loaders/GLTFLoader.js');
+    const g = await new GLTFLoader().loadAsync('/onboarding/brommer.glb');
+    g.scene.traverse((m) => { if (m.isMesh) { m.material.side = T.DoubleSide; m.material.metalness = 0; m.material.roughness = 0.95; } });
+    const box = new T.Box3().setFromObject(g.scene), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
+    g.scene.position.sub(c); scene.add(g.scene);
+    const R = sz.length() / 2;
+    const persp = new T.PerspectiveCamera(30, 1, R / 100, R * 2000), ortho = new T.OrthographicCamera(-1, 1, 1, -1, R / 100, R * 2000);
+    three = { renderer, scene, persp, ortho, R };
+    frame();
+  } catch (e) { console.warn('3D niet geladen', e); $('loading3d').textContent = ''; }
+}
+function draw3d(az, el, fov, iso, W, H) {
+  const { renderer, scene, persp, ortho, R } = three;
+  const half = (R * 1.25) / Math.min(1, (W / H) * 1.3); // halve hoogte van het beeld op het model: zelfde grootte bij elke lens (dolly-zoom)
+  const dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  let cam;
+  if (iso) { cam = ortho; const a = W / H; Object.assign(ortho, { top: half, bottom: -half, left: -half * a, right: half * a }); ortho.position.copy(dir).multiplyScalar(R * 6); }
+  else { cam = persp; persp.fov = fov; persp.aspect = W / H; persp.position.copy(dir).multiplyScalar(half / Math.tan((fov * Math.PI) / 360)); }
+  cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  const s = renderer.getSize(new T.Vector2()); if (s.x !== W || s.y !== H) renderer.setSize(W, H, false);
+  renderer.render(scene, cam);
+}
+
+// ---------- scroll ----------
+function frame() {
+  const W = stage.clientWidth, H = stage.clientHeight, narrow = W < 640;
+  const tot = scroller.offsetHeight - H, p = cl(-scroller.getBoundingClientRect().top / Math.max(1, tot));
+  $('prog').style.width = p * 100 + '%'; $('hint').style.opacity = 1 - seg(p, 0.005, 0.03);
+  if (p > 0.25 && !loading) load3d();
+
+  // header-afbeelding: cover, onderkant uitgelijnd
+  const IA = 2400 / 1350; let iw, ih; if (W / H > IA) { iw = W; ih = W / IA; } else { ih = H; iw = H * IA; }
+  const ix = (W - iw) / 2, iy = H - ih;
+  const lift = ease(seg(p, 0.06, 0.16));
+  document.querySelector('.h-lead').style.opacity = 1 - seg(p, 0.02, 0.07);
+  const hero = $('hero'); hero.style.opacity = 1 - seg(p, 0.08, 0.17); hero.style.transform = `scale(${1 + lift * 0.06})`; hero.style.transformOrigin = '75% 90%';
+
+  // rij met vijf kaarten
+  const pad = Math.max(W * 0.03, 16), gap = cl(W * 0.012, 8, 18);
+  // smal scherm: 3 + 2 kaarten in twee rijen, breed: vijf naast elkaar
+  const cw = narrow ? (W - 2 * pad - 2 * gap) / 3 : Math.min((W - 2 * pad - 4 * gap) / 5, H * 0.5 * 0.75), chh = cw / 0.75;
+  const x0 = (W - 5 * cw - 4 * gap) / 2, y0 = H - chh - Math.max(80, H * 0.13);
+  const slotXY = (i) => {
+    if (!narrow) return [x0 + i * (cw + gap), y0];
+    const r = i < 3 ? 0 : 1, n = r ? 2 : 3, c = r ? i - 3 : i, rx = (W - n * cw - (n - 1) * gap) / 2;
+    return [rx + c * (cw + gap), Math.max(H * 0.3, 200) + r * (chh + 36)];
+  };
+  const charIn = (i) => { const w = cw * 0.94, [sx0, sy0] = slotXY(i); return [sx0 + (cw - w) / 2, sy0 + chh * 0.96 - w * AR, w]; };
+
+  // brommer: op het pad -> opgetild -> groot -> naar kaart 1
+  const sw = ih * 0.13 / AR, sx = cl(ix + iw * 0.8 - sw / 2, 8, W - sw - 8), sy = iy + ih * 0.935 - sw * AR;
+  const bw = Math.min(narrow ? W * 0.8 : W * 0.4, H * 0.5 / AR), bx = narrow ? (W - bw) / 2 : W * 0.6 - bw / 2, by = narrow ? H * 0.55 - bw * AR / 2 : H * 0.54 - bw * AR / 2;
+  const row = ease(seg(p, 0.35, 0.45)), merge = ease(seg(p, 0.6, 0.66));
+  const [tx, ty, tw] = charIn(0);
+  let x = lerp(sx, bx, lift), y = lerp(sy, by, lift) - Math.sin(lift * Math.PI) * H * 0.08, w = lerp(sw, bw, lift);
+  x = lerp(x, tx, row); y = lerp(y, ty, row); w = lerp(w, tw, row);
+  const mx = W / 2 - w / 2, my = H * 0.5 - w * AR / 2;
+  hchar.style.filter = lift > 0 && lift < 1 ? `drop-shadow(0 ${30 * Math.sin(lift * Math.PI)}px 18px rgba(29,29,27,.28))` : 'none';
+  place(hchar, lerp(x, mx, merge), lerp(y, my, merge), w, null, 1 - merge, ` rotate(${Math.sin(lift * Math.PI) * -5}deg)`);
+
+  // echte foto schuift eroverheen en weer weg
+  const pin = ease(seg(p, 0.2, 0.26)), pout = ease(seg(p, 0.3, 0.34));
+  place(photo, bx, by, bw, bw * AR, pin > 0 && pout < 1 ? 1 : 0);
+  photo.style.clipPath = `inset(0 ${(1 - pin) * 100}% 0 ${pout * 100}%)`;
+  pbar.style.height = '100%'; pbar.style.left = `calc(${(pout > 0 ? pout : pin) * 100}% - 1.5px)`;
+  pbar.style.opacity = (pin > 0 && pin < 1) || (pout > 0 && pout < 1) ? 1 : 0;
+
+  // kaarten: 1 staat al, 2-5 schuiven van rechts, dan groeit de omgeving
+  const env = ease(seg(p, 0.48, 0.58));
+  slots.forEach((s, i) => {
+    const r = i ? ease(seg(p, 0.35 + i * 0.015, 0.44 + i * 0.015)) : row;
+    const [px, py] = slotXY(i);
+    let sx2 = i ? lerp(W + 30 + i * cw * 0.35, px, r) : px, sy2 = lerp(py, H / 2 - chh / 2, merge);
+    sx2 = lerp(sx2, W / 2 - cw / 2, merge); const sc = lerp(1, 0.6, merge);
+    place(s.el, sx2, sy2, cw, chh, (i ? (r > 0 ? 1 : 0) : row > 0 ? 1 : 0) * (1 - merge), ` scale(${sc})`);
+    s.env.style.clipPath = `circle(${env * 95}% at 50% 74%)`;
+    if (i) { const w2 = cw * 0.94; s.ch.style.width = w2 + 'px'; s.ch.style.transform = `translate3d(${(cw - w2) / 2}px,${chh * 0.96 - w2 * AR}px,0)`; }
+    s.el.querySelector('.lbl').style.opacity = s.el.querySelector('.bld').style.opacity = r;
+    s.el.querySelector('.bld').style.opacity = env;
+  });
+
+  // teksten
+  for (const c of caps) { const a = +c.dataset.a, b = +c.dataset.b, o = Math.min(seg(p, a, a + 0.02), 1 - seg(p, b - 0.02, b)); c.style.opacity = o; c.style.transform = `translateY(${(1 - o) * 14}px)`; }
+
+  // 3D: verschijnt, draait (altijd van bovenaf), dolly-zoom naar groothoek, dan terug naar isometrie in een nieuwe hoek
+  const a3 = ease(seg(p, 0.63, 0.67));
+  cv.style.opacity = a3; $('loading3d').style.opacity = a3 && !three ? 1 : 0;
+  const spin = ease(seg(p, 0.63, 0.8)), wide = ease(seg(p, 0.7, 0.79)), snap = ease(seg(p, 0.8, 0.87));
+  let fov = lerp(30, 100, wide); fov = lerp(fov, 2.5, snap);
+  const iso = p >= 0.87;
+  const az = AZ0 + lerp(0, Math.PI * 2, spin) + snap * (Math.PI / 4); // nieuwe hoek: schuin voor-rechts
+  const el = lerp(lerp(0.14, 0.42, spin), Math.atan(1 / Math.SQRT2), snap); // 8° -> 24° -> isometrisch 35,3°, nooit van onder
+  lens.style.opacity = seg(p, 0.66, 0.69) * (1 - seg(p, 0.97, 1));
+  lens.querySelector('b').textContent = iso ? 'Isometric' : Math.round(fov) + '°';
+  lens.querySelector('span').textContent = iso ? 'parallel projection' : fov > 70 ? 'wide angle' : fov < 12 ? 'telephoto' : 'lens';
+  if (three && a3 > 0) draw3d(az, el, fov, iso, W, H);
+}
+let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
+addEventListener('scroll', req, { passive: true });
+const ro = new ResizeObserver(req); ro.observe(stage);
+frame();
+if ('requestIdleCallback' in window) requestIdleCallback(() => setTimeout(load3d, 2500)); else setTimeout(load3d, 4000);

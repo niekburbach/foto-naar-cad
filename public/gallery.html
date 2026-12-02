@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700\&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<title>Gallery · Foto naar lijnen</title>
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.it{position:relative;border-radius:14px;overflow:hidden;background:var(--card);border:1.5px solid var(--line);cursor:pointer;padding:0;font:inherit;text-align:left;color:var(--ink)}
+.it img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#efe3c2 0 25%,#f7efd8 0 50%) 0 0/18px 18px}
+.it span{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}
+.it span em{font-style:normal;color:var(--mute);white-space:nowrap}
+.empty{padding:40px 0}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(980px,94vw);width:100%;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(29,29,27,.55)}
+.dl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0}
+.dl .pic{position:relative;background:repeating-conic-gradient(#efe3c2 0 25%,#f7efd8 0 50%) 0 0/20px 20px;min-height:320px}
+.dl .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.dl .side{padding:22px;display:flex;flex-direction:column;gap:10px}
+.dl .x{position:absolute;right:10px;top:10px;z-index:2}
+@media(max-width:700px){.dl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="pagehead wrap">
+  <h1 class="h1">Your <span class="g">gallery.</span></h1>
+  <p class="lead" style="margin-top:12px">Everything you made, in one place. Your gallery is linked to your library code, so it also works on your other devices.</p>
+  <div class="filters" id="filters" role="group" aria-label="Filter by style"></div>
+</header>
+<main class="wrap" style="padding:0 max(3vw,16px) 80px">
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden><h3>Nothing here yet</h3><p class="mute">Make your first drawing or illustration and it shows up here.</p><a class="btn" href="/make">Start making</a></div>
+  <p class="mute" id="status" style="margin-top:18px">Loading…</p>
+</main>
+<dialog id="dlg"><button class="pill x" id="close" type="button">Close</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="mute" id="dMeta"></p><a class="btn" id="dDown" download>Download PNG</a><button class="btn ghost plain" id="dCmp" type="button">Show original photo</button><a class="btn ghost" id="dOpen">Open in tool</a><button class="pill" id="dDel" type="button" style="align-self:flex-start;margin-top:auto">Delete</button></div></div></dialog>
+<script src="/site.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const STYLE = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
+  const kind = (m) => STYLE[m.mode] ? m.mode : m.from3d ? '3d' : 'vector';
+  const NAMES = { all: 'All', vector: 'Vector', '3d': 'From 3D', gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
+  const url = (path, q = {}) => path + '?' + new URLSearchParams({ code: libCode(), ...q });
+  const hdr = () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; };
+  let items = [], filter = 'all', cur = null, urls = [];
+  const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  function draw() {
+    const have = new Set(items.map(kind));
+    $('filters').innerHTML = Object.entries(NAMES).filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="pill" type="button" data-k="${k}" aria-pressed="${k === filter}">${n}</button>`).join('');
+    const list = items.filter((m) => filter === 'all' || kind(m) === filter);
+    $('grid').innerHTML = '';
+    for (const m of list) {
+      const b = document.createElement('button'); b.className = 'it'; b.type = 'button';
+      b.innerHTML = '<img loading="lazy" alt=""><span><b></b><em></em></span>';
+      b.querySelector('img').src = url('/api/lib/blob', { id: m.sid, kind: 't' });
+      b.querySelector('b').textContent = m.name; b.querySelector('em').textContent = NAMES[kind(m)];
+      b.onclick = () => open(m); $('grid').append(b);
+    }
+    $('empty').hidden = items.length > 0;
+    $('status').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : '';
+  }
+  $('filters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; draw(); };
+  async function blobUrl(m, k) { const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: k }), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
+  async function open(m) {
+    cur = m; $('dName').textContent = m.name; $('dMeta').textContent = NAMES[kind(m)] + ' · ' + fmt(m.date);
+    $('big').src = url('/api/lib/blob', { id: m.sid, kind: 't' }); $('dCmp').textContent = 'Show original photo'; $('dCmp').dataset.on = '';
+    $('dOpen').href = STYLE[m.mode] ? '/gouache?style=' + m.mode : '/vector';
+    $('dlg').showModal();
+    try { const u = await blobUrl(m, 'a'); if (cur === m) { $('big').src = u; $('dDown').href = u; $('dDown').download = m.name + '-' + kind(m) + '.png'; } } catch {}
+  }
+  $('dCmp').onclick = async () => {
+    const on = !$('dCmp').dataset.on; $('dCmp').dataset.on = on ? '1' : ''; $('dCmp').textContent = on ? 'Show result' : 'Show original photo';
+    try { $('big').src = await blobUrl(cur, on ? 'p' : 'a'); } catch {}
+  };
+  $('close').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('close', () => { urls.forEach(URL.revokeObjectURL); urls = []; });
+  $('dDel').onclick = async () => {
+    if ($('dDel').dataset.sure !== '1') { $('dDel').dataset.sure = '1'; $('dDel').textContent = 'Click again to delete'; setTimeout(() => { $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; }, 3000); return; }
+    await fetch(url('/api/lib/item', { id: cur.sid }), { method: 'DELETE', headers: hdr() }).catch(() => {});
+    items = items.filter((m) => m !== cur); $('dlg').close(); $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; draw();
+  };
+  fetch(url('/api/lib'), { headers: hdr() }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => { items = (d.items || []).sort((a, b) => b.date - a.date); draw(); })
+    .catch(() => { $('status').textContent = 'Could not load your gallery right now. Try again later.'; $('empty').hidden = false; });
+}
+</script>
+</body>
+</html>
