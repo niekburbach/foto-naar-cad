@@ -122,9 +122,9 @@ for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('i
 // ---------- scène rond de scooter ----------
 // Vectortekeningen (door de vectortool van de site gehaald, zelfde hoek als de vector-scooter) op een onzichtbaar raster op de grond, in de richting van de scooter.
 // h = echte hoogte in meters, ar = breedte/hoogte van het beeld; de voeten staan onderaan in het midden.
-const sceneSvg = $('scene'), tailSvg = $('sceneTail');
+const sceneSvg = $('scene'), tailSvg = $('sceneTail'); let tailEnd = 0;
 const PEOPLE = [['man-koffer', 1.8, 0.475], ['ouderen', 1.7, 0.612], ['jongen-rent', 1.35, 0.598], ['vriendinnen', 1.7, 0.622], ['kinderwagen', 1.7, 0.695], ['tiener', 1.75, 0.36], ['vader-kind', 2.25, 0.391], ['kinderen-bal', 1.3, 1.021], ['vrouw-tas', 1.7, 0.469], ['stel', 1.8, 0.655], ['jogger', 1.7, 0.5], ['vrouw-hond', 1.7, 0.761]];
-const GREEN = [['boom-rond', 4.2, 0.724], ['kamerplant', 1.1, 0.87], ['populier', 4.8, 0.358], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
+const GREEN = [['boom-rond', 4.2, 0.724], ['kamerplant', 1.1, 0.87], ['boom.webp', 4.8, 0.719], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
 const GRID = 3.6; // meter tussen knooppunten
 const NODES = [];
 for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) if (i || j) NODES.push({ i, j, dist: Math.hypot(i, j) + ((i * 7 + j * 13) % 5) * 0.01 });
@@ -138,8 +138,8 @@ function planScene(W, H, P, pxm) {
   const [sx, sy] = P(0, 0, 0), boxes = [[sx - 1.2 * pxm, sy - 2 * pxm, sx + 1.2 * pxm, sy + 0.2 * pxm]]; // plek van de scooter
   const plan = []; let pi = 0, gi = 0;
   { // lopende kat op het knooppunt vlak achter de scooter (in beeld er recht boven)
-    const [x, z] = rot(GRID, -GRID), [gx, gy, dep] = P(x, 0, z), h = 0.45 * pxm, w = h * 0.892, b = [gx - w / 2, gy - h, gx + w / 2, gy];
-    boxes.push(b); plan.push({ name: 'kat', x: b[0], y: b[1], w, h, dep });
+    const [x, z] = rot(GRID, -GRID), [gx, gy, dep] = P(x, 0, z), h = 0.9 * pxm, w = h * 0.892, b = [gx - w / 2, gy - h, gx + w / 2, gy];
+    boxes.push(b); plan.push({ name: 'kat', x: b[0], y: b[1], w, h, dep, row: -2 });
   }
   for (const n of NODES) {
     if (n.i === 1 && n.j === -1) continue; // daar loopt de kat
@@ -159,7 +159,10 @@ function planScene(W, H, P, pxm) {
     if (!pick) continue;
     const { name, w, h, b } = pick; boxes.push(b);
     if (pick.g) gi += pick.q + 1; else pi += pick.q + 1;
-    plan.push({ name, x: b[0], y: b[1], w, h, dep });
+    plan.push({ name, x: b[0], y: b[1], w, h, dep, row: n.j - n.i, gx }); // row: rij in beeld, 0 = rij van de scooter, hoger = lager in beeld
+  }
+  for (const o of plan) if (o.name === 'struik' && o.row >= 1) { // keuze Niek: onder de scooter een kamerplant in plaats van de struik
+    const h = 1.1 * pxm, w = h * 0.871, cx = o.x + o.w / 2, fy = o.y + o.h; Object.assign(o, { name: 'kamerplant', x: cx - w / 2, y: fy - h, w, h });
   }
   plan.forEach((o, k) => (o.k = k)); plan.sort((a, b) => a.dep - b.dep); // achterste eerst
   sceneKey = key; return (scenePlan = plan);
@@ -176,10 +179,14 @@ function drawScene(W, H, halfV, zs, t) {
   const P = (x, y, z) => { const wx = (x * rv[0] + z * dh[0]) * M, wz = (x * rv[2] + z * dh[1]) * M, wy = y * M - sz.y / 2; return [W / 2 + s * (wx * rv[0] + wz * rv[2]), H / 2 - s * (wx * uv[0] + wy * uv[1] + wz * uv[2]), wx * d[0] + wz * d[2]]; };
   const plan = planScene(W, H, P, s * M), N = plan.length || 1;
   if (sceneSvg.dataset.key !== sceneKey) { // elementen alleen opnieuw maken als het plan verandert
-    sceneSvg.innerHTML = tailSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name}.svg?v=6" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
+    sceneSvg.innerHTML = tailSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name.includes('.') ? o.name : o.name + '.svg'}?v=7" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
     sceneSvg.dataset.key = sceneKey;
   }
+  const TAIL_ROWS = 3; // keuze Niek: de scène stopt na de derde rij onder de scooter
+  let bottom = 0; for (const o of plan) if (o.row <= TAIL_ROWS) bottom = Math.max(bottom, o.y + o.h);
+  tailEnd = bottom;
   plan.forEach((o, i) => {
+    if (o.row > TAIL_ROWS) { sceneSvg.children[i].setAttribute('opacity', 0); tailSvg.children[i].setAttribute('opacity', 0); return; }
     const st = (o.k / N) * 0.7, a = ease(seg(t, st, st + 0.3)), y = o.y + (1 - a) * 14;
     for (const im of [sceneSvg.children[i], tailSvg.children[i]]) { im.setAttribute('y', y); im.setAttribute('opacity', a); }
   });
@@ -285,6 +292,7 @@ function frame() {
   if (three && a3 > 0) draw3d(az, el, fov, iso, W, H);
   tailSvg.style.top = -H + 'px'; tailSvg.style.height = H * 1.6 + 'px'; // zelfde coördinaten als het podium, één scherm hoger
   drawScene(W, H + 2 * dy, halfV * (1 + 2 * dy / H), zs, seg(p, 1.02, 1.14)); // midden dy lager, zelfde schaal
+  if (tailEnd) $('tail').style.height = Math.max(0, tailEnd - H + 40) + 'px'; // vervolg-vlak eindigt net onder de laatste rij
 }
 let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
 addEventListener('scroll', req, { passive: true });
