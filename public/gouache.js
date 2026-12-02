@@ -1,8 +1,8 @@
-// Pagina "Foto naar gouache": foto kiezen, schilderen met AI (/api/gouache, Seedream), transparante PNG downloaden.
+// Pagina "Foto naar illustratie": foto kiezen, stijl kiezen (gouache of retro), schilderen met AI (/api/gouache, Seedream), transparante PNG downloaden.
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 900;
 let src = null; // canvas met de originele foto (max. 4000 px)
-let name = 'gouache', view = 'g', ai = null, aiBlob = null, split = 0.5; // ai: canvas met het gouache-resultaat
+let name = 'foto', style = 'gouache', made = 'gouache', view = 'g', ai = null, aiBlob = null, split = 0.5; // ai: canvas met het gouache-resultaat
 
 // ---------- foto laden ----------
 $('file').onchange = () => { const f = $('file').files[0]; if (f) openFile(f); };
@@ -46,13 +46,13 @@ $('ai').onclick = async () => {
     c.width = Math.round(src.width * s); c.height = Math.round(src.height * s);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     const photo = await new Promise((r) => (src.alpha ? c.toBlob(r, 'image/png') : c.toBlob(r, 'image/jpeg', 0.93)));
-    const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg'); fd.append('cut', src.alpha ? '0' : '1');
+    const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg'); fd.append('cut', src.alpha ? '0' : '1'); fd.append('style', style);
     const r = await fetch('/api/gouache', { method: 'POST', body: fd });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Er ging iets mis (' + r.status + ').');
     const blob = await r.blob(), bmp = await createImageBitmap(blob), o = document.createElement('canvas');
     o.width = bmp.width; o.height = bmp.height;
     o.getContext('2d').drawImage(bmp, 0, 0);
-    ai = o; aiBlob = blob; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
+    ai = o; aiBlob = blob; made = style; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
     $('dl').disabled = false; setBg('bg-check'); setView('cmp'); draw();
     say('Klaar! Download de transparante PNG (' + o.width + ' × ' + o.height + ' px).');
   } catch (e) { say(e.message, true); } finally { $('ai').disabled = false; $('busy').hidden = true; }
@@ -104,9 +104,11 @@ $('handle').addEventListener('keydown', (e) => {
 // ---------- download ----------
 $('dl').onclick = () => {
   if (!aiBlob) return;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(aiBlob); a.download = name + '_gouache.png'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(aiBlob); a.download = name + '_' + made + '.png'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   say('PNG gedownload.');
 };
+
+$('styles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; for (const x of $('styles').children) x.setAttribute('aria-pressed', String(x === b)); };
 
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
