@@ -122,12 +122,12 @@ for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('i
 // ---------- scène rond de scooter ----------
 // Vectortekeningen (door de vectortool van de site gehaald, zelfde hoek als de vector-scooter) op een onzichtbaar raster op de grond, in de richting van de scooter.
 // h = echte hoogte in meters, ar = breedte/hoogte van het beeld; de voeten staan onderaan in het midden.
-const sceneSvg = $('scene');
+const sceneSvg = $('scene'), tailSvg = $('sceneTail');
 const PEOPLE = [['man-koffer', 1.8, 0.475], ['ouderen', 1.7, 0.612], ['jongen-rent', 1.35, 0.598], ['vriendinnen', 1.7, 0.622], ['kinderwagen', 1.7, 0.695], ['tiener', 1.75, 0.36], ['vader-kind', 2.25, 0.391], ['kinderen-bal', 1.3, 1.021], ['vrouw-tas', 1.7, 0.469], ['stel', 1.8, 0.655], ['jogger', 1.7, 0.5], ['vrouw-hond', 1.7, 0.761]];
-const GREEN = [['boom-rond', 4.2, 0.881], ['kamerplant', 1.1, 0.87], ['populier', 4.8, 0.358], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
+const GREEN = [['boom-rond', 4.2, 0.724], ['kamerplant', 1.1, 0.87], ['populier', 4.8, 0.358], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
 const GRID = 3.6; // meter tussen knooppunten
 const NODES = [];
-for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i || j) NODES.push({ i, j, dist: Math.hypot(i, j) + ((i * 7 + j * 13) % 5) * 0.01 });
+for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) if (i || j) NODES.push({ i, j, dist: Math.hypot(i, j) + ((i * 7 + j * 13) % 5) * 0.01 });
 NODES.sort((a, b) => a.dist - b.dist); // van binnen naar buiten
 const ROTY = -Math.PI / 4; // raster staat net zo gedraaid als de scooter
 const rot = (x, z) => [x * Math.cos(ROTY) - z * Math.sin(ROTY), x * Math.sin(ROTY) + z * Math.cos(ROTY)];
@@ -137,9 +137,14 @@ function planScene(W, H, P, pxm) {
   const key = [W, H, pxm | 0].join(); if (key === sceneKey) return scenePlan;
   const [sx, sy] = P(0, 0, 0), boxes = [[sx - 1.2 * pxm, sy - 2 * pxm, sx + 1.2 * pxm, sy + 0.2 * pxm]]; // plek van de scooter
   const plan = []; let pi = 0, gi = 0;
+  { // lopende kat op het knooppunt vlak achter de scooter (in beeld er recht boven)
+    const [x, z] = rot(GRID, -GRID), [gx, gy, dep] = P(x, 0, z), h = 0.45 * pxm, w = h * 0.892, b = [gx - w / 2, gy - h, gx + w / 2, gy];
+    boxes.push(b); plan.push({ name: 'kat', x: b[0], y: b[1], w, h, dep });
+  }
   for (const n of NODES) {
+    if (n.i === 1 && n.j === -1) continue; // daar loopt de kat
     const [x, z] = rot(n.i * GRID, n.j * GRID), [gx, gy, dep] = P(x, 0, z);
-    if (gx < -W * 0.1 || gx > W * 1.1 || gy < 0 || gy > H * 1.3) continue; // ver buiten beeld (half in beeld mag)
+    if (gx < -W * 0.1 || gx > W * 1.1 || gy < 0 || gy > H * 1.5) continue; // ver buiten beeld (half in beeld mag); onder het beeld loopt de scène door in #tail
     // om en om: twee keer mensen, één keer groen; past de eerste keus niet, dan de volgende uit dezelfde of de andere lijst
     const wantGreen = plan.length % 3 === 2, m = 0.15 * pxm;
     const tries = [...(wantGreen ? GREEN : PEOPLE).map((_, q) => [wantGreen, q]), ...(wantGreen ? PEOPLE : GREEN).map((_, q) => [!wantGreen, q])];
@@ -171,12 +176,12 @@ function drawScene(W, H, halfV, zs, t) {
   const P = (x, y, z) => { const wx = (x * rv[0] + z * dh[0]) * M, wz = (x * rv[2] + z * dh[1]) * M, wy = y * M - sz.y / 2; return [W / 2 + s * (wx * rv[0] + wz * rv[2]), H / 2 - s * (wx * uv[0] + wy * uv[1] + wz * uv[2]), wx * d[0] + wz * d[2]]; };
   const plan = planScene(W, H, P, s * M), N = plan.length || 1;
   if (sceneSvg.dataset.key !== sceneKey) { // elementen alleen opnieuw maken als het plan verandert
-    sceneSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name}.svg?v=5" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
+    sceneSvg.innerHTML = tailSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name}.svg?v=6" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
     sceneSvg.dataset.key = sceneKey;
   }
   plan.forEach((o, i) => {
-    const st = (o.k / N) * 0.7, a = ease(seg(t, st, st + 0.3)), im = sceneSvg.children[i];
-    im.setAttribute('y', o.y + (1 - a) * 14); im.setAttribute('opacity', a);
+    const st = (o.k / N) * 0.7, a = ease(seg(t, st, st + 0.3)), y = o.y + (1 - a) * 14;
+    for (const im of [sceneSvg.children[i], tailSvg.children[i]]) { im.setAttribute('y', y); im.setAttribute('opacity', a); }
   });
 }
 
@@ -185,7 +190,7 @@ function frame() {
   const W = stage.clientWidth, H = stage.clientHeight, narrow = W < 640;
   const tot = scroller.offsetHeight - H, q = cl(-scroller.getBoundingClientRect().top / Math.max(1, tot));
   const p = q * 1.15; // de oude reeks loopt tot p = 1, daarna is er ruimte om uit te zoomen
-  $('prog').style.width = q * 100 + '%'; $('hint').style.opacity = 1 - seg(p, 0.005, 0.03);
+  $('hint').style.opacity = 1 - seg(p, 0.005, 0.03);
   if (p > 0.25 && !loading) load3d();
 
   // header-afbeelding: cover, onderkant uitgelijnd
@@ -278,6 +283,7 @@ function frame() {
   if (fo > 0) { lens.querySelector('b').textContent = FLIP[shown][1]; lens.querySelector('span').textContent = 'from the new angle'; }
   cv.style.opacity = a3 * (1 - fo);
   if (three && a3 > 0) draw3d(az, el, fov, iso, W, H);
+  tailSvg.style.top = -H + 'px'; tailSvg.style.height = H * 1.6 + 'px'; // zelfde coördinaten als het podium, één scherm hoger
   drawScene(W, H + 2 * dy, halfV * (1 + 2 * dy / H), zs, seg(p, 1.02, 1.14)); // midden dy lager, zelfde schaal
 }
 let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
