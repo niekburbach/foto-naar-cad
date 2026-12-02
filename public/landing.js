@@ -124,7 +124,7 @@ for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('i
 // h = echte hoogte in meters, ar = breedte/hoogte van het beeld; de voeten staan onderaan in het midden.
 const sceneSvg = $('scene'), tailSvg = $('sceneTail'); let tailEnd = 0;
 const PEOPLE = [['man-koffer', 1.8, 0.475], ['ouderen', 1.7, 0.612], ['jongen-rent', 1.35, 0.598], ['vriendinnen', 1.7, 0.622], ['kinderwagen', 1.7, 0.695], ['tiener', 1.75, 0.36], ['vader-kind', 2.25, 0.391], ['kinderen-bal', 1.3, 1.021], ['vrouw-tas', 1.7, 0.469], ['stel', 1.8, 0.655], ['jogger', 1.7, 0.5], ['vrouw-hond', 1.7, 0.761]];
-const GREEN = [['boom-rond', 4.2, 0.724], ['kamerplant', 1.1, 0.87], ['boom.webp', 4.8, 0.719], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
+const GREEN = [['boom-rond', 4.2, 0.724], ['kamerplant', 1.1, 0.87], ['boom-rond', 4.8, 0.724], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
 const GRID = 3.6; // meter tussen knooppunten
 const NODES = [];
 for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) if (i || j) NODES.push({ i, j, dist: Math.hypot(i, j) + ((i * 7 + j * 13) % 5) * 0.01 });
