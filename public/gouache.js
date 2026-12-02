@@ -49,14 +49,90 @@ $('ai').onclick = async () => {
     const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg'); fd.append('cut', src.alpha ? '0' : '1'); fd.append('style', style);
     const r = await fetch('/api/gouache', { method: 'POST', body: fd });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Er ging iets mis (' + r.status + ').');
-    const blob = await r.blob(), bmp = await createImageBitmap(blob), o = document.createElement('canvas');
-    o.width = bmp.width; o.height = bmp.height;
-    o.getContext('2d').drawImage(bmp, 0, 0);
-    ai = o; aiBlob = blob; made = style; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
-    $('dl').disabled = false; setBg('bg-check'); setView('cmp'); draw();
-    say('Klaar! Download de transparante PNG (' + o.width + ' × ' + o.height + ' px).');
+    const blob = await r.blob(), o = await showResult(blob, style);
+    const size = ' (' + o.width + ' × ' + o.height + ' px).';
+    say('Klaar! Download de transparante PNG' + size);
+    try { await saveLib(blob); say('Klaar en bewaard bij je illustraties. Download de transparante PNG' + size); } catch (e) { say('Klaar, maar bewaren op de site mislukte: ' + e.message, true); }
   } catch (e) { say(e.message, true); } finally { $('ai').disabled = false; $('busy').hidden = true; }
 };
+async function showResult(blob, st) {
+  const bmp = await createImageBitmap(blob), o = document.createElement('canvas');
+  o.width = bmp.width; o.height = bmp.height;
+  o.getContext('2d').drawImage(bmp, 0, 0);
+  ai = o; aiBlob = blob; made = st; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
+  $('dl').disabled = false; setBg('bg-check'); setView('cmp'); draw();
+  return o;
+}
+
+// ---------- bewaren op de site: zelfde bibliotheek als de hoofdpagina, eigen hoek ('g' + bibliotheekcode) ----------
+// Zo verschijnen illustraties niet tussen de tekeningen; op een ander apparaat volgt het vanzelf de code van daar.
+function libCode() {
+  let c = localStorage.getItem('libcode');
+  if (!/^[a-z0-9]{24,48}$/.test(c || '')) { c = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); localStorage.setItem('libcode', c); }
+  return 'g' + c.slice(0, 47);
+}
+const libUrl = (path, q = {}) => path + '?' + new URLSearchParams({ code: libCode(), ...q });
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+function fit(img, max) { // canvas met de afbeelding, langste zijde hoogstens max
+  const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+async function saveLib(blob) {
+  const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), fd = new FormData();
+  fd.append('meta', JSON.stringify({ date: Date.now(), name, mode: made }));
+  fd.append('a', blob, 'a.png');
+  fd.append('p', await toBlob(fit(src, 2048), 'image/webp', 0.9), 'p.webp'); // WebP houdt doorzichtigheid
+  fd.append('t', await toBlob(fit(ai, 320), 'image/webp', 0.85), 't.webp');
+  const r = await fetch(libUrl('/api/lib/item', { id }), { method: 'PUT', body: fd });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'fout ' + r.status);
+  renderLib();
+}
+const STYLE_NAME = { gouache: 'Gouache', retro: 'Retro' };
+const styleName = (m) => STYLE_NAME[m] || m;
+async function renderLib() {
+  try {
+    const r = await fetch(libUrl('/api/lib'));
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'fout ' + r.status);
+    const items = (await r.json()).items.sort((a, b) => b.date - a.date);
+    $('libLine').textContent = items.length ? items.length + ' illustratie' + (items.length === 1 ? '' : 's') + ' bewaard.' : 'Nog niets bewaard. Elke AI-illustratie wordt hier vanzelf bewaard.';
+    $('lib').innerHTML = '';
+    for (const m of items) {
+      const el = document.createElement('div'); el.className = 'card';
+      el.innerHTML = '<button type="button" class="open"><img alt=""></button><div class="meta"><b></b><span></span></div><div class="acts"><button type="button" class="link dl">Download</button><button type="button" class="link del">Verwijderen</button></div>';
+      const img = el.querySelector('img'); img.loading = 'lazy'; img.alt = m.name; img.src = libUrl('/api/lib/blob', { id: m.sid, kind: 't' });
+      el.querySelector('.open').setAttribute('aria-label', m.name + ' openen');
+      el.querySelector('b').textContent = m.name;
+      el.querySelector('span').textContent = styleName(m.mode) + ' · ' + new Date(m.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      el.querySelector('.open').onclick = () => openLib(m);
+      el.querySelector('.dl').onclick = async () => { try { saveFile(await libBlob(m, 'a'), m.name + '_' + m.mode + '.png'); } catch (e) { say(e.message, true); } };
+      el.querySelector('.del').onclick = async () => {
+        if (!confirm('"' + m.name + '" (' + styleName(m.mode) + ') verwijderen? Dit kan niet ongedaan worden.')) return;
+        await fetch(libUrl('/api/lib/item', { id: m.sid }), { method: 'DELETE' }).catch(() => {});
+        renderLib();
+      };
+      $('lib').append(el);
+    }
+  } catch (e) { $('libLine').textContent = 'Bewaarde illustraties niet te laden: ' + e.message; }
+}
+async function libBlob(m, kind) {
+  const r = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind }));
+  if (!r.ok) throw new Error('Ophalen mislukt (' + r.status + ').');
+  return r.blob();
+}
+async function openLib(m) {
+  $('busy').hidden = false;
+  try {
+    const [p, a] = await Promise.all([libBlob(m, 'p'), libBlob(m, 'a')]);
+    name = m.name; $('fileLbl').textContent = m.name;
+    setSource(await createImageBitmap(p));
+    await showResult(a, m.mode);
+    say('Bewaarde illustratie geopend (' + styleName(m.mode) + ').');
+    stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { say(e.message, true); } finally { $('busy').hidden = true; }
+}
+renderLib();
 
 // ---------- voorbeeld ----------
 // Vergelijk: links van de schuif de foto, rechts de gouache, allebei in hetzelfde vak (de maat van de gouache).
@@ -102,12 +178,11 @@ $('handle').addEventListener('keydown', (e) => {
 });
 
 // ---------- download ----------
-$('dl').onclick = () => {
-  if (!aiBlob) return;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(aiBlob); a.download = name + '_' + made + '.png'; a.click();
+$('dl').onclick = () => { if (aiBlob) { saveFile(aiBlob, name + '_' + made + '.png'); say('PNG gedownload.'); } };
+function saveFile(blob, file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  say('PNG gedownload.');
-};
+}
 
 $('styles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; for (const x of $('styles').children) x.setAttribute('aria-pressed', String(x === b)); };
 
