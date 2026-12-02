@@ -10,7 +10,7 @@
 <link rel="preload" as="image" href="/onboarding/header.webp">
 <link rel="stylesheet" href="/site.css">
 <style>
-#scroll{position:relative;height:1000vh}
+#scroll{position:relative;height:1150vh}
 #stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--bg)}
 #hero{position:absolute;inset:0;will-change:opacity,filter}
 #hspot{position:absolute;left:0;bottom:0;transform-origin:0 100%;width:min(70vw,900px);height:45%;background:radial-gradient(ellipse at 0 100%,rgba(245,236,210,.45),rgba(245,236,210,0) 70%);pointer-events:none}
@@ -32,6 +32,7 @@
 .pbar{position:absolute;top:0;width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);border-radius:2px}
 #flip{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
 #flip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
+#scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #c3d{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .cap{position:absolute;left:max(3vw,16px);top:max(86px,11svh);max-width:min(560px,90vw);margin:0;opacity:0;font-weight:500;font-size:clamp(30px,4.4vw,60px);line-height:.98;letter-spacing:-.035em;will-change:opacity,transform}
 .cap small{display:block;margin-top:12px;font-size:clamp(15px,1.3vw,18px);font-weight:400;letter-spacing:0;line-height:1.4;color:var(--mute);max-width:420px}
@@ -81,6 +82,7 @@
     <div class="photo" id="photo"><img src="/onboarding/brommer-foto.webp" alt="The original photo"><span class="tag">Original photo</span><i class="pbar" id="pbar"></i></div>
     <canvas id="c3d"></canvas>
     <div id="flip"></div>
+    <svg id="scene" aria-hidden="true"></svg>
     <div id="loading3d">Loading 3D model…</div>
     <p class="cap" data-a=".085" data-b=".19">Pick anyone<br>from the <span class="g">crowd.</span><small>Every figure in this picture started as an ordinary photo.</small></p>
     <p class="cap" data-a=".2" data-b=".33">Made from<br>one <span class="o">real</span> photo.<small>Drag in a photo. We cut out the subject and repaint it.</small></p>
@@ -88,7 +90,8 @@
     <p class="cap" data-a=".48" data-b=".59">Each style,<br>its own <span class="o">world.</span><small>Drop your figures into the drawing style of your project.</small></p>
     <p class="cap" data-a=".62" data-b=".79">Then it<br>becomes <span class="g">3D.</span><small>A real model you can turn, from wide angle…</small></p>
     <p class="cap" data-a=".8" data-b=".9">…to <span class="o">axonometric,</span><br>any angle.<small>Pick the view you need and turn it into a drawing.</small></p>
-    <p class="cap" data-a=".9" data-b="1.1">Every angle,<br>every <span class="g">style.</span><small>From this view, in all five styles. Download as PNG, DXF or 3D.</small></p>
+    <p class="cap" data-a=".9" data-b="1.02">Every angle,<br>every <span class="g">style.</span><small>From this view, in all five styles. Download as PNG, DXF or 3D.</small></p>
+    <p class="cap" data-a="1.04" data-b="1.3">Then build<br>the whole <span class="o">scene.</span><small>People, children, trees, plants and animals, all from the same angle and in the same style.</small></p>
     <div id="lens"><b>30°</b><span>lens</span></div>
     <div id="hint">Scroll</div>
     <div id="prog"></div>
