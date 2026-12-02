@@ -2,8 +2,8 @@
 // Werkt ook op de bestaande tool-pagina's: alle stijlen hebben het voorvoegsel "snav".
 (() => {
   const css = `
-.snav{position:relative;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(3vw,16px);font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
-.snav.over{position:absolute;top:0;left:0;right:0}
+.snav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(3vw,16px);font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
+.snav.over{position:fixed;top:0;left:0;right:0}
 .snav.solid{background:#f5ecd2;border-bottom:1px solid #e2d4ad}
 .snav a{color:#1d1d1b;text-decoration:none}
 .snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
@@ -18,8 +18,8 @@
 .snav-menu{display:none;margin-left:auto;border:1.5px solid rgba(29,29,27,.35);border-radius:9px;background:rgba(251,244,224,.92);padding:7px 12px;font:inherit;cursor:pointer}
 @media(max-width:720px){.snav-links{display:none}.snav-menu{display:block}.snav-login,.snav-me{margin-left:6px}
  .snav.open .snav-links{display:flex;flex-direction:column;position:absolute;top:100%;left:16px;right:16px;background:#fbf4e0;border:1.5px solid #1d1d1b;border-radius:12px;padding:8px}}
-.sfoot{position:relative;font:15px/1.5 Outfit,system-ui,sans-serif;color:#1d1d1b;background:#3e6b3c url(/onboarding/header.webp) center 92%/cover no-repeat;min-height:420px;display:flex;align-items:flex-start}
-.sfoot-in{margin:40px max(3vw,16px) auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1100px,100% - 32px)}
+.sfoot{position:relative;font:15px/1.5 Outfit,system-ui,sans-serif;color:#1d1d1b;background:#3e6b3c url(/onboarding/header.webp) center 92%/cover no-repeat;min-height:420px;display:flex;align-items:center;justify-content:center}
+.sfoot-in{margin:40px auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1100px,100% - 32px)}
 .sfoot-in b{display:block;margin-bottom:6px;font-weight:600}
 .sfoot-in a{display:block;color:#1d1d1b;text-decoration:none;opacity:.8;font-size:14px}.sfoot-in a:hover{opacity:1;text-decoration:underline}
 .sfoot-in p{margin:0;font-size:14px;max-width:30em}
@@ -42,6 +42,8 @@ ${name ? `<a class="snav-me" href="/profile"><b></b><span></span></a>` : `<a cla
   const mb = nav.querySelector('.snav-menu');
   mb.onclick = () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); };
   document.body.prepend(nav);
+  // zwevend menu krijgt een achtergrond zodra het over gewone inhoud komt (na de scrollreeks, of meteen bij scrollen)
+  if (nav.classList.contains('over')) { const upd = () => { const sc = document.getElementById('scroll'); nav.classList.toggle('solid', scrollY > (sc ? sc.offsetTop + sc.offsetHeight - innerHeight : 40)); }; addEventListener('scroll', upd, { passive: true }); upd(); }
   if (document.body.dataset.foot !== 'none') {
     const f = document.createElement('footer'); f.className = 'sfoot';
     f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>

@@ -3,9 +3,11 @@ import * as T from 'three';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), scroller = $('scroll');
-const K = [['gouache', 'Gouache', 'Rietveld Schröder House'], ['vector', 'Vector', 'Villa Savoye'], ['retro', 'Retro', 'Atomium'], ['editorial', 'Editorial', 'Pantheon'], ['aquarel', 'Watercolour', 'Sagrada Família']];
+const K = [['gouache', 'Gouache', 'Rietveld Schröder House'], ['retro', 'Retro', 'Atomium'], ['editorial', 'Editorial', 'Pantheon'], ['aquarel', 'Watercolour', 'Sagrada Família'], ['vector', 'Vector', 'Villa Savoye']]; // vector helemaal rechts
+const ED = K.findIndex(([k]) => k === 'editorial'); // ligt bovenop bij het samenkomen
 $('slots').innerHTML = K.map(([k, n, b], i) => `<div class="slot" id="s${i}"><div class="env" id="e${i}"><img src="/onboarding/env-${k}.webp" alt="${b}, ${n.toLowerCase()} style" loading="${i ? 'lazy' : 'eager'}"></div><div class="char" id="c${i}"${i ? '' : ' style="display:none"'}><img src="/onboarding/brommer-${k}.webp" alt="Scooter rider, ${n}"></div><div class="bld">${b}</div><div class="lbl">${n}</div></div>`).join('');
 const slots = K.map((_, i) => ({ el: $('s' + i), env: $('e' + i), ch: $('c' + i) }));
+slots[ED].el.style.zIndex = 2;
 const hchar = $('hchar'), photo = $('photo'), pbar = $('pbar'), cv = $('c3d'), lens = $('lens');
 const caps = [...document.querySelectorAll('.cap')];
 // Vijf 2D-versies vanuit de nieuwe 3D-hoek: bij scrollen snel doorbladeren.
@@ -104,7 +106,7 @@ function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
     const c = shadowCv.getContext('2d', { willReadFrequently: true });
     c.drawImage(bg, ix, iy, iw, ih);
     const B = c.getImageData(bx, by, bw, bh), M = mc.getImageData(bx, by, bw, bh).data, d = B.data;
-    const GR = [0.56, 0.67, 0.8], PA = [0.7, 0.66, 0.71]; // gemeten aan de schaduwen in de header
+    const GR = [0.74, 0.81, 0.88], PA = [0.83, 0.8, 0.82]; // pad: gemeten aan de schaduwen van de wandelaars op het pad; gras even veel lichter gemaakt
     for (let i = 0; i < d.length; i += 4) {
       const a = Math.min(1, M[i + 3] / 255);
       if (a < 0.01) { d[i + 3] = 0; continue; }
@@ -129,7 +131,6 @@ function frame() {
   const IA = 2400 / 1350; let iw, ih; if (W / H > IA) { iw = W; ih = W / IA; } else { ih = H; iw = H * IA; }
   const ix = (W - iw) / 2, iy = H - ih;
   const lift = ease(seg(p, 0.06, 0.16));
-  document.querySelector('.h-lead').style.opacity = 1 - seg(p, 0.02, 0.07);
   const hero = $('hero'); hero.style.opacity = 1 - seg(p, 0.08, 0.17); hero.style.transform = `scale(${1 + lift * 0.06})`; hero.style.transformOrigin = '75% 90%';
   const hs = $('hspot'); hs.style.opacity = hero.style.opacity; document.querySelector('.h-title').style.opacity = hero.style.opacity; // lichte vlek ligt over de brommer heen
 
@@ -178,7 +179,7 @@ function frame() {
     // kaart groeit zo dat het figuur erin precies op het 3D-model valt
     const w2 = cw * 0.94, lx = (cw - w2) / 2, ly = chh * 0.96 - w2 * AR, f = tg[2] / w2;
     const sx2 = lerp(i ? lerp(W + 30 + i * cw * 0.35, px, r) : px, tg[0] - f * lx, merge), sy2 = lerp(py, tg[1] - f * ly, merge);
-    place(s.el, sx2, sy2, cw, chh, (i ? (r > 0 ? 1 : 0) : row > 0 ? 1 : 0) * (1 - (i === 3 ? edOut : fade)), ` scale(${lerp(1, f, merge)})`);
+    place(s.el, sx2, sy2, cw, chh, (i ? (r > 0 ? 1 : 0) : row > 0 ? 1 : 0) * (1 - (i === ED ? edOut : fade)), ` scale(${lerp(1, f, merge)})`);
     s.env.style.clipPath = `circle(${env * 95}% at 50% 74%)`; s.env.style.opacity = 1 - fade;
     if (i) { s.ch.style.width = w2 + 'px'; s.ch.style.transform = `translate3d(${lx}px,${ly}px,0)`; }
     const lo = 1 - seg(p, 0.6, 0.62);

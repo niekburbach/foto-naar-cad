@@ -17,10 +17,7 @@
 #hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
 .h-title{position:absolute;left:max(3vw,16px);bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink);text-shadow:0 0 40px rgba(245,236,210,.4)}
 .h-title .o{color:var(--or)}.h-title .g{color:var(--g1)}
-.h-lead{position:absolute;right:max(3vw,16px);top:max(90px,12svh);z-index:2;max-width:360px;text-align:right;font-size:clamp(17px,1.5vw,22px);line-height:1.3;background:rgba(245,236,210,.9);padding:14px 16px;border-radius:14px}
-.h-lead p{margin:0 0 12px}
 .slot{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform,opacity}
-#s3{z-index:2}
 .slot .env{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:14px;overflow:hidden;background:var(--card)}
 .slot .env img{width:100%;height:100%;object-fit:cover}
 .slot .bld{position:absolute;left:0;right:0;top:calc(100% + 8px);text-align:center;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -46,10 +43,13 @@
 #hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:13px;color:var(--ink);background:rgba(245,236,210,.85);border-radius:999px;padding:4px 12px;z-index:3}
 #loading3d{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px;color:var(--mute);opacity:0}
 @media(prefers-reduced-motion:reduce){#scroll{height:auto}#stage{position:relative}}
-@media(max-width:640px){.h-lead{left:16px;right:16px;max-width:none;text-align:left;top:76px}.cap{top:76px}#lens{top:auto;bottom:70px}.slot .bld{display:none}.slot .lbl{top:calc(100% + 6px);font-size:12px}}
+@media(max-width:640px){.cap{top:76px}#lens{top:auto;bottom:70px}.slot .bld{display:none}.slot .lbl{top:calc(100% + 6px);font-size:12px}}
 
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
-.how .card img{width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--card2);border-radius:10px}
+.how .card{padding:0;overflow:hidden;border-radius:22px}
+.how .card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--card2)}
+.how .card img.ph{object-fit:cover;object-position:50% 40%}
+.how .card .n,.how .card h3,.how .card p{margin-left:22px;margin-right:22px}.how .card .n{margin-top:16px}.how .card p:last-child{margin-bottom:22px}
 .how .n{font-size:14px;color:var(--mute)}
 @media(max-width:760px){.how{grid-template-columns:1fr}}
 .arch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,60px);align-items:center}
@@ -72,7 +72,6 @@
     <div id="hero">
       <img class="bg" src="/onboarding/header.webp" alt="Gouache illustration: people on a lawn in front of a huge gothic cathedral" fetchpriority="high">
       <canvas id="hshadow" aria-hidden="true"></canvas>
-      <div class="h-lead"><p>Turn one photo into a CAD drawing, an illustration or a 3D model.</p><a class="btn" href="/make">Explore</a></div>
     </div>
     <div id="slots"></div>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="paint" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values=".32 0 0 0 .8  .32 0 0 0 .79  .32 0 0 0 .76  0 0 0 0 1" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="gi"/><feBlend in="gi" in2="SourceGraphic" mode="multiply"/></filter></svg>
@@ -100,7 +99,7 @@
   <div class="wrap">
     <h2 class="h2">How it works</h2>
     <div class="how">
-      <div class="card"><img src="/onboarding/brommer-foto.webp" alt=""><p class="n">1</p><h3>Upload a photo</h3><p>A person, a bike, a chair, a plant. PNG or JPG up to 20 MB.</p></div>
+      <div class="card"><img class="ph" src="/onboarding/brommer-foto.webp" alt=""><p class="n">1</p><h3>Upload a photo</h3><p>A person, a bike, a chair, a plant. PNG or JPG up to 20 MB.</p></div>
       <div class="card"><img src="/onboarding/brommer-gouache.webp" alt=""><p class="n">2</p><h3>Pick a style</h3><p>Vector, 3D, gouache, retro, editorial or watercolour. About 30 seconds.</p></div>
       <div class="card"><img src="/onboarding/brommer-vector.webp" alt=""><p class="n">3</p><h3>Download</h3><p>Transparent PNG, DXF block for AutoCAD or Rhino, or a 3D model.</p></div>
     </div>
