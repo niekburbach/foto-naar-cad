@@ -128,12 +128,15 @@ const person = (s = 1, w = 0.17) => [prim('cyl', { x: -0.08 * s, z: 0, r: 0.065 
 const tree = (s = 1) => [prim('cyl', { x: 0, z: 0, r: 0.12 * s, y: 0, h: 2.3 * s }), prim('sph', { x: 0, z: 0, r: 1.1 * s, y: 3.1 * s }), prim('sph', { x: 0.5 * s, z: 0.3 * s, r: 0.7 * s, y: 2.6 * s })];
 const plant = () => [prim('cyl', { x: 0, z: 0, r: 0.26, y: 0, h: 0.38 }), prim('cone', { x: -0.1, z: 0, r: 0.12, y: 0.38, h: 0.8 }), prim('cone', { x: 0.1, z: 0.05, r: 0.12, y: 0.38, h: 1.05 }), prim('cone', { x: 0, z: -0.1, r: 0.1, y: 0.38, h: 0.65 })];
 const dog = (s = 1) => [...[[-0.25, -0.1], [-0.25, 0.1], [0.25, -0.1], [0.25, 0.1]].map(([x, z]) => prim('cyl', { x: x * s, z: z * s, r: 0.04 * s, y: 0, h: 0.32 * s })), prim('box', { x: 0, z: 0, sx: 0.7 * s, sz: 0.26 * s, y: 0.3 * s, h: 0.24 * s }), prim('sph', { x: 0.42 * s, z: 0, r: 0.13 * s, y: 0.6 * s })];
-// plek in meters ten opzichte van de scooter: x = naar rechts in beeld, z = naar de kijker toe (negatief = verder weg); volgorde = volgorde van verschijnen
-const ITEMS = [
-  { x: -3.6, z: 0.5, parts: person() }, { x: -1.8, z: -3.2, parts: tree(0.7) }, { x: -1.8, z: 2.4, parts: dog(1) },
-  { x: 2.9, z: -2.2, parts: person() }, { x: 3.4, z: -1.9, parts: person(0.62, 0.15) }, { x: 2.9, z: 2.2, parts: person(1, 0.2) },
-  { x: 5, z: -0.3, parts: plant() }, { x: -2.9, z: -1.4, parts: person(0.55, 0.14) }, { x: 4.6, z: -4.5, parts: tree(0.8) }, { x: 6.6, z: -1.6, parts: tree(0.6) },
-];
+// Onzichtbaar raster op de grond, in dezelfde richting als de scooter: op elk knooppunt één figuur, de scooter op het middelste.
+const GRID = 3.6; // meter tussen knooppunten
+const FS = 0.6; // figuren iets kleiner dan op schaal, zodat de scooter de hoofdrol houdt
+const TYPES = [() => person(), () => tree(0.75), () => dog(1), () => plant(), () => person(0.6, 0.14), () => person(1, 0.2), () => tree(0.6), () => dog(0.6)];
+const NODES = [];
+for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i || j) NODES.push({ i, j, parts: TYPES[(((i * 7 + j * 13 + i * j * 3) % 8) + 8) % 8](), dist: Math.hypot(i, j) });
+NODES.sort((a, b) => a.dist - b.dist); // verschijnen van binnen naar buiten
+const ROTY = -Math.PI / 4; // figuren en raster staan net zo gedraaid als de scooter
+const rot = (x, z) => [x * Math.cos(ROTY) - z * Math.sin(ROTY), x * Math.sin(ROTY) + z * Math.cos(ROTY)];
 function drawScene(W, H, halfV, zs, t) {
   if (!three || t <= 0) { if (sceneSvg.innerHTML) sceneSvg.innerHTML = ''; return; }
   const { sz, R } = three, az = AZ0 + Math.PI * 2 + Math.PI / 4, el = EL_END;
@@ -144,8 +147,6 @@ function drawScene(W, H, halfV, zs, t) {
   const dl = Math.hypot(d[0], d[2]), dh = [d[0] / dl, d[2] / dl]; // horizontaal naar de kijker toe
   const P = (x, y, z) => { const wx = (x * rv[0] + z * dh[0]) * M, wz = (x * rv[2] + z * dh[1]) * M, wy = y * M - sz.y / 2; return [W / 2 + s * (wx * rv[0] + wz * rv[2]), H / 2 - s * (wx * uv[0] + wy * uv[1] + wz * uv[2]), wx * d[0] + wz * d[2]]; };
   const sin = Math.sin(el), px = s * M, A = 'fill="#fff" stroke="#1d1d1b" stroke-width="1.3" stroke-linejoin="round"';
-  const ROTY = -Math.PI / 4; // figuren staan net zo gedraaid als de scooter
-  const rot = (x, z) => [x * Math.cos(ROTY) - z * Math.sin(ROTY), x * Math.sin(ROTY) + z * Math.cos(ROTY)];
   const shape = (o, ix, iz) => {
     const [ox, oz] = rot(o.x || 0, o.z || 0), X = ix + ox, Z = iz + oz;
     if (o.t === 'sph') { const [cx, cy] = P(X, o.y, Z); return `<circle cx="${cx}" cy="${cy}" r="${o.r * px}" ${A}/>`; }
@@ -162,10 +163,18 @@ function drawScene(W, H, halfV, zs, t) {
     return f(...sides[2]) + f(...sides[3]) + f(1, 3, 5, 7);
   };
   let html = '';
-  ITEMS.map((it, i) => ({ it, i, dep: P(it.x, 0, it.z)[2] })).sort((a, b) => a.dep - b.dep).forEach(({ it, i }) => {
-    const a = ease(seg(t, i * 0.07, i * 0.07 + 0.3)); if (a <= 0) return;
-    const [gx, gy] = P(it.x, 0, it.z), parts = [...it.parts].sort((m, n) => m.y - n.y || P(it.x + (m.x || 0), 0, it.z + (m.z || 0))[2] - P(it.x + (n.x || 0), 0, it.z + (n.z || 0))[2]); // van onder naar boven
-    html += `<g opacity="${a}" transform="translate(0 ${(1 - a) * 14}) translate(${gx} ${gy}) scale(${lerp(0.9, 1, a)}) translate(${-gx} ${-gy})">${parts.map((o) => shape(o, it.x, it.z)).join('')}</g>`;
+  const items = [];
+  NODES.forEach((n, k) => {
+    const [x, z] = rot(n.i * GRID, n.j * GRID), [gx, gy, dep] = P(x, 0, z);
+    if (gx < -W * 0.15 || gx > W * 1.15 || gy < -H * 0.1 || gy > H * 1.4) return; // ver buiten beeld: overslaan (half in beeld mag)
+    if (gx < Math.max(W * 0.3, 420) && gy < H * 0.42) return; // geen figuren onder de tekst linksboven
+    items.push({ x, z, parts: n.parts, k, dep, gx, gy });
+  });
+  const N = items.length || 1;
+  items.sort((a, b) => a.dep - b.dep).forEach((it) => {
+    const st = (it.k / N) * 0.7, a = ease(seg(t, st, st + 0.3)); if (a <= 0) return;
+    const { gx, gy } = it, parts = [...it.parts].sort((m, n) => m.y - n.y || P(it.x + (m.x || 0), 0, it.z + (m.z || 0))[2] - P(it.x + (n.x || 0), 0, it.z + (n.z || 0))[2]); // van onder naar boven
+    html += `<g opacity="${a}" transform="translate(0 ${(1 - a) * 14}) translate(${gx} ${gy}) scale(${FS * lerp(0.9, 1, a)}) translate(${-gx} ${-gy})">${parts.map((o) => shape(o, it.x, it.z)).join('')}</g>`;
   });
   sceneSvg.innerHTML = html;
 }
@@ -257,10 +266,10 @@ function frame() {
   // De beelden zijn gemaakt van een render met precies deze camera, dus ze liggen exact op het 3D-model:
   // in het beeld (704x840) staat het midden van het model op (361.8, 383.2), en 1 R = 590.3 px.
   const fo = seg(p, 0.875, 0.895), fl = seg(p, 0.9, 0.98) * (FLIP.length - 1);
-  const zoom = ease(seg(p, 1.0, 1.08)), zs = lerp(1, 0.34, zoom); // uitzoomen aan het eind
+  const zoom = ease(seg(p, 1.0, 1.08)), zs = lerp(1, 0.55, zoom); // uitzoomen aan het eind
   const halfV = (1.25 / Math.min(1, (W / H) * 1.3)), k = (H / (2 * halfV)) / 590.3 * zs;
   flip.style.width = 704 * k + 'px'; flip.style.height = 840 * k + 'px';
-  const dy = zoom * H * 0.12; // scène iets lager, onder de tekst
+  const dy = zoom * H * 0.06; // scène iets lager, onder de tekst
   flip.style.transform = `translate(${W / 2 - 361.8 * k}px,${H / 2 + dy - 383.2 * k}px)`; flip.style.opacity = fo;
   const fi = Math.floor(fl), fr = ease(cl((fl - fi) * 3 - 1)); // korte overvloeier aan het eind van elke stap
   flipImgs.forEach((im, i) => { im.style.opacity = i === fi ? 1 : i === fi + 1 ? fr : 0; });
