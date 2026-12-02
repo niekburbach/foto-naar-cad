@@ -9,7 +9,7 @@ const slots = K.map((_, i) => ({ el: $('s' + i), env: $('e' + i), ch: $('c' + i)
 const hchar = $('hchar'), photo = $('photo'), pbar = $('pbar'), cv = $('c3d'), lens = $('lens');
 const caps = [...document.querySelectorAll('.cap')];
 // Vijf 2D-versies vanuit de nieuwe 3D-hoek: bij scrollen snel doorbladeren.
-const FLIP = [['gouache', 'Gouache'], ['vector', 'Vector'], ['retro', 'Retro'], ['editorial', 'Editorial'], ['aquarel', 'Watercolour']];
+const FLIP = [['gouache', 'Gouache'], ['retro', 'Retro'], ['editorial', 'Editorial'], ['aquarel', 'Watercolour'], ['vector', 'Vector']]; // één ronde, vector als laatste
 const flip = $('flip'); flip.innerHTML = FLIP.map(([k, n]) => `<img src="/onboarding/hoek-${k}.webp" alt="Scooter rider from the 3D angle, ${n}" loading="lazy">`).join('');
 const flipImgs = [...flip.children];
 const AR = 784 / 816; // hoogte/breedte van de brommerbeelden
@@ -125,13 +125,17 @@ function frame() {
   lens.style.opacity = seg(p, 0.66, 0.69) * (1 - seg(p, 0.97, 1));
   lens.querySelector('b').textContent = iso ? 'Axonometric' : Math.round(fov) + '°';
   lens.querySelector('span').textContent = iso ? 'parallel projection' : fov > 70 ? 'wide angle' : fov < 12 ? 'telephoto' : 'lens';
-  // doorbladeren door de vijf stijlen (3 rondes), eindigt op gouache
-  const fl = seg(p, 0.9, 0.985), fo = seg(p, 0.885, 0.9);
-  const fh = Math.min(H * 0.64, W * 0.9 * (840 / 704));
-  flip.style.height = fh + 'px'; flip.style.width = fh * (704 / 840) + 'px'; flip.style.opacity = fo;
-  const fi = p >= 0.985 ? 0 : Math.floor(fl * 15) % 5;
-  flipImgs.forEach((im, i) => im.classList.toggle('on', i === fi));
-  if (fo > 0) { lens.querySelector('b').textContent = FLIP[fi][1]; lens.querySelector('span').textContent = 'from the new angle'; }
+  // doorbladeren: één ronde door de vijf stijlen, eindigt en blijft op vector.
+  // De beelden zijn gemaakt van een render met precies deze camera, dus ze liggen exact op het 3D-model:
+  // in het beeld (704x840) staat het midden van het model op (361.8, 383.2), en 1 R = 590.3 px.
+  const fo = seg(p, 0.875, 0.895), fl = seg(p, 0.9, 0.98) * (FLIP.length - 1);
+  const halfV = (1.25 / Math.min(1, (W / H) * 1.3)), k = (H / (2 * halfV)) / 590.3;
+  flip.style.width = 704 * k + 'px'; flip.style.height = 840 * k + 'px';
+  flip.style.transform = `translate(${W / 2 - 361.8 * k}px,${H / 2 - 383.2 * k}px)`; flip.style.opacity = fo;
+  const fi = Math.floor(fl), fr = ease(cl((fl - fi) * 3 - 1)); // korte overvloeier aan het eind van elke stap
+  flipImgs.forEach((im, i) => { im.style.opacity = i === fi ? 1 : i === fi + 1 ? fr : 0; });
+  const shown = fr > 0.5 && fi + 1 < FLIP.length ? fi + 1 : fi;
+  if (fo > 0) { lens.querySelector('b').textContent = FLIP[shown][1]; lens.querySelector('span').textContent = 'from the new angle'; }
   cv.style.opacity = a3 * (1 - fo);
   if (three && a3 > 0) draw3d(az, el, fov, iso, W, H);
 }

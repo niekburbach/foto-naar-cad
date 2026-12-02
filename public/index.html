@@ -14,8 +14,8 @@
 #stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--bg)}
 #hero{position:absolute;inset:0;will-change:opacity,filter}
 #hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
-#hero::after{content:"";position:absolute;left:0;bottom:0;width:min(70vw,900px);height:45%;background:radial-gradient(ellipse at 0 100%,rgba(245,236,210,.85),rgba(245,236,210,0) 70%);pointer-events:none}
-.h-title{position:absolute;left:max(3vw,16px);bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink);text-shadow:0 0 40px rgba(245,236,210,.7)}
+#hero::after{content:"";position:absolute;left:0;bottom:0;width:min(70vw,900px);height:45%;background:radial-gradient(ellipse at 0 100%,rgba(245,236,210,.45),rgba(245,236,210,0) 70%);pointer-events:none}
+.h-title{position:absolute;left:max(3vw,16px);bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink);text-shadow:0 0 40px rgba(245,236,210,.4)}
 .h-title .o{color:var(--or)}.h-title .g{color:var(--g1)}
 .h-lead{position:absolute;right:max(3vw,16px);top:max(90px,12svh);z-index:2;max-width:360px;text-align:right;font-size:clamp(17px,1.5vw,22px);line-height:1.3;background:rgba(245,236,210,.9);padding:14px 16px;border-radius:14px}
 .h-lead p{margin:0 0 12px}
@@ -31,9 +31,8 @@
 .photo .tag{position:absolute;left:10px;top:10px;font-size:12px;background:var(--card);border-radius:6px;padding:2px 8px}
 .pbar{position:absolute;top:0;width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);border-radius:2px}
 .pbar::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-#flip{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+#flip{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
 #flip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
-#flip img.on{opacity:1}
 #c3d{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .cap{position:absolute;left:max(3vw,16px);top:max(86px,11svh);max-width:min(560px,90vw);margin:0;opacity:0;font-weight:500;font-size:clamp(30px,4.4vw,60px);line-height:.98;letter-spacing:-.035em;will-change:opacity,transform}
 .cap small{display:block;margin-top:12px;font-size:clamp(15px,1.3vw,18px);font-weight:400;letter-spacing:0;line-height:1.4;color:var(--mute);max-width:420px}
@@ -74,8 +73,8 @@
       <div class="h-lead"><p>Turn one photo into a CAD drawing, an illustration or a 3D model.</p><a class="btn" href="/make">Explore</a></div>
     </div>
     <div id="slots"></div>
-    <div class="photo" id="photo"><img src="/onboarding/brommer-foto.webp" alt="The original photo"><span class="tag">Original photo</span><i class="pbar" id="pbar"></i></div>
     <div class="char" id="hchar"><img src="/onboarding/brommer-gouache.webp" alt="Scooter rider in gouache"></div>
+    <div class="photo" id="photo"><img src="/onboarding/brommer-foto.webp" alt="The original photo"><span class="tag">Original photo</span><i class="pbar" id="pbar"></i></div>
     <canvas id="c3d"></canvas>
     <div id="flip"></div>
     <div id="loading3d">Loading 3D model…</div>
