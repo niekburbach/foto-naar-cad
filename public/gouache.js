@@ -27,7 +27,7 @@ function setSource(bmp) {
   src.alpha = hasAlpha(photo);
   aiBlob = null; last = { photo, g: null };
   setView('photo'); draw();
-  say('Klik op Schilderen met AI (±20–40 s).');
+  say('Klik op Schilderen met AI.');
 }
 function scaled(max) {
   const s = Math.min(1, max / Math.max(src.width, src.height));
@@ -40,14 +40,14 @@ function hasAlpha(img) { let n = 0; for (let i = 3; i < img.data.length; i += 4)
 // ---------- schilderen met AI (server, ±3 cent) ----------
 $('ai').onclick = async () => {
   if (!src) return;
-  $('ai').disabled = true; say('Schilderen met AI… dit duurt ±20–40 seconden.'); $('busy').hidden = false;
+  $('ai').disabled = true; say(src.alpha ? 'Schilderen met AI… dit duurt ±20–40 seconden.' : 'Object uitknippen en schilderen met AI… dit duurt ±30–50 seconden.'); $('busy').hidden = false;
   try {
     // Foto op max. 2048 px; doorzichtige foto als PNG, anders JPG (kleiner).
     const s = Math.min(1, 2048 / Math.max(src.width, src.height)), c = document.createElement('canvas');
     c.width = Math.round(src.width * s); c.height = Math.round(src.height * s);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     const photo = await new Promise((r) => (src.alpha ? c.toBlob(r, 'image/png') : c.toBlob(r, 'image/jpeg', 0.93)));
-    const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg');
+    const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg'); fd.append('cut', src.alpha ? '0' : '1');
     const r = await fetch('/api/gouache', { method: 'POST', body: fd });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Er ging iets mis (' + r.status + ').');
     const blob = await r.blob(), bmp = await createImageBitmap(blob), o = document.createElement('canvas');

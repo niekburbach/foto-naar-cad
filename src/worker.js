@@ -130,7 +130,8 @@ async function convert(request, env) {
   throw err(502, 'De AI-dienst gaf geen tekening terug (' + last + '). Probeer het opnieuw.');
 }
 
-// Gouache met AI: één Seedream-opdracht (±3 cent) met de foto + vaste stijlvoorbeeld; vaste prompt voor een consistente uitkomst.
+// Gouache met AI: eerst het onderwerp uitknippen (image-background-remover, ±0,4 cent), anders schildert Seedream de achtergrond mee;
+// dan één Seedream-opdracht (±3 cent) met de uitsnede + vast stijlvoorbeeld en een vaste prompt voor een consistente uitkomst.
 const GOUACHE_PROMPT = 'Repaint @image 1 in exactly the painting style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: flat opaque matte gouache colour blocks with dry paper grain, no outlines, almost no shading, form given only by very thin delicate lines in a slightly darker or lighter tint of the same colour. People: eyes as tiny dots, no eyebrows, nose and ears slightly pink. Muted earthy palette, charcoal instead of black. Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.';
 async function gouache(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
@@ -141,7 +142,10 @@ async function gouache(request, env) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
-  const images = [await upload(file, auth), new URL('/stijl/gouache-ref.png', request.url).href];
+  let photo = await upload(file, auth);
+  // Al doorzichtig (cut=0 van de pagina)? Dan niet nog eens uitknippen.
+  if (form.get('cut') !== '0') try { photo = (await run(MODELS.rembg, '', [photo], auth, {})) || photo; } catch { /* uitknippen mislukt: dan de gewone foto */ }
+  const images = [photo, new URL('/stijl/gouache-ref.png', request.url).href];
   let out;
   try { out = await run(MODELS.seedream, GOUACHE_PROMPT, images, auth, { cutout: true }); } catch (e) { throw err(502, 'Schilderen mislukte (' + (e.message || 'onbekend') + '). Probeer het opnieuw.'); }
   const img = await fetch(out);
