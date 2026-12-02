@@ -56,27 +56,28 @@ function draw3d(az, el, fov, iso, W, H) {
 // ---------- schaduw van de brommer in de header ----------
 // Licht komt van links: schaduwen vallen naar rechts, plat en iets naar achteren, net als bij de mensen op het gras.
 // De kleur volgt de ondergrond: koel donkergroen op het gras, warm grijsbruin op het pad.
-const GV = 760 / 784, ROT = 2.5; // wielen raken de grond op 97% van het beeld; kanteling langs het aflopende pad
+const GV = 764 / 784, WR = 216 / 816, WF = 716 / 816, WM = (WR + WF) / 2; // wielen raken de grond op 97,4%; achter- en voorwiel
+const ROT = 4.8; // evenwijdig aan de rand van pad en gras (gemeten in de header)
 const shadowCv = $('hshadow'); let shKey = '';
 function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
   const bg = document.querySelector('#hero img.bg'), bi = hchar.querySelector('img');
   if (!bg.complete || !bg.naturalWidth || !bi.complete || !bi.naturalWidth) return;
   const key = [W, H, sx | 0, sy | 0, sw | 0].join(); if (key === shKey) return;
   try {
-    const sh = sw * AR, gy = sy + sh * GV, k = 0.85, s = 0.1;
+    const sh = sw * AR, px = sx + sw * WM, py = sy + sh * GV, k = 0.85, s = 0.09, r = (ROT * Math.PI) / 180;
     const m = document.createElement('canvas'); m.width = W; m.height = H; const mc = m.getContext('2d');
-    mc.filter = 'blur(1.2px)';
-    const px = sx + sw / 2, py = sy + sh * 0.97;
-    for (let j = -3; j <= 3; j++) { // een paar kopieën naast elkaar = de breedte van brommer en rijder
-      const dy = j * sw * 0.012;
-      mc.setTransform(1, 0, -k, s, k * gy, gy * (1 - s) + dy); // projectie op de grond
-      mc.translate(px, py); mc.rotate((ROT * Math.PI) / 180); mc.translate(-px, -py);
-      mc.drawImage(bi, sx, sy, sw, sh);
-    }
-    mc.setTransform(1, 0, 0, 1, 0, 0); mc.filter = 'blur(3px)'; mc.fillStyle = '#000';
-    mc.beginPath(); mc.ellipse(sx + sw * 0.56, gy + sw * 0.01, sw * 0.4, sw * 0.022, (ROT * Math.PI) / 180, 0, 7); mc.fill(); // contactschaduw onder de wielen
-    const bx = Math.max(0, Math.floor(sx - 30)), by = Math.max(0, Math.floor(gy - sh * s - 30));
-    const bw = Math.min(W, Math.ceil(sx + sw + k * sh + 60)) - bx, bh = Math.min(H, Math.ceil(gy + sw * 0.08 + 30)) - by;
+    const ground = () => { mc.setTransform(1, 0, 0, 1, 0, 0); mc.translate(px, py); mc.rotate(r); mc.translate(-px, -py); }; // zelfde kanteling als de brommer
+    // 1. slagschaduw: het silhouet plat op de grond gelegd, naar rechts (licht van links)
+    mc.filter = 'blur(1px)';
+    for (let j = -2; j <= 2; j++) { ground(); mc.translate(0, j * sw * 0.008); mc.transform(1, 0, -k, s, k * py, py * (1 - s)); mc.drawImage(bi, sx, sy, sw, sh); }
+    // 2. contactschaduw: donker precies onder de banden, zacht ertussen
+    ground(); mc.fillStyle = '#000';
+    mc.filter = 'blur(1.5px)';
+    for (const f of [WR, WF]) { mc.beginPath(); mc.ellipse(sx + sw * f + sw * 0.01, py + sw * 0.004, sw * 0.075, sw * 0.011, 0, 0, 7); mc.fill(); }
+    mc.filter = 'blur(3px)'; mc.globalAlpha = 0.55;
+    mc.beginPath(); mc.ellipse(px + sw * 0.03, py + sw * 0.002, sw * 0.32, sw * 0.016, 0, 0, 7); mc.fill(); mc.globalAlpha = 1;
+    const bx = Math.max(0, Math.floor(sx - 30)), by = Math.max(0, Math.floor(sy + sh * 0.5));
+    const bw = Math.min(W, Math.ceil(sx + sw + k * sh + 60)) - bx, bh = Math.min(H, Math.ceil(py + sw * 0.15 + 30)) - by;
     if (bw <= 0 || bh <= 0) return;
     shadowCv.width = W; shadowCv.height = H; shadowCv.style.width = W + 'px'; shadowCv.style.height = H + 'px';
     const c = shadowCv.getContext('2d', { willReadFrequently: true });
@@ -123,7 +124,7 @@ function frame() {
 
   // brommer: op het pad -> opgetild -> groot -> naar kaart 1
   // staat op het pad tussen het rennende kind en het liggende stel; schaal = volwassenen op het gras
-  const sw = ih * 0.155 / AR, sx = cl(ix + iw * (narrow ? 0.56 : 0.625) - sw / 2, 8, W - sw - 8), sy = iy + ih * 0.893 - sw * AR * GV;
+  const sw = ih * 0.178 / AR, sx = cl(ix + iw * 0.505 - sw * WM, 8, W - sw - 8), sy = iy + ih * 0.862 - sw * AR * GV;
   if (lift < 1) buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw);
   shadowCv.style.opacity = 1 - cl(lift * 6);
   const bw = Math.min(narrow ? W * 0.8 : W * 0.4, H * 0.5 / AR), bx = narrow ? (W - bw) / 2 : W * 0.6 - bw / 2, by = narrow ? H * 0.55 - bw * AR / 2 : H * 0.54 - bw * AR / 2;
