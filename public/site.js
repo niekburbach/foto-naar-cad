@@ -5,6 +5,7 @@
 .snav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(3vw,16px);font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
 .snav.over{position:fixed;top:0;left:0;right:0}
 .snav.solid{background:#f5ecd2;border-bottom:1px solid #e2d4ad}
+.snav.fade::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% + 34px);z-index:-1;pointer-events:none;background:linear-gradient(#f5ecd2 55%,rgba(245,236,210,0));backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 .snav a{color:#1d1d1b;text-decoration:none}
 .snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
 .snav-logo i{width:26px;height:26px;border-radius:8px;background:#3e6b3c;display:grid;place-items:center}
@@ -42,8 +43,8 @@ ${name ? `<a class="snav-me" href="/profile"><b></b><span></span></a>` : `<a cla
   const mb = nav.querySelector('.snav-menu');
   mb.onclick = () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); };
   document.body.prepend(nav);
-  // zwevend menu krijgt een achtergrond zodra het over gewone inhoud komt (na de scrollreeks, of meteen bij scrollen)
-  if (nav.classList.contains('over')) { const upd = () => { const sc = document.getElementById('scroll'); nav.classList.toggle('solid', scrollY > (sc ? sc.offsetTop + sc.offsetHeight - innerHeight : 40)); }; addEventListener('scroll', upd, { passive: true }); upd(); }
+  // zwevend menu krijgt een vervagend bovenstuk zodra het over gewone inhoud komt (na de scrollreeks, of meteen bij scrollen)
+  if (nav.classList.contains('over')) { const upd = () => { const sc = document.getElementById('scroll'); nav.classList.toggle('fade', scrollY > (sc ? sc.offsetTop + sc.offsetHeight - innerHeight : 40)); }; addEventListener('scroll', upd, { passive: true }); upd(); }
   if (document.body.dataset.foot !== 'none') {
     const f = document.createElement('footer'); f.className = 'sfoot';
     f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
