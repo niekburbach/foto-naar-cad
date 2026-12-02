@@ -53,6 +53,48 @@ function draw3d(az, el, fov, iso, W, H) {
   renderer.render(scene, cam);
 }
 
+// ---------- schaduw van de brommer in de header ----------
+// Licht komt van links: schaduwen vallen naar rechts, plat en iets naar achteren, net als bij de mensen op het gras.
+// De kleur volgt de ondergrond: koel donkergroen op het gras, warm grijsbruin op het pad.
+const GV = 760 / 784, ROT = 2.5; // wielen raken de grond op 97% van het beeld; kanteling langs het aflopende pad
+const shadowCv = $('hshadow'); let shKey = '';
+function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
+  const bg = document.querySelector('#hero img.bg'), bi = hchar.querySelector('img');
+  if (!bg.complete || !bg.naturalWidth || !bi.complete || !bi.naturalWidth) return;
+  const key = [W, H, sx | 0, sy | 0, sw | 0].join(); if (key === shKey) return;
+  try {
+    const sh = sw * AR, gy = sy + sh * GV, k = 0.85, s = 0.1;
+    const m = document.createElement('canvas'); m.width = W; m.height = H; const mc = m.getContext('2d');
+    mc.filter = 'blur(1.2px)';
+    const px = sx + sw / 2, py = sy + sh * 0.97;
+    for (let j = -3; j <= 3; j++) { // een paar kopieën naast elkaar = de breedte van brommer en rijder
+      const dy = j * sw * 0.012;
+      mc.setTransform(1, 0, -k, s, k * gy, gy * (1 - s) + dy); // projectie op de grond
+      mc.translate(px, py); mc.rotate((ROT * Math.PI) / 180); mc.translate(-px, -py);
+      mc.drawImage(bi, sx, sy, sw, sh);
+    }
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.filter = 'blur(3px)'; mc.fillStyle = '#000';
+    mc.beginPath(); mc.ellipse(sx + sw * 0.56, gy + sw * 0.01, sw * 0.4, sw * 0.022, (ROT * Math.PI) / 180, 0, 7); mc.fill(); // contactschaduw onder de wielen
+    const bx = Math.max(0, Math.floor(sx - 30)), by = Math.max(0, Math.floor(gy - sh * s - 30));
+    const bw = Math.min(W, Math.ceil(sx + sw + k * sh + 60)) - bx, bh = Math.min(H, Math.ceil(gy + sw * 0.08 + 30)) - by;
+    if (bw <= 0 || bh <= 0) return;
+    shadowCv.width = W; shadowCv.height = H; shadowCv.style.width = W + 'px'; shadowCv.style.height = H + 'px';
+    const c = shadowCv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(bg, ix, iy, iw, ih);
+    const B = c.getImageData(bx, by, bw, bh), M = mc.getImageData(bx, by, bw, bh).data, d = B.data;
+    const GR = [0.56, 0.67, 0.8], PA = [0.7, 0.66, 0.71]; // gemeten aan de schaduwen in de header
+    for (let i = 0; i < d.length; i += 4) {
+      const a = Math.min(1, M[i + 3] / 255);
+      if (a < 0.01) { d[i + 3] = 0; continue; }
+      const t = cl((d[i + 1] - d[i] + 20) / 35); // groen > rood = gras
+      d[i] *= lerp(PA[0], GR[0], t); d[i + 1] *= lerp(PA[1], GR[1], t); d[i + 2] *= lerp(PA[2], GR[2], t); d[i + 3] = a * 255;
+    }
+    c.clearRect(0, 0, W, H); c.putImageData(B, bx, by);
+    shKey = key;
+  } catch (e) { console.warn('schaduw', e); shKey = key; }
+}
+for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('img')]) im.addEventListener('load', () => { shKey = ''; frame(); });
+
 // ---------- scroll ----------
 function frame() {
   const W = stage.clientWidth, H = stage.clientHeight, narrow = W < 640;
@@ -80,15 +122,20 @@ function frame() {
   const charIn = (i) => { const w = cw * 0.94, [sx0, sy0] = slotXY(i); return [sx0 + (cw - w) / 2, sy0 + chh * 0.96 - w * AR, w]; };
 
   // brommer: op het pad -> opgetild -> groot -> naar kaart 1
-  const sw = ih * 0.13 / AR, sx = cl(ix + iw * 0.8 - sw / 2, 8, W - sw - 8), sy = iy + ih * 0.935 - sw * AR;
+  // staat op het pad tussen het rennende kind en het liggende stel; schaal = volwassenen op het gras
+  const sw = ih * 0.155 / AR, sx = cl(ix + iw * (narrow ? 0.56 : 0.625) - sw / 2, 8, W - sw - 8), sy = iy + ih * 0.893 - sw * AR * GV;
+  if (lift < 1) buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw);
+  shadowCv.style.opacity = 1 - cl(lift * 6);
   const bw = Math.min(narrow ? W * 0.8 : W * 0.4, H * 0.5 / AR), bx = narrow ? (W - bw) / 2 : W * 0.6 - bw / 2, by = narrow ? H * 0.55 - bw * AR / 2 : H * 0.54 - bw * AR / 2;
   const row = ease(seg(p, 0.35, 0.45)), merge = ease(seg(p, 0.6, 0.66));
   const [tx, ty, tw] = charIn(0);
   let x = lerp(sx, bx, lift), y = lerp(sy, by, lift) - Math.sin(lift * Math.PI) * H * 0.08, w = lerp(sw, bw, lift);
   x = lerp(x, tx, row); y = lerp(y, ty, row); w = lerp(w, tw, row);
   const mx = W / 2 - w / 2, my = H * 0.5 - w * AR / 2;
-  hchar.style.filter = lift > 0 && lift < 1 ? `drop-shadow(0 ${30 * Math.sin(lift * Math.PI)}px 18px rgba(29,29,27,.28))` : 'none';
-  place(hchar, lerp(x, mx, merge), lerp(y, my, merge), w, null, 1 - merge, ` rotate(${Math.sin(lift * Math.PI) * -5}deg)`);
+  // in de header: verf/papiertextuur en iets warmere, zachtere kleuren zodat hij in de gouache past
+  const paint = lift < 1 && row < 1 ? `url(#paint) saturate(${lerp(0.82, 1, lift)}) sepia(${lerp(0.14, 0, lift)}) contrast(${lerp(0.92, 1, lift)}) brightness(${lerp(1.03, 1, lift)}) ` : '';
+  hchar.style.filter = (paint + (lift > 0 && lift < 1 ? `drop-shadow(0 ${30 * Math.sin(lift * Math.PI)}px 18px rgba(29,29,27,.28))` : '')) || 'none';
+  place(hchar, lerp(x, mx, merge), lerp(y, my, merge), w, null, 1 - merge, ` rotate(${ROT * (1 - lift) + Math.sin(lift * Math.PI) * -5}deg)`);
 
   // echte foto schuift eroverheen en weer weg
   const pin = ease(seg(p, 0.2, 0.26)), pout = ease(seg(p, 0.3, 0.34));

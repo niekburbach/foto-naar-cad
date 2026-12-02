@@ -13,8 +13,9 @@
 #scroll{position:relative;height:1000vh}
 #stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--bg)}
 #hero{position:absolute;inset:0;will-change:opacity,filter}
+#hero::after{content:"";position:absolute;left:0;bottom:0;width:min(70vw,900px);height:45%;background:radial-gradient(ellipse at 0 100%,rgba(245,236,210,.45),rgba(245,236,210,0) 70%);pointer-events:none}
 #hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
-.h-title{position:absolute;left:max(3vw,16px);bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink)}
+.h-title{position:absolute;left:max(3vw,16px);bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink);text-shadow:0 0 40px rgba(245,236,210,.4)}
 .h-title .o{color:var(--or)}.h-title .g{color:var(--g1)}
 .h-lead{position:absolute;right:max(3vw,16px);top:max(90px,12svh);z-index:2;max-width:360px;text-align:right;font-size:clamp(17px,1.5vw,22px);line-height:1.3;background:rgba(245,236,210,.9);padding:14px 16px;border-radius:14px}
 .h-lead p{margin:0 0 12px}
@@ -24,6 +25,8 @@
 .slot .bld{position:absolute;left:0;right:0;top:calc(100% + 8px);text-align:center;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slot .lbl{position:absolute;left:0;right:0;top:calc(100% + 26px);text-align:center;font-weight:600;font-size:15px}
 .char{position:absolute;left:0;top:0;will-change:transform;pointer-events:none}
+#hchar{transform-origin:50% 97%}
+#hshadow{position:absolute;left:0;top:0;pointer-events:none}
 .char img{width:100%;height:auto;display:block}
 .photo{position:absolute;left:0;top:0;border-radius:12px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(29,29,27,.45)}
 .photo img{width:100%;height:100%;object-fit:cover;display:block}
@@ -68,10 +71,12 @@
   <div id="stage">
     <div id="hero">
       <img class="bg" src="/onboarding/header.webp" alt="Gouache illustration: people on a lawn in front of a huge gothic cathedral" fetchpriority="high">
+      <canvas id="hshadow" aria-hidden="true"></canvas>
       <h1 class="h-title"><span class="o">e</span>very photo,<br>any <span class="g">style.</span></h1>
       <div class="h-lead"><p>Turn one photo into a CAD drawing, an illustration or a 3D model.</p><a class="btn" href="/make">Explore</a></div>
     </div>
     <div id="slots"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="paint" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values=".32 0 0 0 .8  .32 0 0 0 .79  .32 0 0 0 .76  0 0 0 0 1" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="gi"/><feBlend in="gi" in2="SourceGraphic" mode="multiply"/></filter></svg>
     <div class="char" id="hchar"><img src="/onboarding/brommer-gouache.webp" alt="Scooter rider in gouache"></div>
     <div class="photo" id="photo"><img src="/onboarding/brommer-foto.webp" alt="The original photo"><span class="tag">Original photo</span><i class="pbar" id="pbar"></i></div>
     <canvas id="c3d"></canvas>
