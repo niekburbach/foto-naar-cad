@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Foto naar illustratie: gouache of retro</title>
-<meta name="description" content="Maak van een foto van een persoon of object een gouache- of retro-illustratie met doorzichtige achtergrond, als PNG.">
+<title>Foto naar illustratie: gouache, retro of editorial</title>
+<meta name="description" content="Maak van een foto van een persoon of object een gouache-, retro- of editorial-illustratie met doorzichtige achtergrond, als PNG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -67,7 +67,7 @@ aside{display:flex;flex-direction:column;gap:14px}
 <div class="band">
   <header>
     <div><a class="back" href="./">← Foto naar CAD-blok</a><h1>Foto naar illustratie</h1></div>
-    <p>Maak van een foto van een persoon of object een platte illustratie in gouachestijl: matte kleurvlakken, gedempte tinten, papierkorrel en geen omlijning, met een doorzichtige achtergrond. De AI knipt eerst het onderwerp uit en schildert het dan, in ±30–50 seconden (±3 cent per foto).</p>
+    <p>Maak van een foto van een persoon, plant of object een illustratie met doorzichtige achtergrond, in drie stijlen: <b>Gouache</b> (platte matte kleurvlakken), <b>Retro</b> (ingekleurde jaren-50-foto) of <b>Editorial</b> (modern, zacht en korrelig). De AI knipt eerst het onderwerp uit en schildert het dan, in ±30–50 seconden (±3 cent per foto).</p>
   </header>
   <div class="app">
     <div class="stage" id="stage">
@@ -86,7 +86,7 @@ aside{display:flex;flex-direction:column;gap:14px}
           <div><b id="fileLbl">Kies een foto</b><span>PNG, JPG of WebP</span></div>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         </label>
-        <div class="seg" id="styles" role="group" aria-label="Stijl" style="margin-top:12px;justify-content:stretch"><button type="button" data-s="gouache" aria-pressed="true" style="flex:1">Gouache</button><button type="button" data-s="retro" aria-pressed="false" style="flex:1">Retro (jaren 50)</button></div>
+        <div class="seg" id="styles" role="group" aria-label="Stijl" style="margin-top:12px;justify-content:stretch"><button type="button" data-s="gouache" aria-pressed="true" style="flex:1">Gouache</button><button type="button" data-s="retro" aria-pressed="false" style="flex:1" title="Jaren 50">Retro</button><button type="button" data-s="editorial" aria-pressed="false" style="flex:1" title="Modern, zacht en korrelig">Editorial</button></div>
         <div class="btns" style="margin-top:12px">
           <button class="btn main" id="ai" type="button" disabled>Schilderen met AI <span style="font-weight:400;opacity:.85">&nbsp;(±3 cent)</span></button>
         </div>

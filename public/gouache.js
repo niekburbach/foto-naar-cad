@@ -1,4 +1,4 @@
-// Pagina "Foto naar illustratie": foto kiezen, stijl kiezen (gouache of retro), schilderen met AI (/api/gouache, Seedream), transparante PNG downloaden.
+// Pagina "Foto naar illustratie": foto kiezen, stijl kiezen (gouache, retro of editorial), schilderen met AI (/api/gouache, Seedream), transparante PNG downloaden.
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 900;
 let src = null; // canvas met de originele foto (max. 4000 px)
@@ -89,7 +89,7 @@ async function saveLib(blob, date = Date.now()) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'fout ' + r.status);
   renderLib();
 }
-const STYLE_NAME = { gouache: 'Gouache', retro: 'Retro' };
+const STYLE_NAME = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial' };
 const styleName = (m) => STYLE_NAME[m] || m;
 async function renderLib() {
   try {
