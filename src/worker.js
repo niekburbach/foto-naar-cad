@@ -1,4 +1,4 @@
-// Cloudflare Worker: serveert de site (map public/) en de route /api/convert.
+// Cloudflare Worker: serveert de site (map public/) en de routes /api/convert, /api/cutout, /api/gouache, /api/3d.
 // /api/convert stuurt de foto naar een AI-beeldmodel (via WaveSpeed) dat er een
 // schone lijntekening van maakt, en geeft die tekening als afbeelding terug.
 // De API-sleutel staat alleen hier op de server (secret WAVESPEED_API_KEY).
@@ -82,6 +82,14 @@ export default {
         return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
       }
     }
+    if (url.pathname === '/api/gouache') {
+      if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
+      try {
+        return await gouache(request, env);
+      } catch (e) {
+        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+      }
+    }
     if (url.pathname === '/api/config') return json({ needsCode: Boolean(env.ACCESS_CODE) });
     return env.ASSETS.fetch(request);
   },
@@ -142,6 +150,25 @@ async function cutout(request, env) {
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   let out;
   try { out = await run(MODELS.rembg, '', [await upload(file, auth)], auth, {}); } catch (e) { throw err(502, 'Achtergrond weghalen mislukte (' + (e.message || 'onbekend') + '). Probeer het opnieuw.'); }
+  const img = await fetch(out);
+  if (!img.ok) throw err(502, 'Het resultaat was niet op te halen. Probeer het opnieuw.');
+  return new Response(img.body, { headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store' } });
+}
+
+// Gouache met AI: één Seedream-opdracht (±3 cent) met de foto + vaste stijlvoorbeeld; vaste prompt voor een consistente uitkomst.
+const GOUACHE_PROMPT = 'Repaint @image 1 in exactly the painting style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: flat opaque matte gouache colour blocks with dry paper grain, no outlines, almost no shading, form given only by very thin delicate lines in a slightly darker or lighter tint of the same colour. People: eyes as tiny dots, no eyebrows, nose and ears slightly pink. Muted earthy palette, charcoal instead of black. Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.';
+async function gouache(request, env) {
+  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
+  const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
+  const file = form.get('photo');
+  if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
+  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
+  const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
+  const images = [await upload(file, auth), new URL('/stijl/gouache-ref.png', request.url).href];
+  let out;
+  try { out = await run(MODELS.seedream, GOUACHE_PROMPT, images, auth, { cutout: true }); } catch (e) { throw err(502, 'Schilderen mislukte (' + (e.message || 'onbekend') + '). Probeer het opnieuw.'); }
   const img = await fetch(out);
   if (!img.ok) throw err(502, 'Het resultaat was niet op te halen. Probeer het opnieuw.');
   return new Response(img.body, { headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store' } });

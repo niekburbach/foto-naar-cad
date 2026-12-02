@@ -66,7 +66,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:0}
 <div class="band">
   <header>
     <div><a class="back" href="./">← Foto naar CAD-blok</a><h1>Foto naar gouache</h1></div>
-    <p>Maak van een foto van een persoon of object een platte illustratie in gouachestijl: weinig kleurvlakken, gedempte tinten, rode accenten, papierkorrel en geen omlijning. Alles gebeurt gratis in je browser; alleen het uitknippen van de achtergrond gebruikt AI.</p>
+    <p>Maak van een foto van een persoon of object een platte illustratie in gouachestijl: matte kleurvlakken, gedempte tinten, papierkorrel en geen omlijning, met een doorzichtige achtergrond. <b>Schilderen met AI</b> geeft het mooiste resultaat (±3 cent); het snelle filter werkt gratis in je browser.</p>
   </header>
   <div class="app">
     <div class="stage" id="stage">
@@ -86,12 +86,14 @@ input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:0}
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         </label>
         <div class="btns" style="margin-top:12px">
-          <button class="btn main" id="cut" type="button" hidden>Achtergrond weghalen <span style="font-weight:400;opacity:.85">&nbsp;(±0,4 cent)</span></button>
+          <button class="btn main" id="ai" type="button" disabled>Schilderen met AI <span style="font-weight:400;opacity:.85">&nbsp;(±3 cent)</span></button>
+          <button class="btn" id="quick" type="button" disabled>Snel filter <small>gratis</small></button>
+          <button class="btn" id="cut" type="button" hidden>Achtergrond weghalen <small>±0,4 cent, voor het filter</small></button>
         </div>
         <p id="msg" role="status"></p>
       </div>
       <div class="box">
-        <h2>Stijl <button type="button" class="link" id="reset">Standaard</button></h2>
+        <h2>Snel filter <button type="button" class="link" id="reset">Standaard</button></h2>
         <div id="sliders"></div>
         <div class="two"><button class="btn" id="seed" type="button" style="justify-content:center">Andere variant</button></div>
         <div class="pal" id="pal" aria-label="Gebruikte kleuren"></div>
@@ -100,7 +102,7 @@ input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:0}
         <h2>Downloaden</h2>
         <div class="f"><label for="size">Formaat (langste zijde)</label><select id="size"><option value="1000">1000 px</option><option value="1600" selected>1600 px</option><option value="2400">2400 px</option></select></div>
         <div class="btns"><button class="btn" id="dl" type="button" disabled>Transparante PNG <small>.png</small></button></div>
-        <p class="note">De achtergrond blijft doorzichtig, ook gaten tussen arm en lijf. Gebruik het voor eigen foto's; voor foto's van anderen heb je hun toestemming nodig.</p>
+        <p class="note">Het AI-schilderij krijg je op het formaat dat de AI maakt; het formaat hierboven geldt voor het filter. De achtergrond blijft doorzichtig, ook gaten tussen arm en lijf. Gebruik het voor eigen foto's; voor foto's van anderen heb je hun toestemming nodig.</p>
       </div>
     </aside>
   </div>
