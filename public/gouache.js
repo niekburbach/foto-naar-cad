@@ -60,7 +60,7 @@ async function showResult(blob, st) {
   o.width = bmp.width; o.height = bmp.height;
   o.getContext('2d').drawImage(bmp, 0, 0);
   ai = o; aiBlob = blob; made = st; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
-  $('dl').disabled = false; setBg('bg-check'); setView('cmp'); draw();
+  $('dl').disabled = false; setView('cmp'); draw();
   return o;
 }
 
@@ -156,9 +156,7 @@ function draw() {
   }
 }
 function setView(v) { view = v; for (const x of $('views').children) x.setAttribute('aria-pressed', String(x.dataset.v === v)); }
-function setBg(c) { stage.classList.remove('bg-white', 'bg-check'); if (c) stage.classList.add(c); for (const x of $('bgs').children) x.setAttribute('aria-pressed', String(x.dataset.b === c)); }
 $('views').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; setView(b.dataset.v); draw(); };
-$('bgs').onclick = (e) => { const b = e.target.closest('button'); if (b) setBg(b.dataset.b); };
 addEventListener('resize', () => draw());
 
 // ---------- schuifvergelijking: slepen, klikken, pijltjestoetsen (zoals op de hoofdpagina) ----------
