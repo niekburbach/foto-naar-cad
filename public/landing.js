@@ -119,26 +119,49 @@ function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
 }
 for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('img')]) im.addEventListener('load', () => { shKey = ''; frame(); });
 
-// ---------- scène rond de scooter (opzet in code) ----------
-// Simpele lijnfiguren, geprojecteerd met precies dezelfde camera als de eindstand van het 3D-model (axonometrie, 22° van boven).
-// shortcut: figuren zijn bouwsteentjes (cilinders, bollen, kegels, blokken); later vervangen door echte vectortekeningen.
+// ---------- scène rond de scooter ----------
+// Vectortekeningen (zelfde stijl en hoek als de vector-scooter) op een onzichtbaar raster op de grond, in de richting van de scooter.
+// h = echte hoogte in meters, ar = breedte/hoogte van het beeld; de voeten staan onderaan in het midden.
 const sceneSvg = $('scene');
-const prim = (t, a) => ({ t, ...a });
-const person = (s = 1, w = 0.17) => [prim('cyl', { x: -0.08 * s, z: 0, r: 0.065 * s, y: 0, h: 0.85 * s }), prim('cyl', { x: 0.08 * s, z: 0, r: 0.065 * s, y: 0, h: 0.85 * s }), prim('cyl', { x: 0, z: 0, r: w * s, y: 0.82 * s, h: 0.62 * s }), prim('sph', { x: 0, z: 0, r: 0.11 * s, y: 1.6 * s })];
-const tree = (s = 1) => [prim('cyl', { x: 0, z: 0, r: 0.12 * s, y: 0, h: 2.3 * s }), prim('sph', { x: 0, z: 0, r: 1.1 * s, y: 3.1 * s }), prim('sph', { x: 0.5 * s, z: 0.3 * s, r: 0.7 * s, y: 2.6 * s })];
-const plant = () => [prim('cyl', { x: 0, z: 0, r: 0.26, y: 0, h: 0.38 }), prim('cone', { x: -0.1, z: 0, r: 0.12, y: 0.38, h: 0.8 }), prim('cone', { x: 0.1, z: 0.05, r: 0.12, y: 0.38, h: 1.05 }), prim('cone', { x: 0, z: -0.1, r: 0.1, y: 0.38, h: 0.65 })];
-const dog = (s = 1) => [...[[-0.25, -0.1], [-0.25, 0.1], [0.25, -0.1], [0.25, 0.1]].map(([x, z]) => prim('cyl', { x: x * s, z: z * s, r: 0.04 * s, y: 0, h: 0.32 * s })), prim('box', { x: 0, z: 0, sx: 0.7 * s, sz: 0.26 * s, y: 0.3 * s, h: 0.24 * s }), prim('sph', { x: 0.42 * s, z: 0, r: 0.13 * s, y: 0.6 * s })];
-// Onzichtbaar raster op de grond, in dezelfde richting als de scooter: op elk knooppunt één figuur, de scooter op het middelste.
+const PEOPLE = [['man-koffer', 1.8, 0.452], ['ouderen', 1.7, 0.677], ['jongen-rent', 1.35, 0.66], ['vriendinnen', 1.7, 0.635], ['kinderwagen', 1.7, 0.788], ['tiener', 1.75, 0.304], ['vader-kind', 2.25, 0.338], ['kinderen-bal', 1.3, 1.179], ['vrouw-tas', 1.7, 0.485], ['stel', 1.8, 0.767], ['jogger', 1.7, 0.487], ['vrouw-hond', 1.7, 0.892]];
+const GREEN = [['boom-rond', 4.2, 0.888], ['kamerplant', 1.1, 0.877], ['populier', 4.8, 0.7], ['struik', 0.9, 1.495], ['olijf', 3.4, 0.996], ['gras', 1.2, 0.787], ['den', 4.6, 0.929], ['palm', 3.8, 0.8]]; // bomen iets kleiner dan echt, anders overheersen ze
 const GRID = 3.6; // meter tussen knooppunten
-const FS = 0.6; // figuren iets kleiner dan op schaal, zodat de scooter de hoofdrol houdt
-const TYPES = [() => person(), () => tree(0.75), () => dog(1), () => plant(), () => person(0.6, 0.14), () => person(1, 0.2), () => tree(0.6), () => dog(0.6)];
 const NODES = [];
-for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i || j) NODES.push({ i, j, parts: TYPES[(((i * 7 + j * 13 + i * j * 3) % 8) + 8) % 8](), dist: Math.hypot(i, j) });
-NODES.sort((a, b) => a.dist - b.dist); // verschijnen van binnen naar buiten
-const ROTY = -Math.PI / 4; // figuren en raster staan net zo gedraaid als de scooter
+for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i || j) NODES.push({ i, j, dist: Math.hypot(i, j) + ((i * 7 + j * 13) % 5) * 0.01 });
+NODES.sort((a, b) => a.dist - b.dist); // van binnen naar buiten
+const ROTY = -Math.PI / 4; // raster staat net zo gedraaid als de scooter
 const rot = (x, z) => [x * Math.cos(ROTY) - z * Math.sin(ROTY), x * Math.sin(ROTY) + z * Math.cos(ROTY)];
+let sceneKey = '', scenePlan = [];
+function planScene(W, H, P, pxm) {
+  // welke tekening op welk knooppunt, zonder overlap; per schermgrootte één keer uitrekenen
+  const key = [W, H, pxm | 0].join(); if (key === sceneKey) return scenePlan;
+  const [sx, sy] = P(0, 0, 0), boxes = [[sx - 1.2 * pxm, sy - 2 * pxm, sx + 1.2 * pxm, sy + 0.2 * pxm]]; // plek van de scooter
+  const plan = []; let pi = 0, gi = 0;
+  for (const n of NODES) {
+    const [x, z] = rot(n.i * GRID, n.j * GRID), [gx, gy, dep] = P(x, 0, z);
+    if (gx < -W * 0.1 || gx > W * 1.1 || gy < 0 || gy > H * 1.3) continue; // ver buiten beeld (half in beeld mag)
+    // om en om: twee keer mensen, één keer groen; past de eerste keus niet, dan de volgende uit dezelfde of de andere lijst
+    const wantGreen = plan.length % 3 === 2, m = 0.15 * pxm;
+    const tries = [...(wantGreen ? GREEN : PEOPLE).map((_, q) => [wantGreen, q]), ...(wantGreen ? PEOPLE : GREEN).map((_, q) => [!wantGreen, q])];
+    let pick = null;
+    for (const [g, q] of tries) {
+      const list = g ? GREEN : PEOPLE, [name, hm, ar] = list[((g ? gi : pi) + q) % list.length];
+      const h = hm * pxm, w = h * ar, b = [gx - w / 2, gy - h, gx + w / 2, gy];
+      if (b[0] < Math.max(W * 0.3, 420) && b[1] < H * 0.36) continue; // vrij houden onder de tekst linksboven
+      if (boxes.some((o) => b[0] < o[2] + m && b[2] > o[0] - m && b[1] < o[3] + m && b[3] > o[1] - m)) continue; // geen overlap
+      pick = { g, q, name, w, h, b }; break;
+    }
+    if (!pick) continue;
+    const { name, w, h, b } = pick; boxes.push(b);
+    if (pick.g) gi += pick.q + 1; else pi += pick.q + 1;
+    plan.push({ name, x: b[0], y: b[1], w, h, dep });
+  }
+  plan.forEach((o, k) => (o.k = k)); plan.sort((a, b) => a.dep - b.dep); // achterste eerst
+  sceneKey = key; return (scenePlan = plan);
+}
 function drawScene(W, H, halfV, zs, t) {
-  if (!three || t <= 0) { if (sceneSvg.innerHTML) sceneSvg.innerHTML = ''; return; }
+  sceneSvg.style.opacity = t > 0 ? 1 : 0;
+  if (!three || t <= 0) return;
   const { sz, R } = three, az = AZ0 + Math.PI * 2 + Math.PI / 4, el = EL_END;
   const d = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
   const rv = [d[2], 0, -d[0]], rl = Math.hypot(rv[0], rv[2]); rv[0] /= rl; rv[2] /= rl; // rechts = up x d
@@ -146,37 +169,15 @@ function drawScene(W, H, halfV, zs, t) {
   const M = Math.max(sz.x, sz.z) / 1.85, s = (H / (2 * R * halfV)) * zs; // wereld per meter, pixels per wereld
   const dl = Math.hypot(d[0], d[2]), dh = [d[0] / dl, d[2] / dl]; // horizontaal naar de kijker toe
   const P = (x, y, z) => { const wx = (x * rv[0] + z * dh[0]) * M, wz = (x * rv[2] + z * dh[1]) * M, wy = y * M - sz.y / 2; return [W / 2 + s * (wx * rv[0] + wz * rv[2]), H / 2 - s * (wx * uv[0] + wy * uv[1] + wz * uv[2]), wx * d[0] + wz * d[2]]; };
-  const sin = Math.sin(el), px = s * M, A = 'fill="#fff" stroke="#1d1d1b" stroke-width="1.3" stroke-linejoin="round"';
-  const shape = (o, ix, iz) => {
-    const [ox, oz] = rot(o.x || 0, o.z || 0), X = ix + ox, Z = iz + oz;
-    if (o.t === 'sph') { const [cx, cy] = P(X, o.y, Z); return `<circle cx="${cx}" cy="${cy}" r="${o.r * px}" ${A}/>`; }
-    if (o.t === 'cyl' || o.t === 'cone') {
-      const [bx, by] = P(X, o.y, Z), [, ty] = P(X, o.y + o.h, Z), rx = o.r * px, ry = rx * sin;
-      if (o.t === 'cone') return `<path d="M${bx - rx},${by} A${rx},${ry} 0 0 0 ${bx + rx},${by} L${bx},${ty} Z" ${A}/>`;
-      return `<path d="M${bx - rx},${ty} L${bx - rx},${by} A${rx},${ry} 0 0 0 ${bx + rx},${by} L${bx + rx},${ty}" ${A}/><ellipse cx="${bx}" cy="${ty}" rx="${rx}" ry="${ry}" ${A}/>`;
-    }
-    // blok: alleen de zichtbare zijden
-    const c = [], hx = o.sx / 2, hz = o.sz / 2;
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [cx, cz] = rot(a * hx, b * hz); c.push(P(X + cx, o.y, Z + cz), P(X + cx, o.y + o.h, Z + cz)); }
-    const f = (...i) => `<path d="M${i.map((j) => c[j].slice(0, 2).join(',')).join(' L')} Z" ${A}/>`;
-    const sides = [[0, 2, 3, 1], [2, 4, 5, 3], [4, 6, 7, 5], [6, 0, 1, 7]].sort((a, b) => c[b[0]][2] + c[b[1]][2] - c[a[0]][2] - c[a[1]][2]);
-    return f(...sides[2]) + f(...sides[3]) + f(1, 3, 5, 7);
-  };
-  let html = '';
-  const items = [];
-  NODES.forEach((n, k) => {
-    const [x, z] = rot(n.i * GRID, n.j * GRID), [gx, gy, dep] = P(x, 0, z);
-    if (gx < -W * 0.15 || gx > W * 1.15 || gy < -H * 0.1 || gy > H * 1.4) return; // ver buiten beeld: overslaan (half in beeld mag)
-    if (gx < Math.max(W * 0.3, 420) && gy < H * 0.42) return; // geen figuren onder de tekst linksboven
-    items.push({ x, z, parts: n.parts, k, dep, gx, gy });
+  const plan = planScene(W, H, P, s * M), N = plan.length || 1;
+  if (sceneSvg.dataset.key !== sceneKey) { // elementen alleen opnieuw maken als het plan verandert
+    sceneSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name}.webp" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
+    sceneSvg.dataset.key = sceneKey;
+  }
+  plan.forEach((o, i) => {
+    const st = (o.k / N) * 0.7, a = ease(seg(t, st, st + 0.3)), im = sceneSvg.children[i];
+    im.setAttribute('y', o.y + (1 - a) * 14); im.setAttribute('opacity', a);
   });
-  const N = items.length || 1;
-  items.sort((a, b) => a.dep - b.dep).forEach((it) => {
-    const st = (it.k / N) * 0.7, a = ease(seg(t, st, st + 0.3)); if (a <= 0) return;
-    const { gx, gy } = it, parts = [...it.parts].sort((m, n) => m.y - n.y || P(it.x + (m.x || 0), 0, it.z + (m.z || 0))[2] - P(it.x + (n.x || 0), 0, it.z + (n.z || 0))[2]); // van onder naar boven
-    html += `<g opacity="${a}" transform="translate(0 ${(1 - a) * 14}) translate(${gx} ${gy}) scale(${FS * lerp(0.9, 1, a)}) translate(${-gx} ${-gy})">${parts.map((o) => shape(o, it.x, it.z)).join('')}</g>`;
-  });
-  sceneSvg.innerHTML = html;
 }
 
 // ---------- scroll ----------
