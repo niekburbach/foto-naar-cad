@@ -109,6 +109,7 @@ function frame() {
   const lift = ease(seg(p, 0.06, 0.16));
   document.querySelector('.h-lead').style.opacity = 1 - seg(p, 0.02, 0.07);
   const hero = $('hero'); hero.style.opacity = 1 - seg(p, 0.08, 0.17); hero.style.transform = `scale(${1 + lift * 0.06})`; hero.style.transformOrigin = '75% 90%';
+  const hs = $('hspot'); hs.style.opacity = hero.style.opacity; document.querySelector('.h-title').style.opacity = hero.style.opacity; // lichte vlek ligt over de brommer heen
 
   // rij met vijf kaarten
   const pad = Math.max(W * 0.03, 16), gap = cl(W * 0.012, 8, 18);
