@@ -1,4 +1,4 @@
-// Cloudflare Worker: serveert de site (map public/) en de routes /api/convert, /api/cutout, /api/gouache, /api/3d.
+// Cloudflare Worker: serveert de site (map public/) en de routes /api/convert, /api/gouache, /api/3d.
 // /api/convert stuurt de foto naar een AI-beeldmodel (via WaveSpeed) dat er een
 // schone lijntekening van maakt, en geeft die tekening als afbeelding terug.
 // De API-sleutel staat alleen hier op de server (secret WAVESPEED_API_KEY).
@@ -74,14 +74,6 @@ export default {
         return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
       }
     }
-    if (url.pathname === '/api/cutout') {
-      if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
-      try {
-        return await cutout(request, env);
-      } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
-      }
-    }
     if (url.pathname === '/api/gouache') {
       if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
       try {
@@ -136,23 +128,6 @@ async function convert(request, env) {
     }
   }
   throw err(502, 'De AI-dienst gaf geen tekening terug (' + last + '). Probeer het opnieuw.');
-}
-
-// Gouache-pagina: alleen de achtergrond weghalen (image-background-remover, ±0,4 cent). Het schilderen gebeurt gratis in de browser.
-async function cutout(request, env) {
-  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
-  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
-  const file = form.get('photo');
-  if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
-  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
-  const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
-  let out;
-  try { out = await run(MODELS.rembg, '', [await upload(file, auth)], auth, {}); } catch (e) { throw err(502, 'Achtergrond weghalen mislukte (' + (e.message || 'onbekend') + '). Probeer het opnieuw.'); }
-  const img = await fetch(out);
-  if (!img.ok) throw err(502, 'Het resultaat was niet op te halen. Probeer het opnieuw.');
-  return new Response(img.body, { headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store' } });
 }
 
 // Gouache met AI: één Seedream-opdracht (±3 cent) met de foto + vaste stijlvoorbeeld; vaste prompt voor een consistente uitkomst.

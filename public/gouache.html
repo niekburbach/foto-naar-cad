@@ -41,37 +41,26 @@ aside{display:flex;flex-direction:column;gap:14px}
 .drop span{font-size:13px;color:var(--mute)}
 .drop svg{flex:none;color:var(--blue)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
-.row{margin-bottom:10px}
-.row label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:0}
-.row output{color:var(--mute);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:0}
 .btns{display:grid;gap:8px}
 .btn{font:600 15px Inter,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 14px;width:100%}
 .btn small{font-weight:400;color:var(--mute);font-size:13px}
 .btn.main{background:var(--blue);border-color:var(--blue);color:#fff;justify-content:center}
 .btn:disabled{opacity:.45;cursor:default}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.link{background:none;border:0;padding:4px 0;color:var(--blue);font:500 14px Inter,sans-serif;cursor:pointer}
-.f{margin-bottom:12px}
-.f label{display:block;font-size:14px;font-weight:500;margin-bottom:3px}
-.f select{width:100%;font:16px Inter,sans-serif;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
 #msg{font-size:14px;margin:10px 0 0;min-height:1.5em}
 #msg.bad{color:var(--bad)}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
-.pal{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
-.pal i{width:22px;height:22px;border-radius:4px;border:1px solid rgba(0,0,0,.08)}
 </style>
 </head>
 <body>
 <div class="band">
   <header>
     <div><a class="back" href="./">← Foto naar CAD-blok</a><h1>Foto naar gouache</h1></div>
-    <p>Maak van een foto van een persoon of object een platte illustratie in gouachestijl: matte kleurvlakken, gedempte tinten, papierkorrel en geen omlijning, met een doorzichtige achtergrond. <b>Schilderen met AI</b> geeft het mooiste resultaat (±3 cent); het snelle filter werkt gratis in je browser.</p>
+    <p>Maak van een foto van een persoon of object een platte illustratie in gouachestijl: matte kleurvlakken, gedempte tinten, papierkorrel en geen omlijning, met een doorzichtige achtergrond. De AI schildert je foto in ±20–40 seconden (±3 cent per foto).</p>
   </header>
   <div class="app">
     <div class="stage" id="stage">
       <canvas id="cv" hidden></canvas>
-      <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.<br>Een PNG met doorzichtige achtergrond werkt het best.</div></div>
+      <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.<br>De achtergrond mag gewoon blijven staan; de AI haalt hem weg.</div></div>
       <div class="bar" id="bar" hidden>
         <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Foto</button><button type="button" data-v="g" aria-pressed="true">Gouache</button></div>
         <div class="seg" id="bgs" aria-label="Achtergrond van het voorbeeld"><button type="button" data-b="" aria-pressed="true">Crème</button><button type="button" data-b="bg-white" aria-pressed="false">Wit</button><button type="button" data-b="bg-check" aria-pressed="false">Ruit</button></div>
@@ -87,22 +76,13 @@ input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:0}
         </label>
         <div class="btns" style="margin-top:12px">
           <button class="btn main" id="ai" type="button" disabled>Schilderen met AI <span style="font-weight:400;opacity:.85">&nbsp;(±3 cent)</span></button>
-          <button class="btn" id="quick" type="button" disabled>Snel filter <small>gratis</small></button>
-          <button class="btn" id="cut" type="button" hidden>Achtergrond weghalen <small>±0,4 cent, voor het filter</small></button>
         </div>
         <p id="msg" role="status"></p>
       </div>
       <div class="box">
-        <h2>Snel filter <button type="button" class="link" id="reset">Standaard</button></h2>
-        <div id="sliders"></div>
-        <div class="two"><button class="btn" id="seed" type="button" style="justify-content:center">Andere variant</button></div>
-        <div class="pal" id="pal" aria-label="Gebruikte kleuren"></div>
-      </div>
-      <div class="box">
         <h2>Downloaden</h2>
-        <div class="f"><label for="size">Formaat (langste zijde)</label><select id="size"><option value="1000">1000 px</option><option value="1600" selected>1600 px</option><option value="2400">2400 px</option></select></div>
         <div class="btns"><button class="btn" id="dl" type="button" disabled>Transparante PNG <small>.png</small></button></div>
-        <p class="note">Het AI-schilderij krijg je op het formaat dat de AI maakt; het formaat hierboven geldt voor het filter. De achtergrond blijft doorzichtig, ook gaten tussen arm en lijf. Gebruik het voor eigen foto's; voor foto's van anderen heb je hun toestemming nodig.</p>
+        <p class="note">De achtergrond blijft doorzichtig, ook gaten tussen arm en lijf. Gebruik het voor eigen foto's; voor foto's van anderen heb je hun toestemming nodig.</p>
       </div>
     </aside>
   </div>
