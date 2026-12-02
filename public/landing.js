@@ -120,11 +120,11 @@ function buildShadow(W, H, ix, iy, iw, ih, sx, sy, sw) {
 for (const im of [document.querySelector('#hero img.bg'), hchar.querySelector('img')]) im.addEventListener('load', () => { shKey = ''; frame(); });
 
 // ---------- scène rond de scooter ----------
-// Vectortekeningen (zelfde stijl en hoek als de vector-scooter) op een onzichtbaar raster op de grond, in de richting van de scooter.
+// Vectortekeningen (door de vectortool van de site gehaald, zelfde hoek als de vector-scooter) op een onzichtbaar raster op de grond, in de richting van de scooter.
 // h = echte hoogte in meters, ar = breedte/hoogte van het beeld; de voeten staan onderaan in het midden.
 const sceneSvg = $('scene');
-const PEOPLE = [['man-koffer', 1.8, 0.448], ['ouderen', 1.7, 0.592], ['jongen-rent', 1.35, 0.733], ['vriendinnen', 1.7, 0.603], ['kinderwagen', 1.7, 0.678], ['tiener', 1.75, 0.511], ['vader-kind', 2.25, 0.362], ['kinderen-bal', 1.3, 0.899], ['vrouw-tas', 1.7, 0.44], ['stel', 1.8, 0.6], ['jogger', 1.7, 0.51], ['vrouw-hond', 1.7, 0.66]];
-const GREEN = [['boom-rond', 4.2, 0.873], ['kamerplant', 1.1, 0.865], ['populier', 4.8, 0.335], ['struik', 0.9, 1.089], ['olijf', 3.4, 0.965], ['gras', 1.2, 0.752], ['den', 4.6, 0.794], ['palm', 3.8, 1.078]]; // bomen iets kleiner dan echt, anders overheersen ze
+const PEOPLE = [['man-koffer', 1.8, 0.475], ['ouderen', 1.7, 0.612], ['jongen-rent', 1.35, 0.598], ['vriendinnen', 1.7, 0.622], ['kinderwagen', 1.7, 0.695], ['tiener', 1.75, 0.36], ['vader-kind', 2.25, 0.391], ['kinderen-bal', 1.3, 1.021], ['vrouw-tas', 1.7, 0.469], ['stel', 1.8, 0.655], ['jogger', 1.7, 0.5], ['vrouw-hond', 1.7, 0.761]];
+const GREEN = [['boom-rond', 4.2, 0.881], ['kamerplant', 1.1, 0.87], ['populier', 4.8, 0.358], ['struik', 0.9, 1.1], ['olijf', 3.4, 0.99], ['gras', 1.2, 0.76], ['den', 4.6, 0.803], ['palm', 3.8, 1.076]]; // bomen iets kleiner dan echt, anders overheersen ze
 const GRID = 3.6; // meter tussen knooppunten
 const NODES = [];
 for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i || j) NODES.push({ i, j, dist: Math.hypot(i, j) + ((i * 7 + j * 13) % 5) * 0.01 });
@@ -171,7 +171,7 @@ function drawScene(W, H, halfV, zs, t) {
   const P = (x, y, z) => { const wx = (x * rv[0] + z * dh[0]) * M, wz = (x * rv[2] + z * dh[1]) * M, wy = y * M - sz.y / 2; return [W / 2 + s * (wx * rv[0] + wz * rv[2]), H / 2 - s * (wx * uv[0] + wy * uv[1] + wz * uv[2]), wx * d[0] + wz * d[2]]; };
   const plan = planScene(W, H, P, s * M), N = plan.length || 1;
   if (sceneSvg.dataset.key !== sceneKey) { // elementen alleen opnieuw maken als het plan verandert
-    sceneSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name}.webp?v=2" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
+    sceneSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name}.svg?v=5" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
     sceneSvg.dataset.key = sceneKey;
   }
   plan.forEach((o, i) => {
