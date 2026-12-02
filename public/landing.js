@@ -8,7 +8,12 @@ $('slots').innerHTML = K.map(([k, n, b], i) => `<div class="slot" id="s${i}"><di
 const slots = K.map((_, i) => ({ el: $('s' + i), env: $('e' + i), ch: $('c' + i) }));
 const hchar = $('hchar'), photo = $('photo'), pbar = $('pbar'), cv = $('c3d'), lens = $('lens');
 const caps = [...document.querySelectorAll('.cap')];
+// Vijf 2D-versies vanuit de nieuwe 3D-hoek: bij scrollen snel doorbladeren.
+const FLIP = [['gouache', 'Gouache'], ['vector', 'Vector'], ['retro', 'Retro'], ['editorial', 'Editorial'], ['aquarel', 'Watercolour']];
+const flip = $('flip'); flip.innerHTML = FLIP.map(([k, n]) => `<img src="/onboarding/hoek-${k}.webp" alt="Scooter rider from the 3D angle, ${n}" loading="lazy">`).join('');
+const flipImgs = [...flip.children];
 const AR = 784 / 816; // hoogte/breedte van de brommerbeelden
+const EL_END = (22 * Math.PI) / 180; // eindhoek van bovenaf, parallelle projectie
 const AZ0 = -Math.PI / 2; // camera links van het model: zijaanzicht met de neus naar rechts, zoals de 2D-beelden
 
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (p, a, b) => cl((p - a) / (b - a));
@@ -116,10 +121,18 @@ function frame() {
   let fov = lerp(30, 100, wide); fov = lerp(fov, 2.5, snap);
   const iso = p >= 0.87;
   const az = AZ0 + lerp(0, Math.PI * 2, spin) + snap * (Math.PI / 4); // nieuwe hoek: schuin voor-rechts
-  const el = lerp(lerp(0.1, 0.3, spin), 22 * Math.PI / 180, snap); // 6° -> 17° -> 22° axonometrisch (lager dan isometrisch 35°, op verzoek), nooit van onder
+  const el = lerp(lerp(0.14, 0.34, spin), EL_END, snap); // 8° -> 19,5° -> 22° (lager dan isometrie, keuze Niek), nooit van onder
   lens.style.opacity = seg(p, 0.66, 0.69) * (1 - seg(p, 0.97, 1));
   lens.querySelector('b').textContent = iso ? 'Axonometric' : Math.round(fov) + '°';
   lens.querySelector('span').textContent = iso ? 'parallel projection' : fov > 70 ? 'wide angle' : fov < 12 ? 'telephoto' : 'lens';
+  // doorbladeren door de vijf stijlen (3 rondes), eindigt op gouache
+  const fl = seg(p, 0.9, 0.985), fo = seg(p, 0.885, 0.9);
+  const fh = Math.min(H * 0.64, W * 0.9 * (840 / 704));
+  flip.style.height = fh + 'px'; flip.style.width = fh * (704 / 840) + 'px'; flip.style.opacity = fo;
+  const fi = p >= 0.985 ? 0 : Math.floor(fl * 15) % 5;
+  flipImgs.forEach((im, i) => im.classList.toggle('on', i === fi));
+  if (fo > 0) { lens.querySelector('b').textContent = FLIP[fi][1]; lens.querySelector('span').textContent = 'from the new angle'; }
+  cv.style.opacity = a3 * (1 - fo);
   if (three && a3 > 0) draw3d(az, el, fov, iso, W, H);
 }
 let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };

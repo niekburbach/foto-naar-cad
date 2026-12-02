@@ -31,6 +31,9 @@
 .photo .tag{position:absolute;left:10px;top:10px;font-size:12px;background:var(--card);border-radius:6px;padding:2px 8px}
 .pbar{position:absolute;top:0;width:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);border-radius:2px}
 .pbar::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#flip{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+#flip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
+#flip img.on{opacity:1}
 #c3d{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .cap{position:absolute;left:max(3vw,16px);top:max(86px,11svh);max-width:min(560px,90vw);margin:0;opacity:0;font-weight:500;font-size:clamp(30px,4.4vw,60px);line-height:.98;letter-spacing:-.035em;will-change:opacity,transform}
 .cap small{display:block;margin-top:12px;font-size:clamp(15px,1.3vw,18px);font-weight:400;letter-spacing:0;line-height:1.4;color:var(--mute);max-width:420px}
@@ -74,13 +77,15 @@
     <div class="photo" id="photo"><img src="/onboarding/brommer-foto.webp" alt="The original photo"><span class="tag">Original photo</span><i class="pbar" id="pbar"></i></div>
     <div class="char" id="hchar"><img src="/onboarding/brommer-gouache.webp" alt="Scooter rider in gouache"></div>
     <canvas id="c3d"></canvas>
+    <div id="flip"></div>
     <div id="loading3d">Loading 3D model…</div>
     <p class="cap" data-a=".085" data-b=".19">Pick anyone<br>from the <span class="g">crowd.</span><small>Every figure in this picture started as an ordinary photo.</small></p>
     <p class="cap" data-a=".2" data-b=".33">Made from<br>one <span class="o">real</span> photo.<small>Drag in a photo. We cut out the subject and repaint it.</small></p>
     <p class="cap" data-a=".36" data-b=".47">Five styles.<br>One <span class="g">figure.</span><small>Vector for CAD, and gouache, retro, editorial or watercolour for presentations.</small></p>
     <p class="cap" data-a=".48" data-b=".59">Each style,<br>its own <span class="o">world.</span><small>Drop your figures into the drawing style of your project.</small></p>
     <p class="cap" data-a=".62" data-b=".79">Then it<br>becomes <span class="g">3D.</span><small>A real model you can turn, from wide angle…</small></p>
-    <p class="cap" data-a=".8" data-b="1.1">…to <span class="o">axonometric,</span><br>any angle.<small>Pick the view you need, then draw it in any of the five styles. Download as PNG, DXF or 3D.</small></p>
+    <p class="cap" data-a=".8" data-b=".9">…to <span class="o">axonometric,</span><br>any angle.<small>Pick the view you need and turn it into a drawing.</small></p>
+    <p class="cap" data-a=".9" data-b="1.1">Every angle,<br>every <span class="g">style.</span><small>From this view, in all five styles. Download as PNG, DXF or 3D.</small></p>
     <div id="lens"><b>30°</b><span>lens</span></div>
     <div id="hint">Scroll</div>
     <div id="prog"></div>
