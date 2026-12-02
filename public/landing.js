@@ -161,9 +161,6 @@ function planScene(W, H, P, pxm) {
     if (pick.g) gi += pick.q + 1; else pi += pick.q + 1;
     plan.push({ name, x: b[0], y: b[1], w, h, dep, row: n.j - n.i, gx }); // row: rij in beeld, 0 = rij van de scooter, hoger = lager in beeld
   }
-  for (const o of plan) if (o.name === 'struik' && o.row >= 1) { // keuze Niek: onder de scooter een kamerplant in plaats van de struik
-    const h = 1.1 * pxm, w = h * 0.871, cx = o.x + o.w / 2, fy = o.y + o.h; Object.assign(o, { name: 'kamerplant', x: cx - w / 2, y: fy - h, w, h });
-  }
   plan.forEach((o, k) => (o.k = k)); plan.sort((a, b) => a.dep - b.dep); // achterste eerst
   sceneKey = key; return (scenePlan = plan);
 }
