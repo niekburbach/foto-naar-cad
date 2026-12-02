@@ -116,7 +116,7 @@ function frame() {
   let fov = lerp(30, 100, wide); fov = lerp(fov, 2.5, snap);
   const iso = p >= 0.87;
   const az = AZ0 + lerp(0, Math.PI * 2, spin) + snap * (Math.PI / 4); // nieuwe hoek: schuin voor-rechts
-  const el = lerp(lerp(0.14, 0.42, spin), Math.atan(1 / Math.SQRT2), snap); // 8° -> 24° -> isometrisch 35,3°, nooit van onder
+  const el = lerp(lerp(0.1, 0.3, spin), 0.44, snap); // 6° -> 17° -> 25° (lager dan echt isometrisch 35°, op verzoek), nooit van onder
   lens.style.opacity = seg(p, 0.66, 0.69) * (1 - seg(p, 0.97, 1));
   lens.querySelector('b').textContent = iso ? 'Isometric' : Math.round(fov) + '°';
   lens.querySelector('span').textContent = iso ? 'parallel projection' : fov > 70 ? 'wide angle' : fov < 12 ? 'telephoto' : 'lens';
