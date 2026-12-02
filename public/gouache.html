@@ -25,11 +25,16 @@ header p{margin:0;color:var(--mute);max-width:40em}
 @media(max-width:879px){.stage{min-height:320px;height:min(64vh,500px)}}
 .stage canvas{position:absolute;left:16px;top:60px;width:calc(100% - 32px);height:calc(100% - 76px);object-fit:contain}
 .stage.drag{outline:3px dashed var(--blue);outline-offset:-10px}
+.stage.cmpv{cursor:ew-resize;touch-action:pan-y}
+.cmp{position:absolute;pointer-events:none;--x:50%}
+.cmp .handle{position:absolute;top:50%;left:var(--x);width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:0;background:#fff;color:#222;display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.3);pointer-events:auto;cursor:ew-resize;padding:0}
+.cmp .handle:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute)}
 .empty b{display:block;font:700 22px Archivo,system-ui,sans-serif;color:var(--ink);margin-bottom:4px}
 .bar{z-index:2;position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none}
 .seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;pointer-events:auto}
 .seg button{font:500 14px Inter,sans-serif;border:0;background:none;color:var(--ink);padding:6px 10px;border-radius:6px;cursor:pointer}
+.seg button:disabled{opacity:.4;cursor:default}
 .seg button[aria-pressed=true]{background:var(--blue);color:#fff}
 .busy{z-index:4;position:absolute;right:14px;bottom:12px;font-size:13px;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:3px 10px}
 aside{display:flex;flex-direction:column;gap:14px}
@@ -62,9 +67,10 @@ aside{display:flex;flex-direction:column;gap:14px}
       <canvas id="cv" hidden></canvas>
       <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.<br>De achtergrond mag gewoon blijven staan; de AI haalt hem weg.</div></div>
       <div class="bar" id="bar" hidden>
-        <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Foto</button><button type="button" data-v="g" aria-pressed="true">Gouache</button></div>
+        <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Foto</button><button type="button" data-v="g" aria-pressed="true">Gouache</button><button type="button" data-v="cmp" aria-pressed="false" disabled>Vergelijk</button></div>
         <div class="seg" id="bgs" aria-label="Achtergrond van het voorbeeld"><button type="button" data-b="" aria-pressed="true">Crème</button><button type="button" data-b="bg-white" aria-pressed="false">Wit</button><button type="button" data-b="bg-check" aria-pressed="false">Ruit</button></div>
       </div>
+      <div class="cmp" id="cmp" hidden><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en gouache vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
       <div class="busy" id="busy" hidden>Bezig…</div>
     </div>
     <aside>

@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 900;
 let src = null; // canvas met de originele foto (max. 4000 px)
-let name = 'gouache', view = 'g', last = null, aiBlob = null;
+let name = 'gouache', view = 'g', ai = null, aiBlob = null, split = 0.5; // ai: canvas met het gouache-resultaat
 
 // ---------- foto laden ----------
 $('file').onchange = () => { const f = $('file').files[0]; if (f) openFile(f); };
@@ -23,9 +23,8 @@ function setSource(bmp) {
   src.width = Math.round(bmp.width * s); src.height = Math.round(bmp.height * s);
   src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height);
   $('empty').hidden = true; $('bar').hidden = false; $('cv').hidden = false; $('dl').disabled = true; $('ai').disabled = false;
-  const photo = scaled(PREVIEW);
-  src.alpha = hasAlpha(photo);
-  aiBlob = null; last = { photo, g: null };
+  src.alpha = hasAlpha(scaled(PREVIEW));
+  ai = aiBlob = null; $('views').querySelector('[data-v=cmp]').disabled = true;
   setView('photo'); draw();
   say('Klik op Schilderen met AI.');
 }
@@ -52,24 +51,55 @@ $('ai').onclick = async () => {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Er ging iets mis (' + r.status + ').');
     const blob = await r.blob(), bmp = await createImageBitmap(blob), o = document.createElement('canvas');
     o.width = bmp.width; o.height = bmp.height;
-    const g = o.getContext('2d'); g.drawImage(bmp, 0, 0);
-    aiBlob = blob; last = { ...last, g: g.getImageData(0, 0, o.width, o.height) };
-    $('dl').disabled = false; setBg('bg-check'); setView('g'); draw();
+    o.getContext('2d').drawImage(bmp, 0, 0);
+    ai = o; aiBlob = blob; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
+    $('dl').disabled = false; setBg('bg-check'); setView('cmp'); draw();
     say('Klaar! Download de transparante PNG (' + o.width + ' × ' + o.height + ' px).');
   } catch (e) { say(e.message, true); } finally { $('ai').disabled = false; $('busy').hidden = true; }
 };
 
 // ---------- voorbeeld ----------
+// Vergelijk: links van de schuif de foto, rechts de gouache, allebei in hetzelfde vak (de maat van de gouache).
 function draw() {
-  if (!last) return;
-  const im = view === 'photo' || !last.g ? last.photo : last.g, cv = $('cv');
-  cv.width = im.width; cv.height = im.height;
-  cv.getContext('2d').putImageData(im, 0, 0);
+  if (!src) return;
+  const cmp = view === 'cmp' && ai, base = view === 'photo' || !ai ? src : ai, cv = $('cv');
+  const s = Math.min(1, 1600 / Math.max(base.width, base.height));
+  cv.width = Math.round(base.width * s); cv.height = Math.round(base.height * s);
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+  if (cmp) {
+    const x = Math.round(cv.width * split);
+    g.save(); g.beginPath(); g.rect(0, 0, x, cv.height); g.clip(); g.drawImage(src, 0, 0, cv.width, cv.height); g.restore();
+    g.drawImage(ai, x / s, 0, ai.width - x / s, ai.height, x, 0, cv.width - x, cv.height);
+  } else g.drawImage(base, 0, 0, cv.width, cv.height);
+  stage.classList.toggle('cmpv', !!cmp); $('cmp').hidden = !cmp;
+  if (cmp) { // schuif over het zichtbare beeld leggen (canvas toont het beeld met object-fit: contain)
+    const r = cv.getBoundingClientRect(), o = stage.getBoundingClientRect(), k = Math.min(r.width / cv.width, r.height / cv.height);
+    const w = cv.width * k, h = cv.height * k;
+    Object.assign($('cmp').style, { left: r.left - o.left + (r.width - w) / 2 + 'px', top: r.top - o.top + (r.height - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+    $('cmp').style.setProperty('--x', split * 100 + '%'); $('handle').setAttribute('aria-valuenow', Math.round(split * 100));
+  }
 }
 function setView(v) { view = v; for (const x of $('views').children) x.setAttribute('aria-pressed', String(x.dataset.v === v)); }
 function setBg(c) { stage.classList.remove('bg-white', 'bg-check'); if (c) stage.classList.add(c); for (const x of $('bgs').children) x.setAttribute('aria-pressed', String(x.dataset.b === c)); }
-$('views').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; setView(b.dataset.v); draw(); };
+$('views').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; setView(b.dataset.v); draw(); };
 $('bgs').onclick = (e) => { const b = e.target.closest('button'); if (b) setBg(b.dataset.b); };
+addEventListener('resize', () => draw());
+
+// ---------- schuifvergelijking: slepen, klikken, pijltjestoetsen (zoals op de hoofdpagina) ----------
+let raf = 0;
+const setSplit = (f) => { split = Math.min(1, Math.max(0, f)); if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+const splitAt = (e) => { const r = $('cmp').getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width); };
+stage.addEventListener('pointerdown', (e) => {
+  if (view !== 'cmp' || !ai || e.button > 0 || e.target.closest('.seg')) return;
+  e.preventDefault(); stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); splitAt(e); $('handle').focus({ preventScroll: true });
+});
+stage.addEventListener('pointermove', (e) => { if (stage.classList.contains('dragging')) splitAt(e); });
+['pointerup', 'pointercancel'].forEach((t) => stage.addEventListener(t, () => stage.classList.remove('dragging')));
+$('handle').addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[e.key];
+  if (d) setSplit(split + d); else if (e.key === 'Home') setSplit(0); else if (e.key === 'End') setSplit(1); else return;
+  e.preventDefault();
+});
 
 // ---------- download ----------
 $('dl').onclick = () => {
