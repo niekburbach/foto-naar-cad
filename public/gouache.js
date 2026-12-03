@@ -180,6 +180,9 @@ function saveFile(blob, file) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-window.gouacheStyle = (s) => { style = s; }; // gekozen tegel op de generatorpagina
+window.gouacheStyle = (s) => { style = s; };
+// Foto van buiten (stand van het 3D-model, of de foto die app.js al heeft), zonder te schilderen
+window.gouacheSource = async (blob, n) => { if (n) name = n; setSource(await createImageBitmap(blob)); };
+window.gouacheHasPhoto = () => !!src; // gekozen tegel op de generatorpagina
 
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }

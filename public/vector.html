@@ -96,7 +96,21 @@ select.b3d{width:auto;appearance:auto}
 .gen[data-mode=style] #stage,.gen:not([data-mode=style]) #g-stage{display:none!important}
 .gen[data-step="1"] .gx,.gen:not([data-photo]) .gx{display:none}
 .gen:not([data-step="3"]) .views,.gen:not([data-step="3"]) .gbar{visibility:hidden}
-.gen .views,.gen .gbar{display:none!important} /* keuze Niek: resultaat altijd als Vergelijk, geen weergaveknoppen */
+.gen .views,.gen .gbar{display:none!important}
+/* stijlkeuze: popup boven de balk; kiezen verandert alleen de keuze */
+.smenu{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:7;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;border-radius:20px;background:rgba(255,253,247,.94);backdrop-filter:blur(10px);box-shadow:0 18px 40px -18px rgba(29,29,27,.5);width:min(420px,calc(100% - 24px))}
+.smenu[hidden]{display:none}
+.ipop{display:block;width:min(360px,calc(100% - 24px));padding:14px 16px}
+.ipop p{margin:0;font-size:14px;line-height:1.45}
+.pill.info{width:34px;height:34px;padding:0;justify-content:center;border:1.5px solid rgba(29,29,27,.3);font:600 15px/1 Georgia,serif;font-style:italic}
+.gmsg span:not(.bad){display:none!important} /* keuze Niek: geen losse uitlegregels, alleen fouten; uitleg zit achter de i */
+.smenu button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:14px;background:none;padding:6px 4px 8px;font:500 14px/1.2 Outfit,system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.smenu button img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--card2)}
+.smenu button em{font-style:normal;font-size:11px;color:var(--mute)}
+.smenu button:hover,.smenu button:focus-visible{background:rgba(29,29,27,.07);outline:none}
+.smenu button[aria-checked=true]{background:var(--ink);color:var(--bg)}.smenu button[aria-checked=true] em{color:#d8d0bb}
+body.view3d .gen #stage{display:block!important}body.view3d .gen #g-stage{display:none!important}
+body.view3d .gen #msg{display:inline-block!important} /* keuze Niek: resultaat altijd als Vergelijk, geen weergaveknoppen */
 .gx{position:absolute;right:14px;top:14px;z-index:5;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,253,247,.9);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 12px -6px rgba(29,29,27,.4)}
 .gen[data-step="3"] .gx,.gen[data-step="4"] .gx,.gen[data-step="4"] .gmsg{display:none}
 /* zwevende balk: altijd één rij */
@@ -219,7 +233,10 @@ body.view3d .tools3d{display:flex!important}
       </div>
       <button type="button" class="gx" id="clear" aria-label="Remove photo" title="Remove photo">×</button>
       <p class="gmsg"><span id="msg" role="status"></span><span id="g-msg" role="status"></span></p>
+      <div class="smenu" id="smenu" role="menu" aria-label="Choose a style" hidden><button type="button" role="menuitemradio" data-mode="3d" aria-checked="false"><img src="/onboarding/tile-3d.webp" alt=""><span>3D model</span><em>5</em></button><button type="button" role="menuitemradio" data-mode="vector" aria-checked="false"><img src="/onboarding/brommer-vector.webp" alt=""><span>Vector</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="gouache" aria-checked="false"><img src="/onboarding/brommer-gouache.webp" alt=""><span>Gouache</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="retro" aria-checked="false"><img src="/onboarding/brommer-retro.webp" alt=""><span>Retro</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="editorial" aria-checked="false"><img src="/onboarding/brommer-editorial.webp" alt=""><span>Editorial</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="aquarel" aria-checked="false"><img src="/onboarding/brommer-aquarel.webp" alt=""><span>Watercolour</span><em>1</em></button></div>
+      <div class="smenu ipop" id="infoPop" role="dialog" aria-label="About this step" hidden><p id="infoTxt"></p></div>
       <div class="float" id="float" hidden>
+        <button type="button" class="pill info" id="info" aria-label="About this step" aria-expanded="false" aria-controls="infoPop">i</button>
         <label class="pill slider" id="fDetail"><span class="t">Detail</span> <input type="range" id="minlen" autocomplete="off" min="0" max="100" value="50" aria-label="Detail"><output id="minlenOut"></output></label>
         <button type="button" class="pill" id="angle" data-t="5" title="Makes a 3D model of the object, so you can turn it to any angle first" aria-label="Different angle">↻<span class="t"> Different angle</span></button>
         <button type="button" class="pill" id="to3d" title="Show the 3D model of this photo again" aria-label="3D model">↻<span class="t"> 3D model</span></button>
@@ -227,7 +244,8 @@ body.view3d .tools3d{display:flex!important}
         <button type="button" class="pill main arrow" id="make3d" data-t="5" disabled>Make 3D model</button>
         <button type="button" class="pill main arrow" id="g-ai" data-t="1" disabled>Make gouache</button>
         <button type="button" class="pill main arrow" id="dl3d">Download 3D model</button>
-        <button type="button" class="pill" id="other">Other<span class="t"> style</span></button>
+        <button type="button" class="pill" id="other" aria-haspopup="menu" aria-expanded="false" aria-controls="smenu">Vector ▾</button>
+        <button type="button" class="pill main arrow" id="conv" data-t="1">Convert this angle</button>
         <button type="button" class="pill main arrow" id="toExport">Export</button>
       </div>
       <div class="f" id="codeRow" hidden><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
@@ -281,8 +299,8 @@ body.view3d .tools3d{display:flex!important}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=8"></script>
-<script type="module" src="gouache.js?v=4"></script>
-<script type="module" src="generator.js?v=8"></script>
+<script type="module" src="app.js?v=10"></script>
+<script type="module" src="gouache.js?v=10"></script>
+<script type="module" src="generator.js?v=10"></script>
 </body>
 </html>

@@ -19,11 +19,22 @@ function title() {
 // welke knoppen in de zwevende balk staan, per stand (altijd één rij)
 function pills() {
   const e = engine(), v = view3d(), photo = gen.hasAttribute('data-photo');
-  if (v) return step === 2 || step === 3 ? ['go', 'dl3d', 'other'] : [];
+  if (v) return step === 2 || step === 3 ? ['conv', 'dl3d', 'other'] : [];
   const angle = has3d ? 'to3d' : 'angle'; // bestaat er al een 3D-model van deze foto, dan '3D' in plaats van 'Different angle'
-  if (step === 2) { if (!photo) return []; return e === 'style' ? ['g-ai'] : e === '3d' ? [has3d ? 'to3d' : 'make3d'] : [angle, 'go']; }
+  if (step === 2) { if (!photo) return []; return e === 'style' ? ['other', 'g-ai'] : e === '3d' ? ['other', has3d ? 'to3d' : 'make3d'] : [angle, 'other', 'go']; }
   if (step === 3) return e === 'style' ? ['other', 'toExport'] : ['fDetail', angle, 'other', 'toExport'];
   return [];
+}
+// korte uitleg achter het i-knopje, per stap en stijl
+function info() {
+  const e = engine(), n = NAMES[mode];
+  if (view3d()) return 'Turn the model with your mouse or finger; straight from above works too. "Convert this angle" draws this view in ' + (e === 'style' ? n : 'vector') + '. "Download 3D model" gives you Rhino, OBJ or GLB.';
+  if (step === 2) return e === 'style' ? 'The AI cuts out your subject and paints it in ' + n + ', with a transparent background. Ready in about 30 to 50 seconds.'
+    : e === '3d' ? 'We build a 3D model of the subject (5 tokens, about a minute). Then turn it to any angle, convert that view or download the model.'
+    : 'We cut out the main subject and draw it as clean lines (1 token). "Different angle" first makes a 3D model (5 tokens), so you can turn it before drawing.';
+  if (step === 3) return e === 'style' ? 'Drag the slider over the image to compare it with your photo. Pick another style with the style button to paint the same photo again.'
+    : 'Drag the slider over the drawing to compare it with your photo. Detail: lower removes short bits, 0% keeps only the outline.';
+  return '';
 }
 function render() {
   gen.dataset.step = step; gen.dataset.mode = engine();
@@ -35,10 +46,13 @@ function render() {
     b.querySelector('em').textContent = s < step ? '✓' : s;
     b.disabled = s === step || (s > step && !(s === 3 && hasResult) && !(s === 4 && hasResult));
   }
-  const show = pills();
+  const show = pills(); if (show.length) show.push('info');
+  $('infoTxt').textContent = info();
   for (const el of $('float').children) el.hidden = !show.includes(el.id);
   $('float').hidden = !show.length;
   $('g-ai').textContent = 'Make ' + NAMES[mode].toLowerCase();
+  $('other').textContent = NAMES[mode] + ' ▾';
+  $('conv').textContent = 'Convert this angle' + (engine() === 'style' ? ' · ' + NAMES[mode] : '');
   for (const b of $('picker').children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   $('pickInfo').textContent = NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token');
 }
@@ -46,14 +60,45 @@ function go(s, exp) { step = s; gen.dataset.exp = exp || ''; render(); dispatchE
 function choose(m) {
   mode = m; if (STYLES.includes(m)) window.gouacheStyle?.(m);
   history.replaceState(null, '', location.pathname + '?mode=' + m);
-  render();
+  render(); feedStyle();
 }
 
 $('picker').onclick = (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.mode); };
 $('picker').ondblclick = (e) => { if (e.target.closest('button')) go(2); };
 $('next').onclick = () => go(2);
 $('steps').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) go(+b.dataset.s); };
-$('other').onclick = () => go(1);
+// stijlknop in de balk: popup met de zes stijlen (muis erover, klik/tik, of Enter); kiezen maakt nog niets
+const menu = $('smenu'), other = $('other'); let closeT = 0;
+function openMenu(on) {
+  clearTimeout(closeT); if (on) openInfo(false); menu.hidden = !on; other.setAttribute('aria-expanded', String(on));
+  for (const b of menu.children) { b.hidden = view3d() && b.dataset.mode === '3d'; b.setAttribute('aria-checked', String(b.dataset.mode === mode)); }
+}
+other.onclick = () => openMenu(menu.hidden);
+other.onmouseenter = () => openMenu(true);
+for (const el of [other, menu]) { el.onmouseleave = () => { closeT = setTimeout(() => openMenu(false), 250); }; }
+menu.onmouseenter = () => clearTimeout(closeT);
+menu.onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  choose(b.dataset.mode); openMenu(false); other.focus();
+  if (!view3d() && step === 3) go(2); // nieuwe stijl: terug naar de foto met de "Make …"-knop
+};
+const ipop = $('infoPop'), ib = $('info');
+const openInfo = (on) => { ipop.hidden = !on; ib.setAttribute('aria-expanded', String(on)); if (on) openMenu(false); };
+ib.onclick = () => openInfo(ipop.hidden);
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!menu.hidden) { openMenu(false); other.focus(); } if (!ipop.hidden) { openInfo(false); ib.focus(); } });
+addEventListener('pointerdown', (e) => {
+  if (!menu.hidden && !menu.contains(e.target) && e.target !== other) openMenu(false);
+  if (!ipop.hidden && !ipop.contains(e.target) && e.target !== ib) openInfo(false);
+});
+// schilderstijl gekozen maar gouache.js heeft de foto nog niet (bv. teruggehaald uit Recent): die van app.js doorgeven
+function feedStyle() { const f = window.appFile?.(); if (engine() === 'style' && f && !window.gouacheHasPhoto?.()) window.gouacheSource?.(f, f.name.replace(/\.[^.]+$/, '')); }
+// "Convert this angle": vector met app.js; een schilderstijl krijgt de stand van het 3D-model als foto en schildert die
+$('conv').onclick = async () => {
+  if (engine() !== 'style') return $('go').click();
+  $('conv').disabled = true;
+  try { const blob = await window.snap3d(); window.leave3d(); await window.gouacheSource(blob, 'angle'); $('g-ai').click(); }
+  catch (e) { $('msg').textContent = 'Could not use this angle: ' + e.message; } finally { $('conv').disabled = false; }
+};
 $('toExport').onclick = () => go(4);
 $('dl3d').onclick = () => go(4, '3d');
 // 3D-export: eigen maatveld, doorgegeven aan de velden die app.js voor Rhino en OBJ leest

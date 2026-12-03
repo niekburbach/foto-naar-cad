@@ -258,7 +258,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'No lines left. Raise "Detail".' : 'No lines yet.';
   draw();
 }
-function setView(v) { st.view = v; document.body.classList.toggle('view3d', v === '3d'); document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert this view to lines' : 'Make vector'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.body.classList.toggle('view3d', v === '3d'); document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert this angle' : 'Make vector'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -340,6 +340,10 @@ $('brhino').onchange = (e) => { const k = e.target.value; e.target.value = ''; i
 // Export-stap van de generator: 3D-model downloaden als Rhino (.3dm), OBJ met textuur (.zip) of het originele GLB.
 // Is er van deze foto al een 3D-model (deze sessie, in deze browser of als link)? Dan toont de balk '3D' i.p.v. 'Different angle'.
 window.has3d = async () => !!(st.has3d || glbMem.get(st.glbKey) || st.glbUrl || (st.glbKey && (await getGlb(st.glbKey))));
+// Hooks voor de generator: stand van het 3D-model als foto (voor de schilderstijlen), 3D-weergave verlaten, de huidige foto.
+window.snap3d = async () => whiteKeyPng(await v3d.snapshot(1536, false));
+window.leave3d = () => setView(st.ai ? 'cmp' : 'photo');
+window.appFile = () => st.file;
 window.show3d = () => (st.has3d ? setView('3d') : make3d(null, true));
 window.download3d = (kind) => {
   if (kind !== 'glb') return rhinoExport(kind);
