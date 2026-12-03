@@ -13,12 +13,13 @@ function title() {
   if (step === 1) return 'What do you want to <span>make?</span>';
   if (step === 2) return view3d() ? 'Turn it to your <span>angle.</span>' : 'Add your <span>photo.</span>';
   if (step === 3) return style ? 'Your <span>illustration.</span>' : 'Your <span>drawing.</span>';
+  if (gen.dataset.exp === '3d') return 'Download your <span>3D model.</span>';
   return style ? 'Download your <span>image.</span>' : 'Download your <span>block.</span>';
 }
 // welke knoppen in de zwevende balk staan, per stand (altijd één rij)
 function pills() {
   const e = engine(), v = view3d(), photo = gen.hasAttribute('data-photo');
-  if (v) return ['go'];
+  if (v) return step === 2 || step === 3 ? ['go', 'dl3d', 'other'] : [];
   if (step === 2) { if (!photo) return []; return e === 'style' ? ['g-ai'] : e === '3d' ? ['make3d'] : ['angle', 'go']; }
   if (step === 3) return e === 'style' ? ['other', 'toExport'] : ['fDetail', 'angle', 'other', 'toExport'];
   return [];
@@ -40,7 +41,7 @@ function render() {
   for (const b of $('picker').children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   $('pickInfo').textContent = NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token');
 }
-function go(s) { step = s; render(); dispatchEvent(new Event('resize')); }
+function go(s, exp) { step = s; gen.dataset.exp = exp || ''; render(); dispatchEvent(new Event('resize')); }
 function choose(m) {
   mode = m; if (STYLES.includes(m)) window.gouacheStyle?.(m);
   history.replaceState(null, '', location.pathname + '?mode=' + m);
@@ -53,6 +54,9 @@ $('next').onclick = () => go(2);
 $('steps').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) go(+b.dataset.s); };
 $('other').onclick = () => go(1);
 $('toExport').onclick = () => go(4);
+$('dl3d').onclick = () => go(4, '3d');
+// 3D-export: eigen maatveld, doorgegeven aan de velden die app.js voor Rhino en OBJ leest
+for (const b of document.querySelectorAll('[data-3d]')) b.onclick = () => { $('bw').value = $('bw3').value; $('unit').value = $('unit3').value; window.download3d?.(b.dataset['3d']); };
 $('angle').onclick = () => $('b3d').click(); // 3D-model van het object (5 tokens), daarna draaien en opnieuw tekenen
 $('make3d').onclick = () => $('b3d').click();
 // opnieuw beginnen met dezelfde keuze: de pagina schoon laden is het simpelst en zeker

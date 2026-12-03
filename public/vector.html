@@ -138,7 +138,16 @@ select.b3d{width:auto;appearance:auto}
 .k:hover:not(:disabled){border-color:var(--ink)}
 .k:disabled{opacity:.45;cursor:default}
 .another{margin-top:auto;align-self:stretch;text-align:center}
-.gen[data-mode=style] .exp-app,.gen:not([data-mode=style]) .exp-style{display:none!important}
+.gen[data-mode=style] .exp-app,.gen:not([data-mode=style]) .exp-style,.gen[data-exp="3d"] .exp-app,.gen[data-exp="3d"] .exp-style,.gen:not([data-exp="3d"]) .exp-3d{display:none!important}
+body.view3d #go{background:none;color:var(--ink)}
+body.view3d #go::after{background:rgba(29,29,27,.1)}
+body.view3d .gx,#brhino{display:none!important}
+body.view3d .tools3d{display:flex!important}
+.tools3d{justify-content:flex-start}
+.tools3d .persp{gap:10px;border-radius:999px;padding:9px 16px;background:rgba(255,253,247,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45);font:500 15px/1.2 Outfit,system-ui,sans-serif}
+.tools3d .persp input[type=range]{width:120px;accent-color:var(--g1)}
+.tools3d .persp output{color:var(--mute);font-weight:400}
+.gx{background:rgba(255,253,247,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45)}
 @media(prefers-reduced-motion:reduce){.exp{transition:none}}
 /* bibliotheek onder de vouw */
 .below{max-width:1680px;margin:0 auto;padding:0 max(2.4vw,16px) 60px}
@@ -216,6 +225,7 @@ select.b3d{width:auto;appearance:auto}
         <button type="button" class="pill main arrow" id="go" data-t="1" disabled>Make vector</button>
         <button type="button" class="pill main arrow" id="make3d" data-t="5" disabled>Make 3D model</button>
         <button type="button" class="pill main arrow" id="g-ai" data-t="1" disabled>Make gouache</button>
+        <button type="button" class="pill main arrow" id="dl3d">Download 3D model</button>
         <button type="button" class="pill" id="other">Other<span class="t"> style</span></button>
         <button type="button" class="pill main arrow" id="toExport">Export</button>
       </div>
@@ -233,6 +243,12 @@ select.b3d{width:auto;appearance:auto}
         <button type="button" id="dDxfL" hidden disabled>DXF lines</button>
         <div class="fmt"><div><b>SVG</b><span>Illustrator, Figma, web</span></div><button type="button" class="k" id="dSvg" disabled>Download</button></div>
         <div class="fmt"><div><b>PNG</b><span>Transparent, for boards</span></div><button type="button" class="k" id="dPng" disabled>Download</button></div>
+      </div>
+      <div class="exp-3d" style="display:flex;flex-direction:column;gap:10px">
+        <div class="ecard"><label for="bw3">Real width</label><div class="wu"><input id="bw3" type="number" min="0.001" step="any" value="1000" inputmode="decimal" aria-describedby="bw3n"><select id="unit3" aria-label="Unit"><option>mm</option><option>cm</option><option>m</option></select></div><span class="mute" id="bw3n" style="font-size:12px">Used for the Rhino and OBJ files. Z up, origin at bottom centre.</span></div>
+        <div class="fmt"><div><b>Rhino</b><span>.3dm, real size, for Rhino and Grasshopper</span></div><button type="button" class="k dark" data-3d="3dm">Download</button></div>
+        <div class="fmt"><div><b>OBJ</b><span>.zip with texture, for SketchUp, 3ds Max, Blender</span></div><button type="button" class="k" data-3d="obj">Download</button></div>
+        <div class="fmt"><div><b>GLB</b><span>The original model, for the web, Blender, Unity</span></div><button type="button" class="k" data-3d="glb">Download</button></div>
       </div>
       <div class="exp-style" style="display:flex;flex-direction:column;gap:10px">
         <div class="fmt"><div><b>PNG</b><span>Transparent background, for boards</span></div><button type="button" class="k dark" id="g-dl" disabled>Download</button></div>
@@ -264,8 +280,8 @@ select.b3d{width:auto;appearance:auto}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=7"></script>
 <script type="module" src="gouache.js?v=4"></script>
-<script type="module" src="generator.js?v=4"></script>
+<script type="module" src="generator.js?v=6"></script>
 </body>
 </html>

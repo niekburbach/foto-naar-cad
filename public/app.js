@@ -191,7 +191,7 @@ function draw() {
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; // scherp verkleinen (standaard is 'low': korrelig en vaag)
   const cmp = st.view === 'cmp', vec = cmp || st.view === 'vec';
-  $('v3d').hidden = st.view !== '3d'; if (st.view === '3d') { $('cmp').hidden = true; $('vsvg').toggleAttribute('hidden', true); return; }
+  $('v3d').hidden = st.view !== '3d'; if (st.view === '3d') { x.clearRect(0, 0, W, H); $('vimg').hidden = true; $('cmp').hidden = true; $('vsvg').toggleAttribute('hidden', true); return; }
   const img = st.view === 'photo' ? st.photo : st.view === 'ai' ? st.ai : null;
   const iw = vec ? st.w : img?.width, ih = vec ? st.h : img?.height; $('cmp').hidden = !cmp || !iw; $('vsvg').toggleAttribute('hidden', !vec || !iw); $('vimg').hidden = true; if (!iw) return;
   const pad = Math.min(36, W * .05), s = Math.min((W - 2 * pad) / iw, (H - 2 * pad) / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
@@ -333,10 +333,16 @@ async function rhinoExport(kind) {
   try {
     const rh = await import('./rhino.js');
     if (kind === '3dm') save(name + '.3dm', await rh.to3dm(m, opt)); else save(name + '-obj.zip', await rh.toObjZip(m, opt));
-    msg('Gedownload: ' + name + (kind === '3dm' ? '.3dm' : '-obj.zip') + ' (' + opt.width + ' ' + opt.unit + ' breed, Z omhoog).');
+    msg('Downloaded: ' + name + (kind === '3dm' ? '.3dm' : '-obj.zip') + ' (' + opt.width + ' ' + opt.unit + ' wide, Z up).');
   } catch (e) { msg('Making the Rhino file failed: ' + e.message, true); } finally { $('brhino').disabled = false; }
 }
 $('brhino').onchange = (e) => { const k = e.target.value; e.target.value = ''; if (k) rhinoExport(k); };
+// Export-stap van de generator: 3D-model downloaden als Rhino (.3dm), OBJ met textuur (.zip) of het originele GLB.
+window.download3d = (kind) => {
+  if (kind !== 'glb') return rhinoExport(kind);
+  const g = glbMem.get(st.glbKey); if (!g) return msg('There is no 3D model to download yet.', true);
+  save((st.file?.name || 'model').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w\- ]+/g, '_').trim() + '.glb', g);
+};
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 $('dDxf').onclick = () => save(blockName($('bname').value) + '.dxf', new Blob([makeDxf('gevuld')], { type: 'application/dxf' }));
 $('dDxfL').onclick = () => save(blockName($('bname').value) + '-lijnen.dxf', new Blob([makeDxf('lijnen')], { type: 'application/dxf' }));
@@ -412,7 +418,7 @@ async function make3d(own, onlyKnown) {
     st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
     if (!(await v3d.show($('v3d'), glb))) throw new Error('Your browser cannot show 3D (no WebGL).');
     st.has3d = true; setView('3d'); save3dThumb(st.glbKey); dispatchEvent(new Event('gen:3d'));
-    msg('Rotate the model with your mouse or finger (straight from above works too). Then click "Convert from this 3D view".');
+    msg('Turn the model to the view you need, then convert it to lines or download it.');
   } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
   finally { clearInterval(timer); bar(null); $('b3d').disabled = false; }
 }
