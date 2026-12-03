@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Photo to CAD block · Foto naar lijnen</title>
-<meta name="description" content="Turn a photo into a clean line drawing and download it as a DXF block or SVG.">
+<title>Make · Foto naar lijnen</title>
+<meta name="description" content="Turn one photo into a CAD block, a 3D model or an illustration in gouache, retro, editorial or watercolour.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
@@ -68,37 +68,63 @@ details.layers p{margin:8px 0 0}
 .libbox{margin-top:22px;background:var(--card);border-radius:18px;padding:16px 18px;font-size:14px;color:var(--mute)}
 .libbox p{margin:0 0 6px}
 .libbox code{background:var(--bg);border-radius:6px;padding:2px 6px;color:var(--ink);user-select:all;word-break:break-all}
+/* generator: zes tegels kiezen wat je maakt; body-klasse m-vec / m-3d / m-style bepaalt wat zichtbaar is */
+.picker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.picker button{position:relative;display:block;padding:0;border:2px solid transparent;border-radius:16px;overflow:hidden;background:var(--card2);cursor:pointer;aspect-ratio:4/3;text-align:left;color:var(--ink);font:inherit;transition:transform .15s,border-color .15s}
+.picker button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.picker button img.c{object-fit:contain;inset:auto 6% 4% 6%;width:88%;height:78%}
+.picker button span{position:absolute;left:7px;top:7px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none}
+.picker button b{background:var(--card);border-radius:8px;padding:2px 9px;font-size:15px;font-weight:500;letter-spacing:-.01em}
+.picker button small{background:rgba(251,244,224,.9);border-radius:6px;padding:0 7px;font-size:11px}
+.picker button:hover{transform:translateY(-2px)}
+.picker button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.picker button[aria-pressed=true]::after{content:'✓';position:absolute;right:7px;top:7px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px}
+.drop.slim{margin-top:12px;padding:10px}
+.drop.slim .ico{width:36px;height:36px;border-radius:10px}
+.go{margin-top:12px}
+body:not(.m-vec) .for-vec,body:not(.m-3d) .for-3d,body:not(.m-style) .for-style,body.m-style .for-ai{display:none!important}
+body.m-3d:not(.view3d) #go{display:none}
+body.view3d .tools3d{display:flex!important}
+@media(max-width:980px){.panel{order:-1}}
+.gstage{display:grid;place-items:center}
+.gstage canvas{position:absolute;left:18px;top:66px;width:calc(100% - 36px);height:calc(100% - 84px);object-fit:contain}
+.gbar{z-index:2;position:absolute;left:14px;top:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}
+.gbar .seg{pointer-events:auto}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.lib .card{padding:8px;border-radius:18px;display:flex;flex-direction:column}
+.lib .open{border:0;padding:0;cursor:pointer;aspect-ratio:1;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#ece1c3 0 25%,#f7f0dc 0 50%) 0 0/16px 16px;transition:transform .15s}
+.lib .open:hover,.lib .open:focus-visible{transform:translateY(-2px)}
+.lib img{width:100%;height:100%;object-fit:contain;display:block}
+.lib .meta{padding:9px 4px 0;font-size:14px;line-height:1.35}
+.lib .meta b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib .meta span{color:var(--mute);font-size:13px}
+.lib .acts{display:flex;justify-content:space-between;padding:2px 4px 0}
+.lib .acts .link{font-size:13px}
 </style>
 </head>
-<body>
+<body class="m-vec">
 <main class="tool">
   <header class="thead">
     <div>
-      <h1 class="h1">Photo to <span class="g">CAD block.</span></h1>
-      <p class="lead">An AI model redraws your photo as a clean line drawing. Download it as a DXF block or SVG for AutoCAD, Rhino, ArchiCAD, SketchUp or Illustrator.</p>
+      <h1 class="h1">Make it from <span class="g">one photo.</span></h1>
+      <p class="lead">Drop a photo, pick what you want: a CAD block, a 3D model or an illustration in one of four styles.</p>
     </div>
-    <nav class="modes" aria-label="What do you want to make?">
-      <a href="/vector" aria-current="page"><img src="/onboarding/brommer-vector.webp" alt="">Vector</a>
-      <a href="/gouache?style=gouache"><img src="/onboarding/brommer-gouache.webp" alt="">Illustration</a>
-      <a href="/make"><img src="/onboarding/hoek-vector.webp" alt="">All</a>
-    </nav>
   </header>
 
   <div class="work">
     <div class="left">
-      <div class="stage" id="stage">
+      <div class="stage for-ai" id="stage">
         <canvas id="cv"></canvas>
         <img id="vimg" class="vimg" alt="" hidden decoding="async">
         <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
         <div class="v3d" id="v3d" hidden></div>
         <div class="tools3d" id="tools3d" hidden>
           <div class="b3d small persp" id="persp" hidden title="Far left: isometric (no perspective). To the right: more and more perspective, up to a wide-angle lens."><span>Isometric</span><input type="range" id="perspR" min="0" max="100" step="0.1" value="47" aria-label="Perspective: from isometric to wide angle" autocomplete="off"><span>Wide angle</span><output id="perspOut">45 mm</output></div>
-          <select class="b3d small" id="brhino" hidden aria-label="Download the 3D model for Rhino" title="Download the 3D model for Rhino: width and unit from the Block fields, Z up, origin at bottom centre. Free."><option value="">Download for Rhino</option><option value="3dm">Rhino file (.3dm)</option><option value="obj">OBJ with texture (.zip)</option></select>
-          <button type="button" class="b3d small" id="bglb" title="Use a 3D model (.glb) you already have for this photo: free">Use existing 3D model</button>
-          <button type="button" class="b3d" id="b3d" title="Make 3D" aria-label="Make 3D (about 20 cents)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z"/><path d="M4 7.4 12 12l8-4.6M12 12v9.2"/></svg><span>Make 3D</span></button>
+          <select class="b3d small" id="brhino" hidden aria-label="Download the 3D model for Rhino" title="Download the 3D model for Rhino: width and unit from the Export fields, Z up, origin at bottom centre. Free."><option value="">Download for Rhino</option><option value="3dm">Rhino file (.3dm)</option><option value="obj">OBJ with texture (.zip)</option></select>
+          <button type="button" class="b3d" id="b3d" hidden>Make 3D</button>
         </div>
         <input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden>
-        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18c3-8 6-12 8-12s3 5 8 12"/><circle cx="12" cy="6" r="1.4"/></svg></div><b>Drop a photo here</b><span>or use "Choose a photo". PNG or JPG, max 20 MB.</span></div>
+        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></div><b>Drop a photo here</b><span>or click to choose one. PNG or JPG, max 20 MB.</span></div>
         <div class="views seg" id="views" hidden>
           <button type="button" data-v="photo" aria-pressed="false">Photo</button>
           <button type="button" data-v="ai" aria-pressed="false">AI drawing</button>
@@ -109,34 +135,53 @@ details.layers p{margin:8px 0 0}
         <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>3D view</span><button type="button" class="handle" id="handle" role="slider" aria-label="Compare photo and drawing" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
         <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt" aria-live="polite">Drawing… (±30 s)</div><div class="barbox" id="barBox" role="progressbar" aria-label="3D model progress" aria-valuemin="0" aria-valuemax="100" hidden><i id="barFill"></i></div></div>
       </div>
-      <div class="tiles" id="cluster" hidden aria-label="Views of this object"></div>
+      <div class="tiles for-ai" id="cluster" hidden aria-label="Views of this object"></div>
+      <div class="stage gstage for-style" id="g-stage">
+        <canvas id="g-cv" hidden></canvas>
+        <div class="empty" id="g-empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></div><b>Drop a photo here</b><span>or click to choose one. The background can stay; the AI removes it.</span></div>
+        <div class="gbar" id="g-bar" hidden>
+          <div class="seg" id="g-views"><button type="button" data-v="photo" aria-pressed="false">Photo</button><button type="button" data-v="g" aria-pressed="true">Illustration</button><button type="button" data-v="cmp" aria-pressed="false" disabled>Compare</button></div>
+        </div>
+        <div class="cmp" id="g-cmp" hidden><button type="button" class="handle" id="g-handle" role="slider" aria-label="Compare photo and illustration" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
+        <div class="busy" id="g-busy" hidden><div class="spin"></div><div>Painting…</div></div>
+      </div>
     </div>
 
     <aside class="panel">
       <section class="step">
-        <h2><i>1</i>Photo and style</h2>
-        <label class="drop">
-          <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span>
-          <div><b id="fileLbl">Choose a photo</b><span>PNG or JPG, max 20 MB</span></div>
+        <h2><i>1</i>What do you want to make?</h2>
+        <div class="picker" id="picker" role="group" aria-label="What do you want to make?"><button type="button" data-mode="3d" aria-pressed="false"><img class="" src="/onboarding/tile-3d.webp" alt=""><span><b>3D model</b><small>From one photo · 5 tokens</small></span></button><button type="button" data-mode="vector" aria-pressed="false"><img class="c" src="/onboarding/brommer-vector.webp" alt=""><span><b>Vector</b><small>DXF, SVG, PNG · 1 token</small></span></button><button type="button" data-mode="gouache" aria-pressed="false"><img class="c" src="/onboarding/brommer-gouache.webp" alt=""><span><b>Gouache</b><small>Flat, matte paint · 1 token</small></span></button><button type="button" data-mode="retro" aria-pressed="false"><img class="c" src="/onboarding/brommer-retro.webp" alt=""><span><b>Retro</b><small>1950s hand-tinted · 1 token</small></span></button><button type="button" data-mode="editorial" aria-pressed="false"><img class="c" src="/onboarding/brommer-editorial.webp" alt=""><span><b>Editorial</b><small>Soft and grainy · 1 token</small></span></button><button type="button" data-mode="aquarel" aria-pressed="false"><img class="c" src="/onboarding/brommer-aquarel.webp" alt=""><span><b>Watercolour</b><small>Loose washes · 1 token</small></span></button></div>
+        <label class="drop slim">
+          <span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span>
+          <div><b id="fileLbl">Choose a photo</b><span>PNG, JPG or WebP, max 20 MB</span></div>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         </label>
-        <div class="opts" role="group" aria-label="Style">
-          <label><input type="checkbox" id="detailed"> Detailed</label>
-          <label><input type="checkbox" id="cutout" checked> Cutout</label>
+        <div class="for-vec">
+          <div class="opts" role="group" aria-label="Line style">
+            <label><input type="checkbox" id="detailed"> Detailed</label>
+            <label><input type="checkbox" id="cutout" checked> Cutout</label>
+          </div>
+          <p class="hint" id="modeHint"></p>
         </div>
-        <p class="hint" id="modeHint"></p>
-        <div class="f" id="codeRow" hidden><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
-        <button class="btn go" id="go" type="button" disabled>Convert to lines</button>
-        <p id="msg" role="status"></p>
+        <div class="for-ai">
+          <div class="f" id="codeRow" hidden><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
+          <button class="btn go for-3d" id="make3d" type="button" disabled>Make 3D <small>5 tokens</small></button>
+          <button class="btn go" id="go" type="button" disabled>Convert to lines</button>
+          <p class="for-3d note">Turn the model to the view you want, then convert that view to lines. <button type="button" class="link" id="bglb">Use an existing 3D model</button></p>
+          <p id="msg" role="status"></p>
+        </div>
+        <div class="for-style">
+          <button class="btn go" id="g-ai" type="button" disabled>Paint with AI <small>1 token</small></button>
+          <p id="g-msg" role="status"></p>
+        </div>
       </section>
-      <section class="step">
+      <section class="step for-ai" id="cleanBox" hidden>
         <h2><i>2</i>Clean up</h2>
-        <div class="row"><label for="minlen">Remove short bits<output id="minlenOut"></output></label><input type="range" id="minlen" autocomplete="off" min="0" max="60" value="16"></div>
-        <div class="row"><label for="smooth">Smoothness<output id="smoothOut"></output></label><input type="range" id="smooth" autocomplete="off" min="0" max="4" step="0.25" value="2"></div>
+        <div class="row"><label for="minlen">Detail<output id="minlenOut"></output></label><input type="range" id="minlen" autocomplete="off" min="0" max="60" value="44"></div>
         <p class="stats" id="stats">No lines yet.</p>
       </section>
-      <section class="step">
-        <h2><i>3</i>Block and download</h2>
+      <section class="step for-ai" id="exportBox" hidden>
+        <h2><i>3</i>Export</h2>
         <div class="f"><label for="bname">Block name</label><input id="bname" value="FOTO" maxlength="31" autocomplete="off"></div>
         <div class="grid2">
           <div class="f" style="margin:0"><label for="bw">Width</label><input id="bw" type="number" min="0.001" step="any" value="1000" inputmode="decimal"></div>
@@ -151,10 +196,15 @@ details.layers p{margin:8px 0 0}
         </div>
         <details class="layers"><summary>Which layers are in the DXF?</summary><p>OMTREK (outline with Cutout, 0.18 mm), LIJNEN (all lines inside, 0.05 mm) and VULLING (white fill behind the subject). "DXF filled" also draws the outline as a filled band, so it looks thick in every CAD program. The block is on layer FOTO_BLOK.</p></details>
       </section>
+      <section class="step for-style" id="g-exp" hidden>
+        <h2><i>2</i>Export</h2>
+        <div class="dls"><button class="dl wide" id="g-dl" type="button" disabled>Transparent PNG <small>.png</small></button></div>
+        <p class="note">The background stays transparent, including gaps between arm and body. Use it for your own photos; for photos of other people you need their permission.</p>
+      </section>
     </aside>
   </div>
 
-  <section class="shelf" id="recentBox">
+  <section class="shelf for-ai" id="recentBox">
     <div class="shelf-h">
       <div><h2>Recent drawings</h2><p class="mute">One card per photo. Opening one again is free. <span id="libLine">Loading library…</span></p></div>
       <button type="button" class="link" id="wis">Clear all</button>
@@ -166,10 +216,17 @@ details.layers p{margin:8px 0 0}
       <p>Enter this code on another device to see the same drawings there. Do not share it: anyone with the code can see and delete your drawings.</p>
     </div>
   </section>
+  <section class="shelf for-style">
+    <div class="shelf-h"><div><h2>Your illustrations</h2><p class="mute" id="g-libLine">Loading…</p></div></div>
+    <div class="lib" id="g-lib"></div>
+    <p class="note">Saved under the same library code as your drawings, but kept separate. Click an illustration to open it again, with Compare.</p>
+  </section>
 </main>
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="app.js"></script>
+<script type="module" src="gouache.js"></script>
+<script type="module" src="generator.js"></script>
 </body>
 </html>

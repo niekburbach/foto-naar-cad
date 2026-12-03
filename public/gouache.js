@@ -1,15 +1,13 @@
 // Pagina "Foto naar illustratie": foto kiezen, stijl kiezen (gouache, retro, editorial of aquarel), schilderen met AI (/api/gouache, Seedream), transparante PNG downloaden.
-const $ = (id) => document.getElementById(id);
+// Draait op de generatorpagina (vector.html) naast app.js: eigen elementen hebben het voorvoegsel 'g-'; de foto (#file) is gedeeld.
+const $ = (id) => document.getElementById(id === 'file' || id === 'fileLbl' ? id : 'g-' + id);
 const PREVIEW = 900;
 let src = null; // canvas met de originele foto (max. 4000 px)
 let name = 'foto', style = 'gouache', made = 'gouache', view = 'g', ai = null, aiBlob = null, split = 0.5; // ai: canvas met het gouache-resultaat
 
 // ---------- foto laden ----------
-$('file').onchange = () => { const f = $('file').files[0]; if (f) openFile(f); };
+$('file').addEventListener('change', () => { const f = $('file').files[0]; if (f) openFile(f); });
 const stage = $('stage');
-stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('drag'); });
-stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
-stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
 
 async function openFile(f) {
   if (!/^image\//.test(f.type)) return say('Choose an image (PNG, JPG or WebP).', true);
@@ -22,7 +20,7 @@ function setSource(bmp) {
   src = document.createElement('canvas');
   src.width = Math.round(bmp.width * s); src.height = Math.round(bmp.height * s);
   src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height);
-  $('empty').hidden = true; $('bar').hidden = false; $('cv').hidden = false; $('dl').disabled = true; $('ai').disabled = false;
+  $('empty').hidden = true; $('bar').hidden = false; $('cv').hidden = false; $('dl').disabled = true; $('exp').hidden = true; $('ai').disabled = false;
   src.alpha = hasAlpha(scaled(PREVIEW));
   ai = aiBlob = null; $('views').querySelector('[data-v=cmp]').disabled = true;
   setView('photo'); draw();
@@ -60,7 +58,7 @@ async function showResult(blob, st) {
   o.width = bmp.width; o.height = bmp.height;
   o.getContext('2d').drawImage(bmp, 0, 0);
   ai = o; aiBlob = blob; made = st; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
-  $('dl').disabled = false; setView('cmp'); draw();
+  $('dl').disabled = false; $('exp').hidden = false; setView('cmp'); draw();
   return o;
 }
 
@@ -182,9 +180,6 @@ function saveFile(blob, file) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-$('styles').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; style = b.dataset.s; for (const x of $('styles').children) x.setAttribute('aria-pressed', String(x === b)); };
+window.gouacheStyle = (s) => { style = s; }; // gekozen tegel op de generatorpagina
 
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
-
-// Stijl kiezen via de link vanaf Make (gouache.html?style=retro).
-{ const q = new URLSearchParams(location.search).get('style'), b = q && document.querySelector(`#styles button[data-s="${q}"]`); if (b) b.click(); }

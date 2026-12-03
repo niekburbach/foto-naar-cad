@@ -120,7 +120,7 @@ async function convert() {
     st.from3d = from3d; st.iso = from3d && v3d.isIso();
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
     if (st.res.paths.length) { msg('Done' + (from3d ? ' (from the 3D model)' : '') + '. Check the lines and download the block.' + (viaMuse && st.mode.startsWith('omtrek') ? ' Note: Seedream failed (' + xe + '), so the backup model was used; it cannot make the background transparent. Please try again.' : '')); saveRecent(photoBlob, aiBlob); }
-    else msg(st.resultMode.startsWith('omtrek') ? 'No subject was found in the AI drawing. Try again without Cutout or with another photo.' : 'The AI drawing produced no lines. Lower "Remove short bits".', true);
+    else msg(st.resultMode.startsWith('omtrek') ? 'No subject was found in the AI drawing. Try again without Cutout or with another photo.' : 'The AI drawing produced no lines. Raise "Detail".', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Drawing… (±30 s)'; }
 }
@@ -173,7 +173,7 @@ function analyse() {
 }
 function vectorizeNow() {
   if (!st.gray) return;
-  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: +$('minlen').value, smooth: +$('smooth').value });
+  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: 60 - +$('minlen').value, smooth: 2 }); // slider is 'Detail': hoger = minder korte stukjes weg
   refresh();
 }
 
@@ -253,16 +253,16 @@ function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, 
 
 const fmt = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 function refresh() {
-  $('minlenOut').textContent = $('minlen').value + ' px'; $('smoothOut').textContent = $('smooth').value;
+  $('minlenOut').textContent = $('minlen').value; $('cleanBox').hidden = $('exportBox').hidden = !st.ai;
   const has = st.res.paths.length > 0;['dDxf', 'dDxfL', 'dSvg', 'dPng'].forEach((id) => { $(id).disabled = !has; });
   if (has) {
     const [x0, y0, x1, y1] = bounds(), sc = scale(), cnt = {};
     for (const p of st.res.paths) cnt[p.layer] = (cnt[p.layer] || 0) + 1;
     $('stats').textContent = Object.entries(cnt).map(([l, n]) => fmt(n) + ' ' + ({ LIJNEN: 'lines', OMTREK: 'outlines' }[l] || l.toLowerCase())).join(' · ') + (st.res.fills.length ? ' · ' + st.res.fills.length + ' fill' : '') + (st.res.edge ? ' · edge: ' + ({ transparant: 'transparency', lijnen: 'lines' }[st.res.edge] || st.res.edge) : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
-  } else $('stats').textContent = st.ai ? 'No lines left. Lower "Remove short bits".' : 'No lines yet.';
+  } else $('stats').textContent = st.ai ? 'No lines left. Raise "Detail".' : 'No lines yet.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert from this 3D view' : 'Convert to lines'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.body.classList.toggle('view3d', v === '3d'); document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert from this 3D view' : 'Convert to lines'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -349,7 +349,7 @@ $('dPng').onclick = async () => save(blockName($('bname').value) + '.png', await
 
 /* ---------- bediening ---------- */
 let t = 0;
-['minlen', 'smooth'].forEach((id) => $(id).addEventListener('input', () => { refresh(); clearTimeout(t); t = setTimeout(vectorizeNow, 80); }));
+['minlen'].forEach((id) => $(id).addEventListener('input', () => { refresh(); clearTimeout(t); t = setTimeout(vectorizeNow, 80); }));
 ['bw', 'unit', 'base'].forEach((id) => $(id).addEventListener('input', refresh));
 function pickMode() { st.mode = modeOf($('detailed').checked, $('cutout').checked); $('modeHint').textContent = HINTS[st.mode]; }
 ['detailed', 'cutout'].forEach((id) => $(id).addEventListener('change', pickMode));
@@ -387,7 +387,7 @@ async function make3d(own, onlyKnown) {
       if (known) { st.glbUrl = known.glbUrl; glb = await download(known.glbUrl, (f) => bar(5 + 90 * f, 'Loading 3D model… ' + Math.round(f * 100) + '%')); putGlb(st.glbKey, glb); }
     }
     if (own) putGlb(st.glbKey, own); // eigen model: bij deze foto bewaren
-    if (!glb && onlyKnown) { msg('There is no 3D model for this photo yet. Click "Make 3D" at the bottom right (about 20 cents) or "Use existing 3D model".'); return; }
+    if (!glb && onlyKnown) { msg('There is no 3D model for this photo yet. Choose the 3D model tile and click "Make 3D" (5 tokens).'); return; }
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
       bar(2, 'Sending photo…');
@@ -458,10 +458,7 @@ $('glbFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.
 pickMode();
 $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
-const stg = $('stage');
-stg.addEventListener('dragover', (e) => { e.preventDefault(); stg.classList.add('drag'); });
-stg.addEventListener('dragleave', () => stg.classList.remove('drag'));
-stg.addEventListener('drop', (e) => { e.preventDefault(); stg.classList.remove('drag'); pickFile(e.dataTransfer.files[0]); });
+// slepen naar het werkvlak regelt de pagina zelf (vector.html): die zet de foto in #file
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', draw);
 refresh();
 

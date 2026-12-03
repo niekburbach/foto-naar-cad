@@ -48,7 +48,7 @@ ${name ? `<a class="snav-me" href="/profile"><b></b><span></span></a>` : `<a cla
   if (document.body.dataset.foot !== 'none') {
     const f = document.createElement('footer'); f.className = 'sfoot';
     f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
-<div><b>Make</b><a href="/vector">Vector / DXF</a><a href="/vector#3d">3D model</a><a href="/gouache?style=gouache">Illustration</a></div>
+<div><b>Make</b><a href="/vector?mode=vector">Vector / DXF</a><a href="/vector?mode=3d">3D model</a><a href="/vector?mode=gouache">Illustration</a></div>
 <div><b>Explore</b><a href="/gallery">Gallery</a><a href="/packs">Packs</a><a href="/pricing">Pricing</a></div>
 <div><b>Account</b><a href="/profile">Profile</a><a href="/profile#settings">Settings</a></div></div>`;
     document.body.append(f);
