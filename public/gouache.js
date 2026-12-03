@@ -20,7 +20,7 @@ function setSource(bmp) {
   src = document.createElement('canvas');
   src.width = Math.round(bmp.width * s); src.height = Math.round(bmp.height * s);
   src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height);
-  $('empty').hidden = true; $('bar').hidden = false; $('cv').hidden = false; $('dl').disabled = true; $('exp').hidden = true; $('ai').disabled = false;
+  $('empty').hidden = true; $('bar').hidden = false; $('cv').hidden = false; $('dl').disabled = true; $('ai').disabled = false; dispatchEvent(new Event('gen:photo'));
   src.alpha = hasAlpha(scaled(PREVIEW));
   ai = aiBlob = null; $('views').querySelector('[data-v=cmp]').disabled = true;
   setView('photo'); draw();
@@ -58,7 +58,7 @@ async function showResult(blob, st) {
   o.width = bmp.width; o.height = bmp.height;
   o.getContext('2d').drawImage(bmp, 0, 0);
   ai = o; aiBlob = blob; made = st; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
-  $('dl').disabled = false; $('exp').hidden = false; setView('cmp'); draw();
+  $('dl').disabled = false; setView('cmp'); draw(); dispatchEvent(new Event('gen:result'));
   return o;
 }
 

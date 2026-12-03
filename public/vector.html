@@ -21,7 +21,7 @@
 .barbox{width:min(320px,70vw);height:10px;border-radius:6px;background:var(--card);overflow:hidden;margin:0 auto}
 .barbox i{display:block;height:100%;width:0;background:var(--g1);transition:width .25s linear}
 .busy.withbar .spin{display:none}
-.tools3d{position:absolute;left:14px;right:14px;bottom:14px;z-index:3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;pointer-events:none}.tools3d>*{pointer-events:auto}
+.tools3d{position:absolute;left:14px;right:14px;top:14px;z-index:3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;pointer-events:none}.tools3d>*{pointer-events:auto}
 .b3d{display:flex;align-items:center;gap:6px;font:500 15px/1.2 Outfit,system-ui,sans-serif;background:rgba(251,244,224,.95);color:var(--ink);border:0;border-radius:12px;padding:9px 14px;cursor:pointer;box-shadow:0 6px 18px -10px rgba(29,29,27,.45)}
 .b3d:hover{background:#fff}
 .b3d:disabled{opacity:.5;cursor:default}
@@ -29,22 +29,6 @@
 .b3d.small{font-size:13px;padding:8px 12px}
 select.b3d{width:auto;appearance:auto}
 .persp{cursor:default;gap:8px}.persp input[type=range]{width:130px;height:20px}.persp output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums;color:var(--g1);font-weight:600}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.opts label{position:relative;display:flex;align-items:center;gap:10px;margin:0;padding:11px 12px;border-radius:12px;border:1.5px solid rgba(29,29,27,.22);background:var(--bg);color:var(--ink);font-size:15px;font-weight:500;cursor:pointer}
-.opts label:has(input:checked){border-color:var(--g1);background:#e5ebd2}
-.opts label:has(input:focus-visible){outline:3px solid var(--or);outline-offset:2px}
-.opts input{width:18px;height:18px;margin:0;accent-color:var(--g1);padding:0}
-.hint{font-size:13px;color:var(--mute);margin:10px 0 14px;min-height:2.6em}
-.f{margin-bottom:12px}
-.f input,.f select{width:100%;background:var(--bg)}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
-.row{margin-bottom:10px}
-.row label{display:flex;justify-content:space-between;font-size:15px;font-weight:500;color:var(--ink);margin-bottom:2px}
-.row output{color:var(--mute);font-variant-numeric:tabular-nums;font-weight:400}
-.stats{font-size:13px;color:var(--mute);margin:6px 0 0;font-variant-numeric:tabular-nums;background:var(--bg);border-radius:10px;padding:8px 10px}
-details.layers{margin-top:12px;font-size:13px;color:var(--mute)}
-details.layers summary{cursor:pointer;color:var(--ink);font-weight:500;font-size:14px}
-details.layers p{margin:8px 0 0}
 /* kijkhoeken onder het werkvlak (door app.js gemaakt) */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:12px}
 .tile{position:relative}
@@ -68,24 +52,6 @@ details.layers p{margin:8px 0 0}
 .libbox{margin-top:22px;background:var(--card);border-radius:18px;padding:16px 18px;font-size:14px;color:var(--mute)}
 .libbox p{margin:0 0 6px}
 .libbox code{background:var(--bg);border-radius:6px;padding:2px 6px;color:var(--ink);user-select:all;word-break:break-all}
-/* generator: zes tegels kiezen wat je maakt; body-klasse m-vec / m-3d / m-style bepaalt wat zichtbaar is */
-.picker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.picker button{position:relative;display:block;padding:0;border:2px solid transparent;border-radius:16px;overflow:hidden;background:var(--card2);cursor:pointer;aspect-ratio:4/3;text-align:left;color:var(--ink);font:inherit;transition:transform .15s,border-color .15s}
-.picker button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.picker button img.c{object-fit:contain;inset:auto 6% 4% 6%;width:88%;height:78%}
-.picker button span{position:absolute;left:7px;top:7px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none}
-.picker button b{background:var(--card);border-radius:8px;padding:2px 9px;font-size:15px;font-weight:500;letter-spacing:-.01em}
-.picker button small{background:rgba(251,244,224,.9);border-radius:6px;padding:0 7px;font-size:11px}
-.picker button:hover{transform:translateY(-2px)}
-.picker button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
-.picker button[aria-pressed=true]::after{content:'✓';position:absolute;right:7px;top:7px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px}
-.drop.slim{margin-top:12px;padding:10px}
-.drop.slim .ico{width:36px;height:36px;border-radius:10px}
-.go{margin-top:12px}
-body:not(.m-vec) .for-vec,body:not(.m-3d) .for-3d,body:not(.m-style) .for-style,body.m-style .for-ai{display:none!important}
-body.m-3d:not(.view3d) #go{display:none}
-body.view3d .tools3d{display:flex!important}
-@media(max-width:980px){.panel{order:-1}}
 .gstage{display:grid;place-items:center}
 .gstage canvas{position:absolute;left:18px;top:66px;width:calc(100% - 36px);height:calc(100% - 84px);object-fit:contain}
 .gbar{z-index:2;position:absolute;left:14px;top:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}
@@ -100,31 +66,129 @@ body.view3d .tools3d{display:flex!important}
 .lib .meta span{color:var(--mute);font-size:13px}
 .lib .acts{display:flex;justify-content:space-between;padding:2px 4px 0}
 .lib .acts .link{font-size:13px}
+/* ===== generator als wizard: Style → Photo → Result → Export. Stand in main[data-step], [data-mode] (vec|3d|style), [data-photo] ===== */
+.gen{max-width:1680px;margin:0 auto;padding:6px max(2.4vw,16px) 0;height:calc(100svh - 104px);min-height:540px;display:flex;flex-direction:column;gap:12px}
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap}
+.gt{font-size:clamp(30px,3.2vw,48px);font-weight:500;letter-spacing:-.04em;line-height:1;margin:0}
+.gt span{color:var(--g1)}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps button{display:flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:4px 14px 4px 4px;background:var(--card);color:var(--mute);font:500 15px/1.2 Outfit,system-ui,sans-serif;cursor:pointer}
+.steps button em{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:12px;font-weight:600}
+.steps button.done{color:var(--ink)}.steps button.done em{background:var(--g1);color:#fff}
+.steps button.now{background:var(--ink);color:var(--bg)}.steps button.now em{background:var(--or);color:#fff}
+.steps button:disabled{cursor:default}
+.gwork{flex:1;min-height:0;display:flex}
+.gleft{position:relative;flex:1;min-width:0;display:flex;flex-direction:column}
+.gleft .stage{flex:1;height:auto;min-height:0}
+.picker{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px}
+.picker button{position:relative;display:block;padding:0;border:0;border-radius:18px;overflow:hidden;background:var(--card2);cursor:pointer;color:var(--ink);font:inherit;text-align:left;isolation:isolate}
+.picker img.e{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.picker img.c{position:absolute;left:50%;bottom:5%;height:72%;width:auto;max-width:80%;object-fit:contain;transform:translateX(-50%);transition:transform .35s}
+.picker button:hover img.e{transform:scale(1.04)}.picker button:hover img.c{transform:translateX(-50%) translateY(-5px)}
+.picker span{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
+.picker b{background:var(--card);border-radius:10px;padding:4px 12px;font-size:clamp(17px,1.5vw,24px);font-weight:500;letter-spacing:-.02em}
+.picker small{background:rgba(251,244,224,.92);border-radius:8px;padding:1px 9px;font-size:13px}
+.picker button[aria-pressed=true]{outline:3px solid var(--g1);outline-offset:3px}
+.picker button[aria-pressed=true]::after{content:'✓';position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--g1);color:#fff;display:grid;place-items:center;font-size:15px}
+.picker button:focus-visible{outline:3px solid var(--or);outline-offset:3px}
+.nextbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.gen:not([data-step="1"]) .picker,.gen:not([data-step="1"]) .nextbar,.gen[data-step="1"] .stage{display:none!important}
+.gen[data-mode=style] #stage,.gen:not([data-mode=style]) #g-stage{display:none!important}
+.gen[data-step="1"] .gx,.gen:not([data-photo]) .gx{display:none}
+.gen:not([data-step="3"]) .views,.gen:not([data-step="3"]) .gbar{visibility:hidden}
+.gen .views{display:flex!important}
+.gx{position:absolute;right:14px;top:14px;z-index:5;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,253,247,.9);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 12px -6px rgba(29,29,27,.4)}
+.gen[data-step="3"] .gx,.gen[data-step="4"] .gx,.gen[data-step="4"] .gmsg{display:none}
+/* zwevende balk: altijd één rij */
+.float{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(255,253,247,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45);white-space:nowrap;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+.float[hidden]{display:none!important}
+.pill{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:9px 16px;background:none;color:var(--ink);font:500 15px/1.2 Outfit,system-ui,sans-serif;cursor:pointer;flex:none}
+.pill:hover:not(:disabled){background:rgba(29,29,27,.07)}
+.pill:disabled{opacity:.45;cursor:default}
+.pill em,.pill[data-t]::after{font-style:normal;font-size:12px;background:rgba(29,29,27,.1);border-radius:999px;padding:1px 8px}
+.pill[data-t]::after{content:attr(data-t)}
+.pill.main{background:var(--ink);color:var(--bg)}
+.pill.main:hover:not(:disabled){background:#000}
+.pill.main[data-t]::after{background:rgba(255,255,255,.2)}
+.pill.main.arrow::after{content:'›';background:none;padding:0;font-size:18px;line-height:.8}
+.pill.main[data-t].arrow::after{content:attr(data-t) ' ›';font-size:12px;background:rgba(255,255,255,.2);padding:1px 8px;line-height:1.5}
+.pill.slider{cursor:default}
+.pill.slider input{width:120px;height:20px}
+.pill.slider output{min-width:38px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.gmsg{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);z-index:6;margin:0;max-width:min(640px,calc(100% - 24px));text-align:center;font-size:14px}
+.gmsg span{display:inline-block;background:rgba(255,253,247,.92);border-radius:10px;padding:5px 12px}
+.gmsg span:empty{display:none}
+.gmsg .bad{color:#b3261e}
+.gen[data-mode=style] #msg,.gen:not([data-mode=style]) #g-msg{display:none}
+/* export: tekening schuift naar links, blokken schuiven van rechts in */
+.exp{width:0;margin-left:0;opacity:0;transform:translateX(40px);overflow:hidden;display:flex;flex-direction:column;gap:10px;transition:width .7s cubic-bezier(.6,0,.2,1),margin .7s cubic-bezier(.6,0,.2,1),opacity .45s .25s,transform .7s cubic-bezier(.6,0,.2,1)}
+.gen[data-step="4"] .exp{width:min(380px,34%);margin-left:14px;opacity:1;transform:none;overflow:auto}
+.gen:not([data-step="4"]) .exp{visibility:hidden}
+.gen[data-step="4"] .float{display:none!important}
+.ecard{background:var(--card);border-radius:16px;padding:14px 16px}
+.ecard.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.ecard label{font-size:13px;margin:0 0 4px}
+.ecard input,.ecard select{width:100%;background:#fffdf5;padding:8px 10px;font-size:15px}
+.wu{display:flex;gap:6px}.wu input{flex:1}.wu select{width:auto;flex:none;padding:8px 6px}
+.fmt{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:12px 14px 12px 16px}
+.fmt b{display:block;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.fmt span{display:block;color:var(--mute);font-size:13px}
+.k{flex:none;border:1.5px solid rgba(29,29,27,.25);border-radius:11px;padding:9px 16px;background:none;color:var(--ink);font:500 15px/1.2 Outfit,system-ui,sans-serif;cursor:pointer}
+.k.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.k:hover:not(:disabled){border-color:var(--ink)}
+.k:disabled{opacity:.45;cursor:default}
+.another{margin-top:auto;align-self:stretch;text-align:center}
+.gen[data-mode=style] .exp-app,.gen:not([data-mode=style]) .exp-style{display:none!important}
+@media(prefers-reduced-motion:reduce){.exp{transition:none}}
+/* bibliotheek onder de vouw */
+.below{max-width:1680px;margin:0 auto;padding:0 max(2.4vw,16px) 60px}
+.below .shelf{margin-top:28px}
+.gen[data-mode=style] ~ .below .shelf-app,.gen:not([data-mode=style]) ~ .below .shelf-style{display:none}
+/* mobiel: alles onder elkaar, balk blijft één rij */
+@media(max-width:760px){
+  .gen{height:auto;min-height:0}
+  .gleft{min-height:64svh}
+  .picker{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(150px,24svh)}
+  .gwork{flex-direction:column}
+  .gen[data-step="4"] .exp{width:auto;margin:12px 0 0;overflow:visible}
+  .gen[data-step="4"] .gleft{min-height:44svh}
+  .float{gap:2px;padding:4px;bottom:10px}
+  .pill{padding:7px 9px;font-size:13px;gap:5px}
+  .pill.slider input{width:60px}
+  .gmsg{bottom:64px}
+  .float .t{display:none}
+  .float{max-width:calc(100% - 12px)}
+  .gen .seg button{padding:5px 8px;font-size:12px}
+}
 </style>
 </head>
-<body class="m-vec">
-<main class="tool">
-  <header class="thead">
-    <div>
-      <h1 class="h1">Make it from <span class="g">one photo.</span></h1>
-      <p class="lead">Drop a photo, pick what you want: a CAD block, a 3D model or an illustration in one of four styles.</p>
-    </div>
+<body>
+<main class="gen" id="gen" data-step="1" data-mode="vec">
+  <header class="ghead">
+    <h1 class="gt" id="gtitle">What do you want to <span>make?</span></h1>
+    <nav class="steps" id="steps" aria-label="Steps">
+      <button type="button" data-s="1"><em>1</em><span id="s1name">Style</span></button>
+      <button type="button" data-s="2"><em>2</em>Photo</button>
+      <button type="button" data-s="3"><em>3</em>Result</button>
+      <button type="button" data-s="4"><em>4</em>Export</button>
+    </nav>
   </header>
-
-  <div class="work">
-    <div class="left">
-      <div class="stage for-ai" id="stage">
+  <div class="gwork">
+    <div class="gleft">
+      <div class="picker" id="picker" role="group" aria-label="What do you want to make?"><button type="button" data-mode="3d" data-name="3D model" aria-pressed="false"><img class="e" src="/onboarding/tile-3d.webp" alt=""><span><b>3D model</b><small>From one photo · 5 tokens</small></span></button><button type="button" data-mode="vector" data-name="Vector" aria-pressed="false"><img class="e" src="/onboarding/env-vector.webp" alt=""><img class="c" src="/onboarding/brommer-vector.webp" alt=""><span><b>Vector</b><small>DXF, SVG, PNG · 1 token</small></span></button><button type="button" data-mode="gouache" data-name="Gouache" aria-pressed="false"><img class="e" src="/onboarding/env-gouache.webp" alt=""><img class="c" src="/onboarding/brommer-gouache.webp" alt=""><span><b>Gouache</b><small>Flat, matte paint · 1 token</small></span></button><button type="button" data-mode="retro" data-name="Retro" aria-pressed="false"><img class="e" src="/onboarding/env-retro.webp" alt=""><img class="c" src="/onboarding/brommer-retro.webp" alt=""><span><b>Retro</b><small>1950s hand-tinted · 1 token</small></span></button><button type="button" data-mode="editorial" data-name="Editorial" aria-pressed="false"><img class="e" src="/onboarding/env-editorial.webp" alt=""><img class="c" src="/onboarding/brommer-editorial.webp" alt=""><span><b>Editorial</b><small>Soft and grainy · 1 token</small></span></button><button type="button" data-mode="aquarel" data-name="Watercolour" aria-pressed="false"><img class="e" src="/onboarding/env-aquarel.webp" alt=""><img class="c" src="/onboarding/brommer-aquarel.webp" alt=""><span><b>Watercolour</b><small>Loose washes · 1 token</small></span></button></div>
+      <div class="stage" id="stage">
         <canvas id="cv"></canvas>
         <img id="vimg" class="vimg" alt="" hidden decoding="async">
         <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
         <div class="v3d" id="v3d" hidden></div>
         <div class="tools3d" id="tools3d" hidden>
           <div class="b3d small persp" id="persp" hidden title="Far left: isometric (no perspective). To the right: more and more perspective, up to a wide-angle lens."><span>Isometric</span><input type="range" id="perspR" min="0" max="100" step="0.1" value="47" aria-label="Perspective: from isometric to wide angle" autocomplete="off"><span>Wide angle</span><output id="perspOut">45 mm</output></div>
-          <select class="b3d small" id="brhino" hidden aria-label="Download the 3D model for Rhino" title="Download the 3D model for Rhino: width and unit from the Export fields, Z up, origin at bottom centre. Free."><option value="">Download for Rhino</option><option value="3dm">Rhino file (.3dm)</option><option value="obj">OBJ with texture (.zip)</option></select>
+          <select class="b3d small" id="brhino" hidden aria-label="Download the 3D model for Rhino" title="Download the 3D model for Rhino. Free."><option value="">Download for Rhino</option><option value="3dm">Rhino file (.3dm)</option><option value="obj">OBJ with texture (.zip)</option></select>
           <button type="button" class="b3d" id="b3d" hidden>Make 3D</button>
+          <button type="button" id="bglb" hidden>Use an existing 3D model</button>
         </div>
         <input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden>
-        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></div><b>Drop a photo here</b><span>or click to choose one. PNG or JPG, max 20 MB.</span></div>
+        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></div><b>Drop a photo here</b><span>or click to choose one. PNG, JPG or WebP, max 20 MB.</span></div>
         <div class="views seg" id="views" hidden>
           <button type="button" data-v="photo" aria-pressed="false">Photo</button>
           <button type="button" data-v="ai" aria-pressed="false">AI drawing</button>
@@ -135,8 +199,7 @@ body.view3d .tools3d{display:flex!important}
         <div class="cmp" id="cmp" hidden><span class="orig" id="orig" hidden>3D view</span><button type="button" class="handle" id="handle" role="slider" aria-label="Compare photo and drawing" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
         <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyTxt" aria-live="polite">Drawing… (±30 s)</div><div class="barbox" id="barBox" role="progressbar" aria-label="3D model progress" aria-valuemin="0" aria-valuemax="100" hidden><i id="barFill"></i></div></div>
       </div>
-      <div class="tiles for-ai" id="cluster" hidden aria-label="Views of this object"></div>
-      <div class="stage gstage for-style" id="g-stage">
+      <div class="stage gstage" id="g-stage">
         <canvas id="g-cv" hidden></canvas>
         <div class="empty" id="g-empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></div><b>Drop a photo here</b><span>or click to choose one. The background can stay; the AI removes it.</span></div>
         <div class="gbar" id="g-bar" hidden>
@@ -145,88 +208,64 @@ body.view3d .tools3d{display:flex!important}
         <div class="cmp" id="g-cmp" hidden><button type="button" class="handle" id="g-handle" role="slider" aria-label="Compare photo and illustration" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
         <div class="busy" id="g-busy" hidden><div class="spin"></div><div>Painting…</div></div>
       </div>
+      <button type="button" class="gx" id="clear" aria-label="Remove photo" title="Remove photo">×</button>
+      <p class="gmsg"><span id="msg" role="status"></span><span id="g-msg" role="status"></span></p>
+      <div class="float" id="float" hidden>
+        <label class="pill slider" id="fDetail"><span class="t">Detail</span> <input type="range" id="minlen" autocomplete="off" min="0" max="100" value="50" aria-label="Detail"><output id="minlenOut"></output></label>
+        <button type="button" class="pill" id="angle" data-t="5" title="Makes a 3D model of the object, so you can turn it to any angle first" aria-label="Different angle">↻<span class="t"> Different angle</span></button>
+        <button type="button" class="pill main arrow" id="go" data-t="1" disabled>Make vector</button>
+        <button type="button" class="pill main arrow" id="make3d" data-t="5" disabled>Make 3D model</button>
+        <button type="button" class="pill main arrow" id="g-ai" data-t="1" disabled>Make gouache</button>
+        <button type="button" class="pill" id="other">Other<span class="t"> style</span></button>
+        <button type="button" class="pill main arrow" id="toExport">Export</button>
+      </div>
+      <div class="f" id="codeRow" hidden><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden><span id="fileLbl" hidden></span><p id="stats" hidden></p>
     </div>
-
-    <aside class="panel">
-      <section class="step">
-        <h2><i>1</i>What do you want to make?</h2>
-        <div class="picker" id="picker" role="group" aria-label="What do you want to make?"><button type="button" data-mode="3d" aria-pressed="false"><img class="" src="/onboarding/tile-3d.webp" alt=""><span><b>3D model</b><small>From one photo · 5 tokens</small></span></button><button type="button" data-mode="vector" aria-pressed="false"><img class="c" src="/onboarding/brommer-vector.webp" alt=""><span><b>Vector</b><small>DXF, SVG, PNG · 1 token</small></span></button><button type="button" data-mode="gouache" aria-pressed="false"><img class="c" src="/onboarding/brommer-gouache.webp" alt=""><span><b>Gouache</b><small>Flat, matte paint · 1 token</small></span></button><button type="button" data-mode="retro" aria-pressed="false"><img class="c" src="/onboarding/brommer-retro.webp" alt=""><span><b>Retro</b><small>1950s hand-tinted · 1 token</small></span></button><button type="button" data-mode="editorial" aria-pressed="false"><img class="c" src="/onboarding/brommer-editorial.webp" alt=""><span><b>Editorial</b><small>Soft and grainy · 1 token</small></span></button><button type="button" data-mode="aquarel" aria-pressed="false"><img class="c" src="/onboarding/brommer-aquarel.webp" alt=""><span><b>Watercolour</b><small>Loose washes · 1 token</small></span></button></div>
-        <label class="drop slim">
-          <span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span>
-          <div><b id="fileLbl">Choose a photo</b><span>PNG, JPG or WebP, max 20 MB</span></div>
-          <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
-        </label>
-        <div class="for-vec">
-          <div class="opts" role="group" aria-label="Line style">
-            <label><input type="checkbox" id="detailed"> Detailed</label>
-            <label><input type="checkbox" id="cutout" checked> Cutout</label>
-          </div>
-          <p class="hint" id="modeHint"></p>
+    <aside class="exp" id="exp" aria-label="Export">
+      <div class="exp-app" style="display:flex;flex-direction:column;gap:10px">
+        <div class="ecard two">
+          <div><label for="bname">Block name</label><input id="bname" value="FOTO" maxlength="31" autocomplete="off"></div>
+          <div><label for="bw">Real width</label><div class="wu"><input id="bw" type="number" min="0.001" step="any" value="1000" inputmode="decimal"><select id="unit" aria-label="Unit"><option>mm</option><option>cm</option><option>m</option></select></div></div>
+          <select id="base" hidden><option value="bl">Bottom left</option><option value="bc" selected>Bottom centre</option><option value="c">Centre</option></select>
         </div>
-        <div class="for-ai">
-          <div class="f" id="codeRow" hidden><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
-          <button class="btn go for-3d" id="make3d" type="button" disabled>Make 3D <small>5 tokens</small></button>
-          <button class="btn go" id="go" type="button" disabled>Convert to lines</button>
-          <p class="for-3d note">Turn the model to the view you want, then convert that view to lines. <button type="button" class="link" id="bglb">Use an existing 3D model</button></p>
-          <p id="msg" role="status"></p>
-        </div>
-        <div class="for-style">
-          <button class="btn go" id="g-ai" type="button" disabled>Paint with AI <small>1 token</small></button>
-          <p id="g-msg" role="status"></p>
-        </div>
-      </section>
-      <section class="step for-ai" id="cleanBox" hidden>
-        <h2><i>2</i>Clean up</h2>
-        <div class="row"><label for="minlen">Detail<output id="minlenOut"></output></label><input type="range" id="minlen" autocomplete="off" min="0" max="100" value="50"></div>
-        <p class="stats" id="stats">No lines yet.</p>
-      </section>
-      <section class="step for-ai" id="exportBox" hidden>
-        <h2><i>3</i>Export</h2>
-        <div class="f"><label for="bname">Block name</label><input id="bname" value="FOTO" maxlength="31" autocomplete="off"></div>
-        <div class="grid2">
-          <div class="f" style="margin:0"><label for="bw">Width</label><input id="bw" type="number" min="0.001" step="any" value="1000" inputmode="decimal"></div>
-          <div class="f" style="margin:0"><label for="unit">Unit</label><select id="unit"><option>mm</option><option>cm</option><option>m</option></select></div>
-        </div>
-        <div class="f"><label for="base">Base point</label><select id="base"><option value="bl">Bottom left</option><option value="bc" selected>Bottom centre</option><option value="c">Centre</option></select></div>
-        <div class="dls">
-          <button class="dl wide" id="dDxf" type="button" disabled>DXF filled <small>.dxf</small></button>
-          <button class="dl" id="dDxfL" type="button" disabled>DXF lines <small>.dxf</small></button>
-          <button class="dl" id="dSvg" type="button" disabled>SVG <small>.svg</small></button>
-          <button class="dl wide" id="dPng" type="button" disabled>Transparent PNG <small>.png</small></button>
-        </div>
-        <details class="layers"><summary>Which layers are in the DXF?</summary><p>OMTREK (outline with Cutout, 0.18 mm), LIJNEN (all lines inside, 0.05 mm) and VULLING (white fill behind the subject). "DXF filled" also draws the outline as a filled band, so it looks thick in every CAD program. The block is on layer FOTO_BLOK.</p></details>
-      </section>
-      <section class="step for-style" id="g-exp" hidden>
-        <h2><i>2</i>Export</h2>
-        <div class="dls"><button class="dl wide" id="g-dl" type="button" disabled>Transparent PNG <small>.png</small></button></div>
-        <p class="note">The background stays transparent, including gaps between arm and body. Use it for your own photos; for photos of other people you need their permission.</p>
-      </section>
+        <div class="fmt"><div><b>DXF</b><span>AutoCAD, Rhino, ArchiCAD · layers OMTREK, LIJNEN</span></div><button type="button" class="k dark" id="dDxf" disabled>Download</button></div>
+        <button type="button" id="dDxfL" hidden disabled>DXF lines</button>
+        <div class="fmt"><div><b>SVG</b><span>Illustrator, Figma, web</span></div><button type="button" class="k" id="dSvg" disabled>Download</button></div>
+        <div class="fmt"><div><b>PNG</b><span>Transparent, for boards</span></div><button type="button" class="k" id="dPng" disabled>Download</button></div>
+      </div>
+      <div class="exp-style" style="display:flex;flex-direction:column;gap:10px">
+        <div class="fmt"><div><b>PNG</b><span>Transparent background, for boards</span></div><button type="button" class="k dark" id="g-dl" disabled>Download</button></div>
+      </div>
+      <button type="button" class="k another" id="another">＋ Make another</button>
     </aside>
   </div>
-
-  <section class="shelf for-ai" id="recentBox">
+  <div class="nextbar"><span class="mute" id="pickInfo"></span><button type="button" class="btn" id="next">Next: add photo</button></div>
+</main>
+<div class="below">
+  <section class="shelf shelf-app" id="recentBox">
     <div class="shelf-h">
       <div><h2>Recent drawings</h2><p class="mute">One card per photo. Opening one again is free. <span id="libLine">Loading library…</span></p></div>
       <button type="button" class="link" id="wis">Clear all</button>
     </div>
-    <div class="rlist" id="recent"></div>
+    <div class="tiles" id="cluster" hidden aria-label="Views of this object"></div>
+    <div class="rlist" id="recent" style="margin-top:14px"></div>
     <p class="note" id="recentEmpty">No drawings yet.</p>
     <div class="libbox">
       <p>Your library code: <code id="libCode"></code> <button type="button" class="link" id="libCopy">Copy</button> · <button type="button" class="link" id="libOther">Use another code</button></p>
       <p>Enter this code on another device to see the same drawings there. Do not share it: anyone with the code can see and delete your drawings.</p>
     </div>
   </section>
-  <section class="shelf for-style">
+  <section class="shelf shelf-style">
     <div class="shelf-h"><div><h2>Your illustrations</h2><p class="mute" id="g-libLine">Loading…</p></div></div>
     <div class="lib" id="g-lib"></div>
-    <p class="note">Saved under the same library code as your drawings, but kept separate. Click an illustration to open it again, with Compare.</p>
   </section>
-</main>
+</div>
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=3"></script>
-<script type="module" src="gouache.js?v=3"></script>
-<script type="module" src="generator.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
+<script type="module" src="gouache.js?v=4"></script>
+<script type="module" src="generator.js?v=4"></script>
 </body>
 </html>

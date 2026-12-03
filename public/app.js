@@ -7,13 +7,6 @@ import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBou
 
 const $ = (id) => document.getElementById(id);
 const MAXD = 2400; // de AI-tekening op (bijna) volle resolutie overtrekken: minder korrel
-const HINTS = {
-  lijnen: 'The whole photo as a clean line drawing, without fill.',
-  detail: 'The whole photo with many fine, thin lines: texture, ornaments and patterns.',
-  omtrek: 'Only the subject, background removed: thick black outline, white fill and thin hairlines inside.',
-  omtrekdetail: 'Only the subject, with a thick black outline, white fill and many fine hairlines inside.',
-};
-const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [DXF-lijndikte in honderdsten mm (0 = haarlijn, -3 = standaard), dikte in SVG/PNG, ACI-kleur, kleur]
 const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [5, 0.35, 8, '#222'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
@@ -28,7 +21,7 @@ function pickFile(f) {
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
-  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; st.glbUrl = ''; $('tools3d').hidden = true; renderRecent();
+  loadImage(f).then((im) => { st.photo = im; st.ai = null; st.res = { paths: [], fills: [] }; $('empty').hidden = true; $('views').hidden = false; setView('photo'); refresh(); dispatchEvent(new Event('gen:photo')); }); st.glbKey = f.name + '|' + f.size + '|' + f.lastModified; st.from3d = false; st.has3d = false; st.objKey = null; st.glbUrl = ''; $('tools3d').hidden = true; renderRecent();
   $('go').disabled = false;
   msg('');
 }
@@ -118,9 +111,9 @@ async function convert() {
     const xe = decodeURIComponent(r.headers.get('X-Errors') || ''), viaMuse = r.headers.get('X-Model') === 'muse'; if (xe) console.warn('AI-dienst:', xe);
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
     st.from3d = from3d; st.iso = from3d && v3d.isIso();
-    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
+    analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false; dispatchEvent(new Event('gen:result'));
     if (st.res.paths.length) { msg('Done' + (from3d ? ' (from the 3D model)' : '') + '. Check the lines and download the block.' + (viaMuse && st.mode.startsWith('omtrek') ? ' Note: Seedream failed (' + xe + '), so the backup model was used; it cannot make the background transparent. Please try again.' : '')); saveRecent(photoBlob, aiBlob); }
-    else msg(st.resultMode.startsWith('omtrek') ? 'No subject was found in the AI drawing. Try again without Cutout or with another photo.' : 'The AI drawing produced no lines. Raise "Detail".', true);
+    else msg(st.resultMode.startsWith('omtrek') ? 'No subject was found in the AI drawing. Try another photo.' : 'The AI drawing produced no lines. Raise "Detail".', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Drawing… (±30 s)'; }
 }
@@ -256,7 +249,7 @@ function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, 
 
 const fmt = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 function refresh() {
-  $('minlenOut').textContent = $('minlen').value + '%'; $('cleanBox').hidden = $('exportBox').hidden = !st.ai;
+  $('minlenOut').textContent = $('minlen').value + '%';
   const has = st.res.paths.length > 0;['dDxf', 'dDxfL', 'dSvg', 'dPng'].forEach((id) => { $(id).disabled = !has; });
   if (has) {
     const [x0, y0, x1, y1] = bounds(), sc = scale(), cnt = {};
@@ -265,7 +258,7 @@ function refresh() {
   } else $('stats').textContent = st.ai ? 'No lines left. Raise "Detail".' : 'No lines yet.';
   draw();
 }
-function setView(v) { st.view = v; document.body.classList.toggle('view3d', v === '3d'); document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert from this 3D view' : 'Convert to lines'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.body.classList.toggle('view3d', v === '3d'); document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert this view to lines' : 'Make vector'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -354,8 +347,8 @@ $('dPng').onclick = async () => save(blockName($('bname').value) + '.png', await
 let t = 0;
 ['minlen'].forEach((id) => $(id).addEventListener('input', () => { refresh(); clearTimeout(t); t = setTimeout(vectorizeNow, 80); }));
 ['bw', 'unit', 'base'].forEach((id) => $(id).addEventListener('input', refresh));
-function pickMode() { st.mode = modeOf($('detailed').checked, $('cutout').checked); $('modeHint').textContent = HINTS[st.mode]; }
-['detailed', 'cutout'].forEach((id) => $(id).addEventListener('change', pickMode));
+// Vector maakt altijd de uitgeknipte versie (keuze Niek); het detail kies je daarna met de slider.
+function pickMode() { st.mode = 'omtrek'; }
 document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => (b.dataset.v === '3d' && !st.has3d ? make3d(null, true) : setView(b.dataset.v))));
 
 /* ---------- schuifvergelijking: slepen, klikken, pijltjestoetsen ---------- */
@@ -418,7 +411,7 @@ async function make3d(own, onlyKnown) {
     glbMem.set(st.glbKey, glb);
     st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
     if (!(await v3d.show($('v3d'), glb))) throw new Error('Your browser cannot show 3D (no WebGL).');
-    st.has3d = true; setView('3d'); save3dThumb(st.glbKey);
+    st.has3d = true; setView('3d'); save3dThumb(st.glbKey); dispatchEvent(new Event('gen:3d'));
     msg('Rotate the model with your mouse or finger (straight from above works too). Then click "Convert from this 3D view".');
   } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
   finally { clearInterval(timer); bar(null); $('b3d').disabled = false; }
@@ -571,11 +564,11 @@ async function restore(it) {
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
     st.photo = st.prepared = it.from3d ? await clearWhite(ph) : ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false; st.glbUrl = it.glbUrl || '';
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
-    $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
+    pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
-    msg('Restored from your recent drawings.');
-    $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    msg('Restored from your recent drawings.'); dispatchEvent(new Event('gen:result'));
+    scrollTo({ top: 0, behavior: 'smooth' });
   } catch { msg('This drawing could not be restored.', true); }
 }
 $('wis').onclick = async () => {

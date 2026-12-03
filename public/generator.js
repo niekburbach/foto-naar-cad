@@ -1,17 +1,69 @@
-// Generatorpagina (vector.html): zes tegels kiezen wat je maakt. De foto (#file) is gedeeld tussen app.js (vector en 3D)
-// en gouache.js (vier stijlen); de body-klasse m-vec / m-3d / m-style bepaalt wat zichtbaar is.
-const body = document.body, file = document.getElementById('file'), STYLES = ['gouache', 'retro', 'editorial', 'aquarel'];
-function choose(m) {
-  const style = STYLES.includes(m);
-  body.classList.toggle('m-vec', m === 'vector'); body.classList.toggle('m-3d', m === '3d'); body.classList.toggle('m-style', style);
-  for (const b of document.querySelectorAll('#picker button')) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
-  if (style) window.gouacheStyle?.(m);
-  history.replaceState(null, '', location.pathname + '?mode=' + m);
-  dispatchEvent(new Event('resize')); // gouache tekent opnieuw nu zijn werkvlak zichtbaar is
+// Generatorpagina (vector.html) als wizard: 1 Style, 2 Photo, 3 Result, 4 Export.
+// app.js (vector en 3D) en gouache.js (vier stijlen) doen het werk; zij melden gen:photo, gen:result en gen:3d.
+// De stand staat in data-attributen op <main id="gen">; de CSS toont per stand wat nodig is.
+const $ = (id) => document.getElementById(id);
+const gen = $('gen'), file = $('file'), STYLES = ['gouache', 'retro', 'editorial', 'aquarel'];
+const NAMES = { '3d': '3D model', vector: 'Vector', gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
+let mode = 'vector', step = 1, hasResult = false;
+const engine = () => (STYLES.includes(mode) ? 'style' : mode === '3d' ? '3d' : 'vec');
+const view3d = () => document.body.classList.contains('view3d');
+
+function title() {
+  const style = engine() === 'style';
+  if (step === 1) return 'What do you want to <span>make?</span>';
+  if (step === 2) return view3d() ? 'Turn it to your <span>angle.</span>' : 'Add your <span>photo.</span>';
+  if (step === 3) return style ? 'Your <span>illustration.</span>' : 'Your <span>drawing.</span>';
+  return style ? 'Download your <span>image.</span>' : 'Download your <span>block.</span>';
 }
-document.getElementById('picker').onclick = (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.mode); };
-const q = new URLSearchParams(location.search), start = q.get('mode') || q.get('style') || (location.hash === '#3d' ? '3d' : 'vector');
-choose(document.querySelector(`#picker [data-mode="${CSS.escape(start)}"]`) ? start : 'vector');
+// welke knoppen in de zwevende balk staan, per stand (altijd één rij)
+function pills() {
+  const e = engine(), v = view3d(), photo = gen.hasAttribute('data-photo');
+  if (v) return ['go'];
+  if (step === 2) { if (!photo) return []; return e === 'style' ? ['g-ai'] : e === '3d' ? ['make3d'] : ['angle', 'go']; }
+  if (step === 3) return e === 'style' ? ['other', 'toExport'] : ['fDetail', 'angle', 'other', 'toExport'];
+  return [];
+}
+function render() {
+  gen.dataset.step = step; gen.dataset.mode = engine();
+  $('gtitle').innerHTML = title();
+  $('s1name').textContent = step > 1 ? NAMES[mode] : 'Style';
+  for (const b of $('steps').children) {
+    const s = +b.dataset.s;
+    b.className = s < step ? 'done' : s === step ? 'now' : '';
+    b.querySelector('em').textContent = s < step ? '✓' : s;
+    b.disabled = s === step || (s > step && !(s === 3 && hasResult) && !(s === 4 && hasResult));
+  }
+  const show = pills();
+  for (const el of $('float').children) el.hidden = !show.includes(el.id);
+  $('float').hidden = !show.length;
+  $('g-ai').textContent = 'Make ' + NAMES[mode].toLowerCase();
+  for (const b of $('picker').children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  $('pickInfo').textContent = NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token');
+}
+function go(s) { step = s; render(); dispatchEvent(new Event('resize')); }
+function choose(m) {
+  mode = m; if (STYLES.includes(m)) window.gouacheStyle?.(m);
+  history.replaceState(null, '', location.pathname + '?mode=' + m);
+  render();
+}
+
+$('picker').onclick = (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.mode); };
+$('picker').ondblclick = (e) => { if (e.target.closest('button')) go(2); };
+$('next').onclick = () => go(2);
+$('steps').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) go(+b.dataset.s); };
+$('other').onclick = () => go(1);
+$('toExport').onclick = () => go(4);
+$('angle').onclick = () => $('b3d').click(); // 3D-model van het object (5 tokens), daarna draaien en opnieuw tekenen
+$('make3d').onclick = () => $('b3d').click();
+// opnieuw beginnen met dezelfde keuze: de pagina schoon laden is het simpelst en zeker
+const restart = () => { location.href = location.pathname + '?mode=' + mode; };
+$('clear').onclick = restart;
+$('another').onclick = restart;
+
+addEventListener('gen:photo', () => { gen.setAttribute('data-photo', ''); hasResult = false; if (step !== 2) go(2); else render(); });
+addEventListener('gen:result', () => { gen.setAttribute('data-photo', ''); hasResult = true; go(3); });
+addEventListener('gen:3d', () => go(2));
+new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // view3d van app.js
 
 // slepen naar of klikken op een werkvlak: de foto gaat via #file naar beide scripts
 for (const st of document.querySelectorAll('.stage')) {
@@ -20,11 +72,14 @@ for (const st of document.querySelectorAll('.stage')) {
   st.addEventListener('drop', (e) => { e.preventDefault(); st.classList.remove('drag'); if (!e.dataTransfer.files.length) return; file.files = e.dataTransfer.files; file.dispatchEvent(new Event('change')); });
   st.querySelector('.empty').addEventListener('click', () => file.click());
 }
+// gouache.js tekent alleen opnieuw bij resize; tijdens de export-overgang verandert alleen zijn vak
+new ResizeObserver(() => dispatchEvent(new Event('resize'))).observe($('g-stage'));
 
-// "Make 3D" in het paneel start het 3D-maken van app.js; aan zodra er een foto is (ook een teruggezette)
-const mk = document.getElementById('make3d'), b3d = document.getElementById('b3d'), go = document.getElementById('go');
-mk.onclick = () => b3d.click();
-const sync = () => { mk.disabled = go.disabled || b3d.disabled; };
-new MutationObserver(sync).observe(go, { attributes: true, attributeFilter: ['disabled'] });
-new MutationObserver(sync).observe(b3d, { attributes: true, attributeFilter: ['disabled'] });
+// "Make 3D" en "Different angle" volgen de knoppen van app.js (aan zodra er een foto is)
+const sync = () => { $('make3d').disabled = $('angle').disabled = $('go').disabled || $('b3d').disabled; };
+for (const id of ['go', 'b3d']) new MutationObserver(sync).observe($(id), { attributes: true, attributeFilter: ['disabled'] });
 sync();
+
+// binnenkomen met een gekozen tegel (/make, footer, oude /gouache-links): stap 1 overslaan
+const q = new URLSearchParams(location.search), start = q.get('mode') || q.get('style') || (location.hash === '#3d' ? '3d' : '');
+if (NAMES[start]) { choose(start); go(2); } else { choose('vector'); go(1); }
