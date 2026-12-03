@@ -2,7 +2,7 @@
 // 1. foto klaarmaken (verhouding + witruimte)  2. /api/convert: AI maakt lijntekening
 // 3. trace.js: lijntekening -> vectoren (lagen, vulling)  4. export DXF / SVG / PNG.
 import { vectorize, objectMaskR } from './trace.js';
-import * as v3d from './view3d.js';
+import * as v3d from './view3d.js?v=12';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
 const $ = (id) => document.getElementById(id);

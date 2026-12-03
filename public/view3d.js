@@ -21,11 +21,34 @@ async function setup(container) {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; // ook recht van boven en van onder
     controls.addEventListener('change', render);
+    // Keuze Niek: gewoon scrollen (muiswiel, twee vingers samen omhoog/omlaag) scrolt de pagina; knijpen zoomt.
+    // Touchpad-knijpen komt binnen als wheel met ctrlKey. Op een touchscreen handelen we twee vingers zelf af.
+    controls.enableZoom = false; controls.touches.TWO = -1;
+    const cv = renderer.domElement;
+    cv.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.01)); }, { passive: false });
+    let t2 = null;
+    const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), y: (a.clientY + b.clientY) / 2 }; };
+    const track = (e) => { t2 = e.touches.length === 2 ? two(e) : null; };
+    cv.addEventListener('touchstart', track, { passive: true }); cv.addEventListener('touchend', track, { passive: true });
+    cv.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 2 || !t2) return;
+      const n = two(e), dd = n.d - t2.d, dy = n.y - t2.y;
+      if (Math.abs(dd) > Math.abs(dy)) zoomBy(n.d / Math.max(1, t2.d)); else scrollBy(0, -dy); // afstand verandert: zoom; samen schuiven: pagina
+      t2 = n;
+    }, { passive: true });
     new ResizeObserver(resize).observe(el); resize();
     (function loop() { if (controls.update()) render(); requestAnimationFrame(loop); })();
     return true;
   } catch { return false; }
 }
+// In- of uitzoomen: perspectief = dichterbij/verder (zoals de lens-slider rekent), isometrie = camera.zoom.
+function zoomBy(f) {
+  if (!camera || !controls || !isFinite(f) || f <= 0) return;
+  if (camera.isOrthographicCamera) { camera.zoom = Math.min(10, Math.max(0.2, camera.zoom * f)); camera.updateProjectionMatrix(); }
+  else { const t = controls.target, off = camera.position.clone().sub(t), d0 = distOf(camera.fov); off.setLength(Math.min(d0 * 5, Math.max(d0 * 0.15, off.length() / f))); camera.position.copy(t).add(off); }
+  controls.update(); render();
+}
+export { zoomBy };
 function resize() {
   if (!renderer || !el.clientWidth) return;
   renderer.setSize(el.clientWidth, el.clientHeight); persp.aspect = el.clientWidth / el.clientHeight; persp.updateProjectionMatrix(); fitOrtho(); render();
