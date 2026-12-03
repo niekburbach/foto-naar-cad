@@ -98,9 +98,10 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
 
   function tile(f, list) {
     const el = document.createElement('div'); el.className = 'fold';
-    const cov = list.slice(0, 4).map((m) => `<img loading="lazy" alt="" src="${thumb(m)}">`).join('');
+    const cov = list.slice(0, 4).map((m) => `<img alt="" src="${thumb(m)}">`).join('');
     el.innerHTML = `<button class="open" type="button"><div class="cov${list.length === 1 ? ' one' : ''}">${cov}</div><div class="nm"><b>${esc(f.name)}</b><em>${list.length} item${list.length === 1 ? '' : 's'}</em></div></button>`;
     el.querySelector('.open').onclick = () => { open = f.id; filter = 'all'; draw(); };
+    el.querySelectorAll('.cov img').forEach(window.keyBeige);
     if (f.id !== 'recent') {
       const acts = document.createElement('div'); acts.className = 'acts';
       acts.innerHTML = '<button type="button" data-a="ren">Rename</button><button type="button" data-a="del">Delete</button>';
@@ -142,7 +143,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     for (const m of list) {
       const b = document.createElement('button'); b.className = 'it'; b.type = 'button';
       b.innerHTML = '<img loading="lazy" alt=""><span><b></b><em></em></span>';
-      b.querySelector('img').src = thumb(m);
+      b.querySelector('img').src = thumb(m); window.keyBeige(b.querySelector('img'));
       b.querySelector('b').textContent = m.name; b.querySelector('em').textContent = NAMES[kind(m)];
       b.onclick = () => show(m); $('grid').append(b);
     }
@@ -166,7 +167,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   };
   async function show(m) {
     cur = m; $('dName').textContent = m.name; $('dMeta').textContent = NAMES[kind(m)] + ' · ' + fmt(m.date);
-    $('big').src = thumb(m); $('dCmp').textContent = 'Show photo'; $('dCmp').dataset.on = '';
+    $('big').removeAttribute('data-keyed'); $('big').src = thumb(m); window.keyBeige($('big')); $('dCmp').textContent = 'Show photo'; $('dCmp').dataset.on = '';
     $('dOpen').href = '/vector?mode=' + (STYLE[m.mode] ? m.mode : 'vector');
     chips(); $('dlg').showModal();
     try { const u = await blobUrl(m, 'a'); if (cur === m) { $('big').src = u; $('dDown').href = u; $('dDown').download = m.name + '-' + kind(m) + '.png'; } } catch {}

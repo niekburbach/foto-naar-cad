@@ -65,6 +65,25 @@ window.folders = {
   },
   newId: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
 };
+// Oudere miniaturen van tekeningen hebben een lichtbeige achtergrond (#f1e9d2) ingebakken: die hier doorzichtig maken,
+// zodat alleen de achtergrond van de pagina te zien is. Wit binnen de figuur blijft.
+window.keyBeige = (img) => {
+  const run = () => {
+    if (img.dataset.keyed) return;
+    try {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; if (!c.width) return;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), p = d.data; let n = 0;
+      for (let i = 0; i < p.length; i += 4) {
+        const e = (p[i] - 241) ** 2 + (p[i + 1] - 233) ** 2 + (p[i + 2] - 210) ** 2;
+        if (e < 150) { p[i + 3] = 0; n++; } else if (e < 900 && p[i + 2] < p[i]) p[i + 3] = Math.min(p[i + 3], Math.round(255 * (e - 150) / 750));
+      }
+      img.dataset.keyed = '1';
+      if (n > p.length / 4 * 0.05) { x.putImageData(d, 0, 0); img.src = c.toDataURL(); } // alleen als er echt een beige vlak in zat
+    } catch { /* niet erg: dan blijft de miniatuur zoals hij is */ }
+  };
+  if (img.complete && img.naturalWidth) run(); else img.addEventListener('load', run, { once: true });
+};
 // Bibliotheekcode: dezelfde als in de tools (localStorage 'libcode').
 window.libCode = () => {
   let c = ''; try { c = localStorage.getItem('libcode') || ''; } catch {}

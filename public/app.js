@@ -507,7 +507,7 @@ async function putGlb(key, blob) {
 function thumb() {
   const M = 240, k = M / Math.max(st.w, st.h), c = document.createElement('canvas');
   c.width = Math.round(st.w * k); c.height = Math.round(st.h * k);
-  const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
+  const x = c.getContext('2d'); x.scale(k, k); // doorzichtig: de pagina geeft de achtergrond (vroeger lichtbeige ingebakken)
   paintLines(x, 1 / k, 1, 0.5, '#444');
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
@@ -533,7 +533,7 @@ function groupsOf(list) {
   return out.sort((a, b) => b.last - a.last);
 }
 let urls = [];
-const thumbImg = (blob) => { const u = URL.createObjectURL(blob), img = new Image(); urls.push(u); img.src = u; img.alt = ''; return img; };
+const thumbImg = (blob) => { const u = URL.createObjectURL(blob), img = new Image(); urls.push(u); img.src = u; img.alt = ''; window.keyBeige?.(img); return img; };
 const fmtWhen = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function renderRecent() {
   let list = [], obj3d = new Map();
