@@ -33,7 +33,7 @@
   const cur = (h) => here === h || (h === '/make' && toolPages.includes(here));
   let name = ''; try { name = localStorage.getItem('profileName') || ''; } catch {}
   const nav = document.createElement('nav');
-  nav.className = 'snav ' + (document.body.dataset.nav || 'solid');
+  nav.className = 'snav ' + (document.body.dataset.nav || '');
   nav.setAttribute('aria-label', 'Hoofdmenu');
   nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5ecd2" stroke-width="2.2" stroke-linecap="round"><path d="M4 18c3-8 6-12 8-12s3 5 8 12"/><circle cx="12" cy="6" r="1.4" fill="#f5ecd2"/></svg></i>Foto naar lijnen</a>
 <div class="snav-links">${links.map(([t, h]) => `<a href="${h}"${cur(h) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>
@@ -43,8 +43,8 @@ ${name ? `<a class="snav-me" href="/profile"><b></b><span></span></a>` : `<a cla
   const mb = nav.querySelector('.snav-menu');
   mb.onclick = () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); };
   document.body.prepend(nav);
-  // zwevend menu krijgt een vervagend bovenstuk zodra het over gewone inhoud komt (na de scrollreeks, of meteen bij scrollen)
-  if (nav.classList.contains('over')) { const upd = () => { const sc = document.getElementById('scroll'); nav.classList.toggle('fade', scrollY > (sc ? sc.offsetTop + sc.offsetHeight - innerHeight : 40)); }; addEventListener('scroll', upd, { passive: true }); upd(); }
+  // het menu krijgt op elke pagina een vervagend bovenstuk zodra er inhoud onder schuift (op de homepage pas na de scrollreeks)
+  { const upd = () => { const sc = document.getElementById('scroll'); nav.classList.toggle('fade', scrollY > (sc ? sc.offsetTop + sc.offsetHeight - innerHeight : 4)); }; addEventListener('scroll', upd, { passive: true }); upd(); }
   if (document.body.dataset.foot !== 'none') {
     const f = document.createElement('footer'); f.className = 'sfoot';
     f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
