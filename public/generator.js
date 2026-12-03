@@ -50,6 +50,7 @@ function render() {
   $('infoTxt').textContent = info();
   for (const el of $('float').children) el.hidden = !show.includes(el.id);
   $('float').hidden = !show.length;
+  const key = show.join(); if (key && key !== render.last) swap($('float')); render.last = key; // balk wisselt zacht van inhoud
   $('g-ai').textContent = 'Make ' + NAMES[mode].toLowerCase();
   $('other').textContent = NAMES[mode] + ' ▾';
   $('conv').innerHTML = 'Convert<span class="t"> this angle' + (engine() === 'style' ? ' · ' + NAMES[mode] : '') + '</span>';
@@ -57,15 +58,34 @@ function render() {
   $('pickInfo').textContent = picked ? NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token') : 'Pick what you want to make.';
   $('next').disabled = !picked;
 }
-function go(s, exp) { step = s; gen.dataset.exp = exp || ''; render(); dispatchEvent(new Event('resize')); }
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const swap = (el) => { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }; // korte inkomende beweging opnieuw afspelen
+function go(s, exp) {
+  const from = step; step = s; gen.dataset.exp = exp || '';
+  render(); dispatchEvent(new Event('resize'));
+  if (from === s) return;
+  swap($('gtitle')); swap($('steps'));
+  if (s === 1) { $('picker').classList.remove('leave'); swap($('picker')); }
+  if (s === 2 || (s === 3 && from > 3)) for (const id of ['stage', 'g-stage']) swap($(id));
+}
+// Overgang 1→2: de gekozen tegel groeit vanaf zijn plek tot het hele werkvlak, de andere tegels vervagen; daarna het sleepvlak.
+function fly(btn) {
+  if (reduce) return go(2);
+  const r = btn.getBoundingClientRect(), g = document.createElement('div'), c = btn.cloneNode(true), to = document.querySelector('.gleft').getBoundingClientRect();
+  g.className = 'picker ghost'; c.removeAttribute('aria-pressed'); c.querySelector('canvas')?.remove(); g.append(c); // in een .picker, zodat de tegel zijn opmaak houdt
+  Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  document.body.append(g); btn.classList.add('chosen'); $('picker').classList.add('leave');
+  requestAnimationFrame(() => requestAnimationFrame(() => Object.assign(g.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', borderRadius: '24px' })));
+  setTimeout(() => { btn.classList.remove('chosen'); go(2); g.style.opacity = '0'; }, 620);
+  setTimeout(() => g.remove(), 1000);
+}
 function choose(m) {
   mode = m; picked = true; if (STYLES.includes(m)) window.gouacheStyle?.(m);
   history.replaceState(null, '', location.pathname + '?mode=' + m);
   render(); feedStyle();
 }
 
-$('picker').onclick = (e) => { const b = e.target.closest('button'); if (b) choose(b.dataset.mode); };
-$('picker').ondblclick = (e) => { if (e.target.closest('button')) go(2); };
+$('picker').onclick = (e) => { const b = e.target.closest('button'); if (!b || $('picker').classList.contains('leave')) return; choose(b.dataset.mode); fly(b); }; // kiezen = meteen naar stap 2
 $('next').onclick = () => go(2);
 $('steps').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) go(+b.dataset.s); };
 // stijlknop in de balk: popup met de zes stijlen (muis erover, klik/tik, of Enter); kiezen maakt nog niets
@@ -144,7 +164,10 @@ async function saveF(t) { try { await window.folders.save(fl); $('fmsg').textCon
 $('another').onclick = restart;
 
 addEventListener('gen:photo', () => { gen.setAttribute('data-photo', ''); hasResult = false; has3d = false; if (step !== 2) go(2); else render(); check3d(); });
-addEventListener('gen:result', () => { gen.setAttribute('data-photo', ''); hasResult = true; go(3); check3d(); });
+addEventListener('gen:result', () => {
+  gen.setAttribute('data-photo', ''); const fresh = step === 2; hasResult = true; go(3); check3d();
+  if (fresh && !reduce) (engine() === 'style' ? window.gouacheSweep : window.sweepCmp)?.(); // 2→3: tekening schuift over de foto tot de vergelijk-schuif
+});
 addEventListener('gen:3d', () => { has3d = true; go(2); });
 new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // view3d van app.js
 

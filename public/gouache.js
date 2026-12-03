@@ -161,6 +161,9 @@ addEventListener('resize', () => draw());
 // ---------- schuifvergelijking: slepen, klikken, pijltjestoetsen (zoals op de hoofdpagina) ----------
 let raf = 0;
 const setSplit = (f) => { split = Math.min(1, Math.max(0, f)); if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+// Overgang 2→3: de tekening schuift van rechts over de foto en stopt in het midden (daar staat de vergelijk-schuif).
+window.gouacheSweep = (ms = 900) => { if (view !== 'cmp' || !ai) return; const t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms); setSplit(1 - 0.5 * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(f); }; setSplit(1); requestAnimationFrame(f); };
+
 const splitAt = (e) => { const r = $('cmp').getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width); };
 stage.addEventListener('pointerdown', (e) => {
   if (view !== 'cmp' || !ai || e.button > 0 || e.target.closest('.seg')) return;
