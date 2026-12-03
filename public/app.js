@@ -173,7 +173,10 @@ function analyse() {
 }
 function vectorizeNow() {
   if (!st.gray) return;
-  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: 60 - +$('minlen').value, smooth: 2 }); // slider is 'Detail': hoger = minder korte stukjes weg
+  // slider 'Detail' in procenten: 100% houdt alles, lager laat steeds langere korte stukjes weg, 0% laat alle binnenlijnen weg
+  const p = +$('minlen').value / 100;
+  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: 60 * (1 - p) ** 2, smooth: 2 });
+  if (!p) st.res.paths = st.res.paths.filter((q) => q.layer !== 'LIJNEN');
   refresh();
 }
 
@@ -253,7 +256,7 @@ function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, 
 
 const fmt = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 function refresh() {
-  $('minlenOut').textContent = $('minlen').value; $('cleanBox').hidden = $('exportBox').hidden = !st.ai;
+  $('minlenOut').textContent = $('minlen').value + '%'; $('cleanBox').hidden = $('exportBox').hidden = !st.ai;
   const has = st.res.paths.length > 0;['dDxf', 'dDxfL', 'dSvg', 'dPng'].forEach((id) => { $(id).disabled = !has; });
   if (has) {
     const [x0, y0, x1, y1] = bounds(), sc = scale(), cnt = {};

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/tool.css">
+<link rel="stylesheet" href="/tool.css?v=3">
 <style>
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage .vimg{position:absolute;pointer-events:none;max-width:none;image-rendering:auto}
@@ -177,7 +177,7 @@ body.view3d .tools3d{display:flex!important}
       </section>
       <section class="step for-ai" id="cleanBox" hidden>
         <h2><i>2</i>Clean up</h2>
-        <div class="row"><label for="minlen">Detail<output id="minlenOut"></output></label><input type="range" id="minlen" autocomplete="off" min="0" max="60" value="44"></div>
+        <div class="row"><label for="minlen">Detail<output id="minlenOut"></output></label><input type="range" id="minlen" autocomplete="off" min="0" max="100" value="50"></div>
         <p class="stats" id="stats">No lines yet.</p>
       </section>
       <section class="step for-ai" id="exportBox" hidden>
@@ -225,8 +225,8 @@ body.view3d .tools3d{display:flex!important}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js"></script>
-<script type="module" src="gouache.js"></script>
-<script type="module" src="generator.js"></script>
+<script type="module" src="app.js?v=3"></script>
+<script type="module" src="gouache.js?v=3"></script>
+<script type="module" src="generator.js?v=3"></script>
 </body>
 </html>
