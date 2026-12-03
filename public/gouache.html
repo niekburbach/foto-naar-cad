@@ -3,109 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Foto naar illustratie: gouache, retro, editorial of aquarel</title>
+<title>Foto naar illustratie · Foto naar lijnen</title>
 <meta name="description" content="Maak van een foto van een persoon of object een gouache-, retro-, editorial- of aquarel-illustratie met doorzichtige achtergrond, als PNG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/tool.css">
 <style>
-:root{color-scheme:light;--bg:#f1e9d2;--sheet:#e9dfc4;--ink:#111418;--mute:#5b6470;--line:#d9cdb0;--blue:#1d4ed8;--panel:#f8f3e6;--bad:#c4271d}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1340px;margin:0 auto}
-header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px;margin-bottom:20px}
-h1{font:800 clamp(32px,4.4vw,48px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
-header p{margin:0;color:var(--mute);max-width:40em}
-.back{display:inline-block;margin-bottom:8px;color:var(--blue);font-weight:500;text-decoration:none}
-.app{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
-@media(min-width:880px){.app{grid-template-columns:minmax(0,1fr) 340px}}
-.stage{position:relative;background:var(--sheet);border-radius:10px;overflow:hidden;height:min(80vh,760px);min-height:420px;display:grid;place-items:center}
-@media(max-width:879px){.stage{min-height:320px;height:min(64vh,500px)}}
-.stage canvas{position:absolute;left:16px;top:60px;width:calc(100% - 32px);height:calc(100% - 76px);object-fit:contain}
-.stage.drag{outline:3px dashed var(--blue);outline-offset:-10px}
-.stage.cmpv{cursor:ew-resize;touch-action:pan-y}
-.cmp{position:absolute;pointer-events:none;--x:50%}
-.cmp .handle{position:absolute;top:50%;left:var(--x);width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:0;background:#fff;color:#222;display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.3);pointer-events:auto;cursor:ew-resize;padding:0}
-.cmp .handle:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute)}
-.empty b{display:block;font:700 22px Archivo,system-ui,sans-serif;color:var(--ink);margin-bottom:4px}
-.bar{z-index:2;position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none}
-.seg{display:flex;gap:4px;background:var(--panel);border-radius:8px;padding:3px;pointer-events:auto}
-.seg button{font:500 14px Inter,sans-serif;border:0;background:none;color:var(--ink);padding:6px 10px;border-radius:6px;cursor:pointer}
-.seg button:disabled{opacity:.4;cursor:default}
-.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
-.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:12px}
-.card{background:var(--panel);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
-.card .open{border:0;padding:0;cursor:pointer;aspect-ratio:1;background:repeating-conic-gradient(#e6e6e6 0 25%,#fff 0 50%) 0 0/16px 16px}
-.card img{width:100%;height:100%;object-fit:contain;display:block}
-.card .meta{padding:8px 10px 0;font-size:13px;line-height:1.35}
-.card .meta b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .meta span{color:var(--mute)}
-.card .acts{display:flex;justify-content:space-between;padding:2px 10px 6px}
-.link{background:none;border:0;padding:4px 0;color:var(--blue);font:500 14px Inter,sans-serif;cursor:pointer}
-.busy{z-index:4;position:absolute;right:14px;bottom:12px;font-size:13px;font-weight:600;background:var(--panel);border-radius:14px;padding:3px 10px}
-aside{display:flex;flex-direction:column;gap:14px}
-.box{background:var(--panel);border-radius:10px;padding:16px}
-.box h2{font:700 17px/1.2 Archivo,system-ui,sans-serif;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline}
-.drop{position:relative;display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line);border-radius:8px;padding:14px;cursor:pointer}
-.drop:hover,.drop:focus-within{border-color:var(--blue)}
-.drop b{display:block;font-weight:600}
-.drop span{font-size:13px;color:var(--mute)}
-.drop svg{flex:none;color:var(--blue)}
-.drop input{position:absolute;opacity:0;width:1px;height:1px}
-.btns{display:grid;gap:8px}
-.btn{font:600 15px Inter,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 14px;width:100%}
-.btn small{font-weight:400;color:var(--mute);font-size:13px}
-.btn.main{background:var(--blue);border-color:var(--blue);color:#fff;justify-content:center}
-.btn:disabled{opacity:.45;cursor:default}
-#msg{font-size:14px;margin:10px 0 0;min-height:1.5em}
-#msg.bad{color:var(--bad)}
-.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.stage{display:grid;place-items:center}
+.stage canvas{position:absolute;left:18px;top:66px;width:calc(100% - 36px);height:calc(100% - 84px);object-fit:contain}
+.bar{z-index:2;position:absolute;left:14px;top:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}
+.bar .seg{pointer-events:auto}
+.busy{z-index:4;position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:rgba(239,227,194,.78);backdrop-filter:blur(3px);font-weight:500;font-size:17px}
+/* stijlkeuze met voorbeeld (door gouache.js aan/uit gezet via aria-pressed) */
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.styles button{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px 6px 9px;border:1.5px solid rgba(29,29,27,.18);border-radius:14px;background:var(--bg);color:var(--ink);font:500 15px/1.2 Outfit,system-ui,sans-serif;text-align:left;cursor:pointer;transition:border-color .15s}
+.styles button img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;background:var(--card2);pointer-events:none}
+.styles button span{padding:0 4px;pointer-events:none}
+.styles button small{display:block;font-size:12px;color:var(--mute);font-weight:400;margin-top:1px}
+.styles button:hover{border-color:rgba(29,29,27,.5)}
+.styles button[aria-pressed=true]{border-color:var(--g1);background:#e5ebd2;box-shadow:inset 0 0 0 1px var(--g1)}
+/* bewaarde illustraties (door gouache.js gemaakt) */
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.lib .card{padding:8px;border-radius:18px;display:flex;flex-direction:column}
+.lib .open{border:0;padding:0;cursor:pointer;aspect-ratio:1;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#ece1c3 0 25%,#f7f0dc 0 50%) 0 0/16px 16px;transition:transform .15s}
+.lib .open:hover,.lib .open:focus-visible{transform:translateY(-2px)}
+.lib img{width:100%;height:100%;object-fit:contain;display:block}
+.lib .meta{padding:9px 4px 0;font-size:14px;line-height:1.35}
+.lib .meta b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib .meta span{color:var(--mute);font-size:13px}
+.lib .acts{display:flex;justify-content:space-between;padding:2px 4px 0}
+.lib .acts .link{font-size:13px}
 </style>
 </head>
 <body>
-<div class="band">
-  <header>
-    <div><a class="back" href="/make">← Make</a><h1>Foto naar illustratie</h1></div>
-    <p>Maak van een foto van een persoon, plant of object een illustratie met doorzichtige achtergrond, in vier stijlen: <b>Gouache</b> (platte matte kleurvlakken), <b>Retro</b> (ingekleurde jaren-50-foto), <b>Editorial</b> (modern, zacht en korrelig) of <b>Aquarel</b> (losse waterverf). De AI knipt eerst het onderwerp uit en schildert het dan, in ±30–50 seconden (±3 cent per foto).</p>
-  </header>
-  <div class="app">
-    <div class="stage" id="stage">
-      <canvas id="cv" hidden></canvas>
-      <div class="empty" id="empty"><div><b>Nog geen foto</b>Kies rechts een foto of sleep hem hierheen.<br>De achtergrond mag gewoon blijven staan; de AI haalt hem weg.</div></div>
-      <div class="bar" id="bar" hidden>
-        <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Foto</button><button type="button" data-v="g" aria-pressed="true">Illustratie</button><button type="button" data-v="cmp" aria-pressed="false" disabled>Vergelijk</button></div>
-      </div>
-      <div class="cmp" id="cmp" hidden><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en gouache vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
-      <div class="busy" id="busy" hidden>Bezig…</div>
+<main class="tool">
+  <header class="thead">
+    <div>
+      <h1>Foto naar <span class="o">illustratie.</span></h1>
+      <p class="lead">De AI knipt je onderwerp uit en schildert het in de stijl die je kiest, met doorzichtige achtergrond. Klaar in ±30–50 seconden.</p>
     </div>
-    <aside>
-      <div class="box">
+    <nav class="modes" aria-label="Wat wil je maken?">
+      <a href="/vector"><img src="/onboarding/brommer-vector.webp" alt="">Vector</a>
+      <a href="/gouache?style=gouache" aria-current="page"><img src="/onboarding/brommer-gouache.webp" alt="">Illustratie</a>
+      <a href="/make"><img src="/onboarding/hoek-vector.webp" alt="">Alles</a>
+    </nav>
+  </header>
+
+  <div class="work">
+    <div class="left">
+      <div class="stage" id="stage">
+        <canvas id="cv" hidden></canvas>
+        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.4 3.6a2 2 0 0 1 2.8 2.8L12 15.6 8.4 12z"/><path d="M8.4 12c-2 0-3.4 1.5-3.4 3.4 0 1.8-1 2.8-2 3.6 3.6.8 8.6.4 8.6-3.4"/></svg></div><b>Sleep een foto hierheen</b><span>of gebruik "Kies een foto". De achtergrond mag blijven staan; de AI haalt hem weg.</span></div>
+        <div class="bar" id="bar" hidden>
+          <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Foto</button><button type="button" data-v="g" aria-pressed="true">Illustratie</button><button type="button" data-v="cmp" aria-pressed="false" disabled>Vergelijk</button></div>
+        </div>
+        <div class="cmp" id="cmp" hidden><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en illustratie vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
+        <div class="busy" id="busy" hidden><div class="spin"></div><div>Bezig met schilderen…</div></div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <section class="step">
+        <h2><i>1</i>Foto</h2>
         <label class="drop">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+          <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span>
           <div><b id="fileLbl">Kies een foto</b><span>PNG, JPG of WebP</span></div>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         </label>
-        <div class="seg" id="styles" role="group" aria-label="Stijl" style="margin-top:12px;justify-content:stretch"><button type="button" data-s="gouache" aria-pressed="true" style="flex:1">Gouache</button><button type="button" data-s="retro" aria-pressed="false" style="flex:1" title="Jaren 50">Retro</button><button type="button" data-s="editorial" aria-pressed="false" style="flex:1" title="Modern, zacht en korrelig">Editorial</button><button type="button" data-s="aquarel" aria-pressed="false" style="flex:1" title="Losse waterverf">Aquarel</button></div>
-        <div class="btns" style="margin-top:12px">
-          <button class="btn main" id="ai" type="button" disabled>Schilderen met AI <span style="font-weight:400;opacity:.85">&nbsp;(±3 cent)</span></button>
-        </div>
+      </section>
+      <section class="step">
+        <h2><i>2</i>Stijl</h2>
+        <div class="styles" id="styles" role="group" aria-label="Stijl"><button type="button" data-s="gouache" aria-pressed="true"><img src="/onboarding/brommer-gouache.webp" alt=""><span>Gouache<small>Platte, matte kleurvlakken</small></span></button><button type="button" data-s="retro" aria-pressed="false"><img src="/onboarding/brommer-retro.webp" alt=""><span>Retro<small>Ingekleurde jaren-50-foto</small></span></button><button type="button" data-s="editorial" aria-pressed="false"><img src="/onboarding/brommer-editorial.webp" alt=""><span>Editorial<small>Modern, zacht en korrelig</small></span></button><button type="button" data-s="aquarel" aria-pressed="false"><img src="/onboarding/brommer-aquarel.webp" alt=""><span>Aquarel<small>Losse waterverf</small></span></button></div>
+        <button class="btn go" id="ai" type="button" disabled style="margin-top:14px">Schilderen met AI <small>±3 cent</small></button>
         <p id="msg" role="status"></p>
-      </div>
-      <div class="box">
-        <h2>Downloaden</h2>
-        <div class="btns"><button class="btn" id="dl" type="button" disabled>Transparante PNG <small>.png</small></button></div>
+      </section>
+      <section class="step">
+        <h2><i>3</i>Download</h2>
+        <div class="dls"><button class="dl wide" id="dl" type="button" disabled>Transparante PNG <small>.png</small></button></div>
         <p class="note">De achtergrond blijft doorzichtig, ook gaten tussen arm en lijf. Gebruik het voor eigen foto's; voor foto's van anderen heb je hun toestemming nodig.</p>
-      </div>
+      </section>
     </aside>
   </div>
-  <section style="margin-top:28px">
-    <h2 style="font:700 22px/1.2 Archivo,system-ui,sans-serif;margin:0">Recente illustraties</h2>
-    <p class="note" id="libLine">Laden…</p>
+
+  <section class="shelf">
+    <div class="shelf-h"><div><h2>Jouw illustraties</h2><p class="mute" id="libLine">Laden…</p></div></div>
     <div class="lib" id="lib"></div>
-    <p class="note">Bewaard op de site onder dezelfde bibliotheekcode als je tekeningen (onderaan de hoofdpagina), maar los van die tekeningen. Klik op een illustratie om hem weer te openen, met Vergelijk.</p>
+    <p class="note">Bewaard onder dezelfde bibliotheekcode als je tekeningen, maar los daarvan. Klik op een illustratie om hem weer te openen, met Vergelijk.</p>
   </section>
-</div>
+</main>
 <script src="/site.js"></script>
 <script type="module" src="gouache.js"></script>
 </body>

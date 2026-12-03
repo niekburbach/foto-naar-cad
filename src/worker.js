@@ -228,18 +228,9 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 // er is geen openbare lijst. Is ACCESS_CODE gezet, dan is die ook nodig.
 // Sleutels: lib:<code>:m:<id> (gegevens in de metadata), :a: AI-tekening, :p: foto, :t: voorbeeldje.
 const LIB_CODE = /^[a-z0-9]{24,48}$/, LIB_ID = /^[a-z0-9-]{6,48}$/, LIB_KINDS = { a: 8, p: 8, t: 0.5 }, LIB_MAX = 400;
-// Eenmalige import van eerdere AI-tekeningen uit WaveSpeed (link met token; hier staat alleen de hash van het token,
-// de lijst zelf staat alleen in de opslag onder 'import:list', niet in de code).
-const IMPORT_HASH = '9e71cb5bdbc9c54082ac49324a5f53a4d945db29faa6354ce031a099755bc725';
 async function lib(request, env, url) {
   if (!env.LIB) throw err(503, 'De bibliotheek staat nog niet aan.');
   if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  if (url.pathname === '/api/lib/import') {
-    const t = url.searchParams.get('token') || '';
-    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    if (h !== IMPORT_HASH) throw err(403, 'Deze importlink klopt niet.');
-    return json({ items: JSON.parse((await env.LIB.get('import:list')) || '[]') });
-  }
   const code = url.searchParams.get('code') || '', p = 'lib:' + code + ':';
   if (!LIB_CODE.test(code)) throw err(400, 'Ongeldige bibliotheekcode.');
   const id = url.searchParams.get('id') || '';

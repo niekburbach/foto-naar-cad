@@ -132,29 +132,7 @@ async function openLib(m) {
     stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { say(e.message, true); } finally { $('busy').hidden = true; }
 }
-renderLib().then(addBrommer);
-
-// Eenmalig: de eerste twee tests (brommerrijder in gouache en retro, 2 dec) in de bibliotheek zetten. Staan ze er al
-// (bijvoorbeeld via een ander apparaat met dezelfde code), dan niet nog eens.
-async function addBrommer() {
-  try { if (localStorage.getItem('brommer1')) return; } catch { return; }
-  try {
-    const have = (await (await fetch(libUrl('/api/lib'))).json()).items.filter((m) => m.name === 'brommerrijder').map((m) => m.mode);
-    const todo = [['gouache', '2026-12-02T14:57:30Z'], ['retro', '2026-12-02T15:21:00Z']].filter(([st]) => !have.includes(st));
-    if (todo.length) {
-      const photo = await createImageBitmap(await (await fetch('voorbeelden/brommer-foto.png')).blob());
-      for (const [st, date] of todo) {
-        const r = await fetch('voorbeelden/brommer-' + st + '.png');
-        if (!r.ok) throw new Error('voorbeeld ontbreekt');
-        name = 'brommerrijder'; $('fileLbl').textContent = name;
-        setSource(photo); const blob = await r.blob(); await showResult(blob, st);
-        await saveLib(blob, Date.parse(date));
-      }
-      say('De brommerrijder (gouache en retro) staat nu bij je illustraties.');
-    }
-    localStorage.setItem('brommer1', '1');
-  } catch (e) { console.warn('Brommerrijder toevoegen mislukt, volgende keer opnieuw:', e); }
-}
+renderLib();
 
 // ---------- voorbeeld ----------
 // Vergelijk: links van de schuif de foto, rechts de gouache, allebei in hetzelfde vak (de maat van de gouache).

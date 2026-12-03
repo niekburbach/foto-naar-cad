@@ -1,0 +1,68 @@
+/* Gedeelde stijl voor de twee maakpagina's (/vector en /gouache), bovenop site.css. */
+.tool{max-width:1420px;margin:0 auto;padding:clamp(18px,2.6vw,36px) max(3vw,16px) clamp(40px,5vw,72px)}
+.thead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 40px;margin-bottom:clamp(18px,2.4vw,30px)}
+.thead h1{font-size:clamp(40px,5.2vw,76px);letter-spacing:-.045em;line-height:.92;font-weight:500}
+.thead h1 .g{color:var(--g1)}.thead h1 .o{color:var(--or)}
+.thead .lead{margin-top:12px;font-size:clamp(16px,1.25vw,18px)}
+@media(max-width:900px){.thead{grid-template-columns:1fr}}
+/* wisselaar tussen de maakpagina's */
+.modes{display:inline-flex;gap:4px;background:var(--card);border-radius:14px;padding:4px;flex-wrap:wrap}
+.modes a{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;white-space:nowrap}
+.modes a img{width:30px;height:30px;border-radius:7px;object-fit:cover;background:var(--card2)}
+.modes a:hover{background:#fff}
+.modes a[aria-current=page]{background:var(--ink);color:var(--bg)}
+/* werkvlak + paneel */
+.work{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start}
+@media(max-width:980px){.work{grid-template-columns:1fr}}
+.stage{position:relative;border-radius:24px;overflow:hidden;height:min(78vh,780px);min-height:440px;background:var(--card2) radial-gradient(circle,rgba(29,29,27,.13) 1px,transparent 1.3px) 0 0/22px 22px}
+@media(max-width:980px){.stage{height:min(62vh,520px);min-height:340px}}
+@media(min-width:981px){.work>.left{position:sticky;top:76px}}
+.stage.drag{outline:3px dashed var(--g1);outline-offset:-12px}
+.stage.cmpv{cursor:ew-resize;touch-action:pan-y}
+.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;color:var(--mute);gap:6px}
+.empty .ico{width:74px;height:74px;border-radius:22px;background:var(--card);display:grid;place-items:center;color:var(--g1);margin-bottom:8px}
+.empty b{display:block;font-size:clamp(24px,2.2vw,32px);font-weight:500;letter-spacing:-.03em;color:var(--ink)}
+.empty .btn{margin-top:14px}
+.seg{display:inline-flex;gap:3px;background:rgba(251,244,224,.94);border-radius:12px;padding:4px;box-shadow:0 6px 18px -10px rgba(29,29,27,.4)}
+.seg button{font:500 14px/1.2 Outfit,system-ui,sans-serif;border:0;background:none;color:var(--ink);padding:7px 13px;border-radius:9px;cursor:pointer}
+.seg button:hover:not(:disabled):not([aria-pressed=true]){background:#fff}
+.seg button:disabled{opacity:.4;cursor:default}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cmp{position:absolute;pointer-events:none;--x:50%}
+.cmp::before{content:'';position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:rgba(255,255,255,.9);box-shadow:0 0 6px rgba(0,0,0,.25)}
+.cmp .handle{position:absolute;top:50%;left:var(--x);width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:auto;cursor:ew-resize;padding:0}
+.cmp .handle:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.spin{width:38px;height:38px;margin:0 auto;border:3px solid var(--line);border-top-color:var(--g1);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+/* paneel rechts: genummerde stappen */
+.panel{display:flex;flex-direction:column;gap:12px}
+.step{background:var(--card);border-radius:20px;padding:18px}
+.step h2{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:-.02em;margin:0 0 14px}
+.step h2 i{font-style:normal;width:26px;height:26px;border-radius:8px;background:var(--g1);color:var(--bg);display:grid;place-items:center;font-size:14px;font-weight:600;flex:none}
+.step h2 small{margin-left:auto;font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0}
+.drop{position:relative;display:flex;align-items:center;gap:14px;border:1.5px dashed rgba(29,29,27,.3);border-radius:14px;padding:14px;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s}
+.drop:hover,.drop:focus-within{border-color:var(--g1);background:#fff}
+.drop .ico{flex:none;width:44px;height:44px;border-radius:12px;background:var(--g1);color:var(--bg);display:grid;place-items:center}
+.drop b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop span{font-size:13px;color:var(--mute)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.go{width:100%;justify-content:center;gap:12px;padding:15px 22px;font-size:17px;border-radius:14px;background:var(--g1);color:var(--bg)}
+.go::after{content:none}
+.go small{font-weight:400;opacity:.8;font-size:14px}
+#msg{font-size:14px;margin:10px 0 0;min-height:1.5em;color:var(--mute)}
+#msg.bad{color:#b3261e}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.dls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dl{display:flex;flex-direction:column;align-items:flex-start;gap:1px;font:500 15px/1.25 Outfit,system-ui,sans-serif;border:1.5px solid rgba(29,29,27,.22);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;padding:10px 12px;text-align:left}
+.dl small{font-size:12px;color:var(--mute);font-weight:400}
+.dl:hover:not(:disabled){border-color:var(--ink);background:#fff}
+.dl:disabled{opacity:.45;cursor:default}
+.dl.wide{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;padding:13px 14px}
+.link{background:none;border:0;padding:4px 0;color:var(--g1);font:500 14px Outfit,system-ui,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+input[type=range]{width:100%;accent-color:var(--g1);height:28px;margin:0;padding:0;border:0;background:none}
+/* bibliotheek onderaan */
+.shelf{margin-top:clamp(36px,5vw,64px)}
+.shelf-h{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.shelf-h h2{font-size:clamp(30px,3.4vw,46px);letter-spacing:-.04em}
+.shelf-h p{margin:6px 0 0}

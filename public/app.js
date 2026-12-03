@@ -472,7 +472,7 @@ function db() {
     const r = indexedDB.open('foto-naar-cad', 3);
     r.onupgradeneeded = () => { const d = r.result; for (const n of ['glb', 'obj3d']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); };
     r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => bad(r.error);
-    r.onblocked = () => { banner('Een ander tabblad van deze site houdt de opslag vast. Sluit de andere tabbladen van deze site en herlaad deze pagina.'); };
+    r.onblocked = () => { msg('Een ander tabblad van deze site houdt de opslag vast. Sluit de andere tabbladen van deze site en herlaad deze pagina.'); };
   });
 }
 async function store(mode, fn, name = 'recent') {
@@ -643,113 +643,7 @@ $('libOther').onclick = () => {
 };
 $('libCopy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() => { $('libCopy').textContent = 'Gekopieerd'; setTimeout(() => { $('libCopy').textContent = 'Kopiëren'; }, 1500); });
 
-// Eenmalige import van eerdere AI-tekeningen uit WaveSpeed (link met ?import=…). Gaat in deze bibliotheek.
-async function importWaveSpeed(token) {
-  history.replaceState(null, '', location.pathname);
-  try {
-    const r = await fetch('/api/lib/import?token=' + encodeURIComponent(token), { headers: libHdr() });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Import mislukt.');
-    await syncLibrary();
-    const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
-    const todo = j.items.filter((it) => !have.has(it.sid)); let n = 0;
-    for (const it of todo) {
-      msg('Tekeningen uit WaveSpeed ophalen… ' + (n + 1) + ' van ' + todo.length);
-      try { await addEntry(it); n++; } catch (e) { console.warn('Import overgeslagen:', it.sid, e); }
-    }
-    renderRecent(); syncLibrary();
-    msg(n + ' tekening' + (n === 1 ? '' : 'en') + ' uit WaveSpeed toegevoegd aan je bibliotheek.');
-  } catch (e) { msg(e.message, true); }
-}
-// Eén tekening van buiten (WaveSpeed-link) toevoegen: in deze browser én in de bibliotheek. Geeft het item terug.
-async function addEntry(it) {
-  const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('ophalen mislukt (' + r.status + ')'); return r.blob(); };
-  const raw = await get(it.url), mode = it.mode || ((await hasClear(raw)) ? 'omtrek' : 'lijnen');
-  const photo = it.photo ? await get(it.photo) : null;
-  const ai = await fillCutout(raw, mode), t = await smallThumb(ai), date = Date.parse(it.date);
-  const item = { date, name: it.name || 'WaveSpeed ' + fmtWhen(date), mode, rect: [0, 0, 1, 1], from3d: false, glbKey: it.sid, glbUrl: it.glb || '', ai, photo: photo || ai, thumb: t };
-  if (it.glb) { try { const g = await download(it.glb, (f) => bar(5 + 90 * f, '3D-model van ' + item.name + ' laden… ' + Math.round(f * 100) + '%')); glbMem.set(it.sid, g); await putGlb(it.sid, g); } catch { /* later via de 3D-tab opnieuw */ } finally { bar(null); } }
-  const id = await store('readwrite', (s) => s.add(item));
-  try { await libUp({ ...item, id }, it.sid); } catch (e) { console.warn('Nog niet in de bibliotheek:', e); } // volgende keer opnieuw
-  return { ...item, id };
-}
-// Snelle melding bovenaan: de plant (met 3D-model) die nooit op de site is gemaakt, in één klik toevoegen.
-const PLANT = { sid: 'plant-3d', date: '2026-12-01T00:05:00Z', name: 'Plant', mode: 'omtrek',
-  url: 'https://d2h7xmz5gqybh9.cloudfront.net/output/202612010005-11d7be78-d7bb-48c8-a264-fce1a15e67e9.png',
-  photo: 'https://d2h7xmz5gqybh9.cloudfront.net/media/images/202612010033-e54a7a58-a01d-4d4a-a5ea-a34d087213ee.png',
-  glb: 'https://d2h7xmz5gqybh9.cloudfront.net/output/e87cd476-bb42-4840-86ee-85d24e952532-u1_b833126c83114cf8a675d0864665227e.glb' };
-// De plant vanzelf toevoegen zolang hij niet in deze browser staat (geen voorwaarden meer); de melding bovenaan
-// toont de voortgang en bij een fout een knop om het opnieuw te proberen.
-const hasPlant = async () => (await store('readonly', (s) => s.getAll()).catch(() => [])).some((i) => i.sid === PLANT.sid || i.glbKey === PLANT.sid);
-async function addPlant(open) {
-  const say = (t) => { $('banner').hidden = false; $('bannerTxt').textContent = t; };
-  $('bannerAdd').hidden = true; say('Plant met 3D-model wordt toegevoegd… (ophalen van foto, tekening en 3D-model)');
-  try {
-    const it = await addEntry(PLANT); renderRecent();
-    say('Plant met 3D-model staat nu onderaan bij Recente tekeningen.'); setTimeout(() => { $('banner').hidden = true; }, 8000);
-    if (open) { await restore(it); await make3d(null, true); }
-  } catch (e) { say('Plant toevoegen mislukt: ' + e.message + '.'); $('bannerAdd').hidden = false; $('bannerAdd').textContent = 'Opnieuw proberen'; }
-}
-// Melding bovenaan (ook voor fouten bij het opstarten).
-function banner(t) { $('banner').hidden = false; $('bannerTxt').textContent = t; }
-window.addEventListener('error', (e) => /ResizeObserver/.test(e.message) || banner('Fout: ' + (e.message || 'onbekend') + '. Stuur deze tekst door.'));
-window.addEventListener('unhandledrejection', (e) => banner('Fout: ' + (e.reason?.message || e.reason || 'onbekend') + '. Stuur deze tekst door.'));
-async function plantBanner() {
-  // niet wachten op de bibliotheek (die kan bij veel tekeningen minuten bezig zijn met uploaden): meteen kijken
-  banner('Even kijken of de plant met 3D-model er al staat…');
-  const t = setTimeout(() => banner('De opslag in je browser reageert niet. Sluit andere tabbladen van deze site en herlaad deze pagina.'), 8000);
-  const has = await hasPlant(); clearTimeout(t);
-  if (has) { banner('De plant staat onderaan bij Recente tekeningen.'); setTimeout(() => { $('banner').hidden = true; }, 5000); }
-  else addPlant(new URLSearchParams(location.search).has('plant'));
-}
-$('bannerAdd').onclick = () => addPlant(true);
-$('bannerX').onclick = () => { $('banner').hidden = true; };
-async function hasClear(blob) {
-  const im = await loadImage(blob), c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 64, 64);
-  const d = x.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 128) n++;
-  return n > 40;
-}
-async function smallThumb(blob) {
-  const im = await loadImage(blob), k = 240 / Math.max(im.width, im.height), c = document.createElement('canvas');
-  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-  const x = c.getContext('2d'); x.fillStyle = '#f1e9d2'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-  return new Promise((ok) => c.toBlob(ok, 'image/png'));
-}
-// Eenmalig: de AI-tekeningen van elf-src-duo, young-woman-driving en de plant opnieuw ophalen uit WaveSpeed, onbewerkt
-// (vroeger vulde de site gaten wit). Per tekening zoekt de site de WaveSpeed-uitvoer die er precies op lijkt: op wit
-// gelegd zijn de oude en de onbewerkte versie gelijk. Alleen bij een (bijna) exacte match wordt hij vervangen.
-const REDO = '202612011724-ad0f2057-a190-4552-8353-f740132d9e43 202612011721-7cf79557-2b7f-45a7-b800-42e0b62ce5b7 202612011705-5e496eb3-a6ac-453b-9f39-a8f6aca17bde 202612011420-279f4c0d-6fdc-4a1c-ac72-5d1dd297c909 202612011416-77f82bfe-a538-45f0-aa0c-b4fc2d22acc6 202612011028-044b34ed-ce03-46b5-b3a8-2cc51f13d8c0 202612010933-bad4e179-dfaa-433d-a26a-d4128eb6ddfd 202612010931-5ad288bf-7e7c-4cfa-a544-9044e47360ea 202612010034-d69d7508-6e84-4328-91a9-1925ebcc29b5 202612010034-a4642b92-c42f-4288-84a6-219f2f2c5c51 202612010026-839cbe68-2e74-48df-8c81-e4d041564d68 202612010005-11d7be78-d7bb-48c8-a264-fce1a15e67e9 202612010002-8e3c2501-4e06-4c86-9c09-4e800cefc651'.split(' ').map((k) => 'https://d2h7xmz5gqybh9.cloudfront.net/output/' + k + '.png');
-const REDO_NAMES = /elf|young-woman|woman-driving|plant/i;
-async function sig(blob) {
-  const im = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = c.height = 48;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, 48, 48); x.drawImage(im, 0, 0, 48, 48);
-  const d = x.getImageData(0, 0, 48, 48).data, g = new Float32Array(48 * 48); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
-  return { g, r: im.width / im.height };
-}
-async function redoFromWaveSpeed() {
-  try { if (localStorage.getItem('redo1')) return; } catch { /* niet erg */ }
-  const items = (await store('readonly', (s) => s.getAll()).catch(() => [])).filter((i) => REDO_NAMES.test(i.name || '') && i.ai);
-  if (!items.length) return;
-  banner('AI-tekeningen van ' + items.length + ' tekening' + (items.length === 1 ? '' : 'en') + ' opnieuw ophalen uit WaveSpeed (gaten weer doorzichtig)…');
-  const cands = [];
-  for (const u of REDO) { try { const r = await fetch(u); if (r.ok) { const b = await r.blob(); cands.push({ b, s: await sig(b) }); } } catch { /* overslaan */ } }
-  let n = 0, fail = 0;
-  for (const it of items) {
-    try {
-      const s = await sig(it.ai); let best = null, err = Infinity;
-      for (const c of cands) { if (Math.abs(Math.log(c.s.r / s.r)) > 0.02) continue; let e = 0; for (let i = 0; i < s.g.length; i++) e += Math.abs(c.s.g[i] - s.g[i]); e /= s.g.length; if (e < err) { err = e; best = c; } }
-      if (!best || err > 6) continue;
-      const upd = { ...it, ai: best.b, thumb: await smallThumb(best.b) };
-      await store('readwrite', (st2) => st2.put(upd)); n++;
-      if (it.sid) await libUp(upd, it.sid).catch(() => { fail++; });
-      if (st.activeId === it.id) await restore(upd);
-    } catch (e) { console.warn('Opnieuw ophalen mislukt:', it.name, e); fail++; }
-  }
-  if (!fail) try { localStorage.setItem('redo1', '1'); } catch { /* niet erg */ }
-  renderRecent();
-  banner(n + ' AI-tekening' + (n === 1 ? '' : 'en') + ' opnieuw opgehaald uit WaveSpeed. De gaten zijn weer doorzichtig.'); setTimeout(() => { $('banner').hidden = true; }, 10000);
-}
-const imp = new URLSearchParams(location.search).get('import');
-if (imp) importWaveSpeed(imp); else syncLibrary().catch(() => {}).finally(() => redoFromWaveSpeed().catch((e) => console.warn(e)));
-plantBanner();
+// Fouten tonen in de statusregel.
+window.addEventListener('error', (e) => /ResizeObserver/.test(e.message) || msg('Fout: ' + (e.message || 'onbekend') + '. Stuur deze tekst door.', true));
+window.addEventListener('unhandledrejection', (e) => msg('Fout: ' + (e.reason?.message || e.reason || 'onbekend') + '. Stuur deze tekst door.', true));
+syncLibrary().catch(() => {});
