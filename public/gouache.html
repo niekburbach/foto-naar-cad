@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Foto naar illustratie · Foto naar lijnen</title>
-<meta name="description" content="Maak van een foto van een persoon of object een gouache-, retro-, editorial- of aquarel-illustratie met doorzichtige achtergrond, als PNG.">
+<title>Photo to illustration · Foto naar lijnen</title>
+<meta name="description" content="Turn a photo of a person or object into a gouache, retro, editorial or watercolour illustration with a transparent background, as a PNG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
@@ -40,13 +40,13 @@
 <main class="tool">
   <header class="thead">
     <div>
-      <h1 class="h1">Foto naar <span class="o">illustratie.</span></h1>
-      <p class="lead">De AI knipt je onderwerp uit en schildert het in de stijl die je kiest, met doorzichtige achtergrond. Klaar in ±30–50 seconden.</p>
+      <h1 class="h1">Photo to <span class="o">illustration.</span></h1>
+      <p class="lead">The AI cuts out your subject and paints it in the style you choose, with a transparent background. Ready in ±30–50 seconds.</p>
     </div>
-    <nav class="modes" aria-label="Wat wil je maken?">
+    <nav class="modes" aria-label="What do you want to make?">
       <a href="/vector"><img src="/onboarding/brommer-vector.webp" alt="">Vector</a>
-      <a href="/gouache?style=gouache" aria-current="page"><img src="/onboarding/brommer-gouache.webp" alt="">Illustratie</a>
-      <a href="/make"><img src="/onboarding/hoek-vector.webp" alt="">Alles</a>
+      <a href="/gouache?style=gouache" aria-current="page"><img src="/onboarding/brommer-gouache.webp" alt="">Illustration</a>
+      <a href="/make"><img src="/onboarding/hoek-vector.webp" alt="">All</a>
     </nav>
   </header>
 
@@ -54,42 +54,42 @@
     <div class="left">
       <div class="stage" id="stage">
         <canvas id="cv" hidden></canvas>
-        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.4 3.6a2 2 0 0 1 2.8 2.8L12 15.6 8.4 12z"/><path d="M8.4 12c-2 0-3.4 1.5-3.4 3.4 0 1.8-1 2.8-2 3.6 3.6.8 8.6.4 8.6-3.4"/></svg></div><b>Sleep een foto hierheen</b><span>of gebruik "Kies een foto". De achtergrond mag blijven staan; de AI haalt hem weg.</span></div>
+        <div class="empty" id="empty"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.4 3.6a2 2 0 0 1 2.8 2.8L12 15.6 8.4 12z"/><path d="M8.4 12c-2 0-3.4 1.5-3.4 3.4 0 1.8-1 2.8-2 3.6 3.6.8 8.6.4 8.6-3.4"/></svg></div><b>Drop a photo here</b><span>or use "Choose a photo". The background can stay; the AI removes it.</span></div>
         <div class="bar" id="bar" hidden>
-          <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Foto</button><button type="button" data-v="g" aria-pressed="true">Illustratie</button><button type="button" data-v="cmp" aria-pressed="false" disabled>Vergelijk</button></div>
+          <div class="seg" id="views"><button type="button" data-v="photo" aria-pressed="false">Photo</button><button type="button" data-v="g" aria-pressed="true">Illustration</button><button type="button" data-v="cmp" aria-pressed="false" disabled>Compare</button></div>
         </div>
-        <div class="cmp" id="cmp" hidden><button type="button" class="handle" id="handle" role="slider" aria-label="Foto en illustratie vergelijken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
-        <div class="busy" id="busy" hidden><div class="spin"></div><div>Bezig met schilderen…</div></div>
+        <div class="cmp" id="cmp" hidden><button type="button" class="handle" id="handle" role="slider" aria-label="Compare photo and illustration" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
+        <div class="busy" id="busy" hidden><div class="spin"></div><div>Painting…</div></div>
       </div>
     </div>
 
     <aside class="panel">
       <section class="step">
-        <h2><i>1</i>Foto</h2>
+        <h2><i>1</i>Photo</h2>
         <label class="drop">
           <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span>
-          <div><b id="fileLbl">Kies een foto</b><span>PNG, JPG of WebP</span></div>
+          <div><b id="fileLbl">Choose a photo</b><span>PNG, JPG or WebP</span></div>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp">
         </label>
       </section>
       <section class="step">
-        <h2><i>2</i>Stijl</h2>
-        <div class="styles" id="styles" role="group" aria-label="Stijl"><button type="button" data-s="gouache" aria-pressed="true"><img src="/onboarding/brommer-gouache.webp" alt=""><span>Gouache<small>Platte, matte kleurvlakken</small></span></button><button type="button" data-s="retro" aria-pressed="false"><img src="/onboarding/brommer-retro.webp" alt=""><span>Retro<small>Ingekleurde jaren-50-foto</small></span></button><button type="button" data-s="editorial" aria-pressed="false"><img src="/onboarding/brommer-editorial.webp" alt=""><span>Editorial<small>Modern, zacht en korrelig</small></span></button><button type="button" data-s="aquarel" aria-pressed="false"><img src="/onboarding/brommer-aquarel.webp" alt=""><span>Aquarel<small>Losse waterverf</small></span></button></div>
-        <button class="btn go" id="ai" type="button" disabled style="margin-top:14px">Schilderen met AI <small>±3 cent</small></button>
+        <h2><i>2</i>Style</h2>
+        <div class="styles" id="styles" role="group" aria-label="Style"><button type="button" data-s="gouache" aria-pressed="true"><img src="/onboarding/brommer-gouache.webp" alt=""><span>Gouache<small>Flat, matte paint</small></span></button><button type="button" data-s="retro" aria-pressed="false"><img src="/onboarding/brommer-retro.webp" alt=""><span>Retro<small>1950s hand-tinted</small></span></button><button type="button" data-s="editorial" aria-pressed="false"><img src="/onboarding/brommer-editorial.webp" alt=""><span>Editorial<small>Soft and grainy</small></span></button><button type="button" data-s="aquarel" aria-pressed="false"><img src="/onboarding/brommer-aquarel.webp" alt=""><span>Watercolour<small>Loose washes</small></span></button></div>
+        <button class="btn go" id="ai" type="button" disabled style="margin-top:14px">Paint with AI <small>±3 cents</small></button>
         <p id="msg" role="status"></p>
       </section>
       <section class="step">
         <h2><i>3</i>Download</h2>
-        <div class="dls"><button class="dl wide" id="dl" type="button" disabled>Transparante PNG <small>.png</small></button></div>
-        <p class="note">De achtergrond blijft doorzichtig, ook gaten tussen arm en lijf. Gebruik het voor eigen foto's; voor foto's van anderen heb je hun toestemming nodig.</p>
+        <div class="dls"><button class="dl wide" id="dl" type="button" disabled>Transparent PNG <small>.png</small></button></div>
+        <p class="note">The background stays transparent, including gaps between arm and body. Use it for your own photos; for photos of other people you need their permission.</p>
       </section>
     </aside>
   </div>
 
   <section class="shelf">
-    <div class="shelf-h"><div><h2>Jouw illustraties</h2><p class="mute" id="libLine">Laden…</p></div></div>
+    <div class="shelf-h"><div><h2>Your illustrations</h2><p class="mute" id="libLine">Loading…</p></div></div>
     <div class="lib" id="lib"></div>
-    <p class="note">Bewaard onder dezelfde bibliotheekcode als je tekeningen, maar los daarvan. Klik op een illustratie om hem weer te openen, met Vergelijk.</p>
+    <p class="note">Saved under the same library code as your drawings, but kept separate. Click an illustration to open it again, with Compare.</p>
   </section>
 </main>
 <script src="/site.js"></script>

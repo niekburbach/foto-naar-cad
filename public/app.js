@@ -8,10 +8,10 @@ import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBou
 const $ = (id) => document.getElementById(id);
 const MAXD = 2400; // de AI-tekening op (bijna) volle resolutie overtrekken: minder korrel
 const HINTS = {
-  lijnen: 'Hele foto als strakke lijntekening, zonder vulling.',
-  detail: 'Hele foto met veel fijne, dunne lijnen: textuur, ornamenten en patronen.',
-  omtrek: 'Alleen het onderwerp, achtergrond weg: dikke zwarte buitenrand, witte vulling en dunne haarlijnen binnenin.',
-  omtrekdetail: 'Alleen het onderwerp, met dikke zwarte buitenrand, witte vulling en veel fijne haarlijnen binnenin.',
+  lijnen: 'The whole photo as a clean line drawing, without fill.',
+  detail: 'The whole photo with many fine, thin lines: texture, ornaments and patterns.',
+  omtrek: 'Only the subject, background removed: thick black outline, white fill and thin hairlines inside.',
+  omtrekdetail: 'Only the subject, with a thick black outline, white fill and many fine hairlines inside.',
 };
 const modeOf = (d, c) => (c ? (d ? 'omtrekdetail' : 'omtrek') : (d ? 'detail' : 'lijnen'));
 // Laag: [DXF-lijndikte in honderdsten mm (0 = haarlijn, -3 = standaard), dikte in SVG/PNG, ACI-kleur, kleur]
@@ -23,8 +23,8 @@ fetch('/api/config').then((r) => r.json()).then((c) => { st.needsCode = c.needsC
 /* ---------- foto kiezen en klaarmaken ---------- */
 function pickFile(f) {
   if (!f) return;
-  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return msg('Kies een PNG- of JPG-bestand.', true);
-  if (f.size > 20 * 1024 * 1024) return msg('Deze foto is groter dan 20 MB.', true);
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return msg('Choose a PNG or JPG file.', true);
+  if (f.size > 20 * 1024 * 1024) return msg('This photo is larger than 20 MB.', true);
   st.file = f;
   $('fileLbl').textContent = f.name;
   $('bname').value = blockName(f.name);
@@ -66,7 +66,7 @@ async function clearWhite(im) {
   x.putImageData(id, 0, 0);
   return loadImage(await new Promise((ok) => c.toBlob(ok, 'image/png')));
 }
-const loadImage = (blob) => new Promise((ok, bad) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error('Afbeelding kon niet worden geopend.')); im.src = u; });
+const loadImage = (blob) => new Promise((ok, bad) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error('The image could not be opened.')); im.src = u; });
 function blockName(n) { const s = String(n || 'FOTO').replace(/\.[a-z0-9]+$/i, '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 31); return s || 'FOTO'; }
 
 // Het AI-model tekent in vaste verhoudingen. Daarom zetten we de foto zelf in de
@@ -98,7 +98,7 @@ function prepare(im) {
 /* ---------- AI-omzetting ---------- */
 async function convert() {
   if (!st.file) return;
-  if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
+  if (st.needsCode && !$('code').value) return msg('Enter the access code.', true);
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
     // In de 3D-weergave: de huidige stand van het model als afbeelding met doorzichtige achtergrond (ook de gaten
@@ -113,16 +113,16 @@ async function convert() {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, photoBlob.type === 'image/png' ? 'foto.png' : 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
     }
     const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Omzetten mislukt (' + r.status + ').'); }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Converting failed (' + r.status + ').'); }
     st.resultMode = st.mode;
     const xe = decodeURIComponent(r.headers.get('X-Errors') || ''), viaMuse = r.headers.get('X-Model') === 'muse'; if (xe) console.warn('AI-dienst:', xe);
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
     st.from3d = from3d; st.iso = from3d && v3d.isIso();
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
-    if (st.res.paths.length) { msg('Klaar' + (from3d ? ' (vanuit het 3D-model)' : '') + '. Controleer de lijnen en download het blok.' + (viaMuse && st.mode.startsWith('omtrek') ? ' Let op: Seedream lukte niet (' + xe + '), daarom de reserve gebruikt; die kan de achtergrond niet doorzichtig maken. Probeer het opnieuw.' : '')); saveRecent(photoBlob, aiBlob); }
-    else msg(st.resultMode.startsWith('omtrek') ? 'Er is geen onderwerp gevonden in de AI-tekening. Probeer het zonder Cutout of met een andere foto.' : 'Er kwamen geen lijnen uit de AI-tekening. Zet "Korte stukjes weglaten" lager.', true);
+    if (st.res.paths.length) { msg('Done' + (from3d ? ' (from the 3D model)' : '') + '. Check the lines and download the block.' + (viaMuse && st.mode.startsWith('omtrek') ? ' Note: Seedream failed (' + xe + '), so the backup model was used; it cannot make the background transparent. Please try again.' : '')); saveRecent(photoBlob, aiBlob); }
+    else msg(st.resultMode.startsWith('omtrek') ? 'No subject was found in the AI drawing. Try again without Cutout or with another photo.' : 'The AI drawing produced no lines. Lower "Remove short bits".', true);
   } catch (e) { msg(e.message, true); }
-  finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; }
+  finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Drawing… (±30 s)'; }
 }
 // De AI-tekening wordt precies zo gebruikt als hij binnenkomt: doorzichtig blijft doorzichtig (ook gaten tussen arm en
 // lijf). Vroeger vulde de site ingesloten doorzichtige vlakken wit; dat vulde echte gaten op. Nu uit.
@@ -251,18 +251,18 @@ function paintLines(x, u, omtrekPx, hairPx, hairColor) {
 const ro = new ResizeObserver(draw); ro.observe(cv);
 function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, close || p.closed)).join('')); }
 
-const fmt = (n) => n.toLocaleString('nl-NL', { maximumFractionDigits: 1 });
+const fmt = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 function refresh() {
   $('minlenOut').textContent = $('minlen').value + ' px'; $('smoothOut').textContent = $('smooth').value;
   const has = st.res.paths.length > 0;['dDxf', 'dDxfL', 'dSvg', 'dPng'].forEach((id) => { $(id).disabled = !has; });
   if (has) {
     const [x0, y0, x1, y1] = bounds(), sc = scale(), cnt = {};
     for (const p of st.res.paths) cnt[p.layer] = (cnt[p.layer] || 0) + 1;
-    $('stats').textContent = Object.entries(cnt).map(([l, n]) => fmt(n) + ' ' + l.toLowerCase()).join(' · ') + (st.res.fills.length ? ' · ' + st.res.fills.length + ' vulling' : '') + (st.res.edge ? ' · rand: ' + st.res.edge : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
-  } else $('stats').textContent = st.ai ? 'Geen lijnen over. Zet "Korte stukjes weglaten" lager.' : 'Nog geen lijnen.';
+    $('stats').textContent = Object.entries(cnt).map(([l, n]) => fmt(n) + ' ' + ({ LIJNEN: 'lines', OMTREK: 'outlines' }[l] || l.toLowerCase())).join(' · ') + (st.res.fills.length ? ' · ' + st.res.fills.length + ' fill' : '') + (st.res.edge ? ' · edge: ' + ({ transparant: 'transparency', lijnen: 'lines' }[st.res.edge] || st.res.edge) : '') + ' · ' + fmt((x1 - x0) * sc) + ' × ' + fmt((y1 - y0) * sc) + ' ' + $('unit').value;
+  } else $('stats').textContent = st.ai ? 'No lines left. Lower "Remove short bits".' : 'No lines yet.';
   draw();
 }
-function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Omzetten vanuit deze 3D-stand' : 'Omzetten naar lijnen'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
+function setView(v) { st.view = v; document.querySelectorAll('#views button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === v); if (b.dataset.v !== 'photo') b.disabled = !st.ai; }); $('go').textContent = v === '3d' ? 'Convert from this 3D view' : 'Convert to lines'; $('persp').hidden = $('brhino').hidden = v !== '3d'; $('stage').classList.toggle('cmpv', v === 'cmp'); draw(); }
 function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 
 /* ---------- export ---------- */
@@ -333,12 +333,12 @@ async function rhinoExport(kind) {
   const m = v3d.getModel(); if (!m) return;
   const name = (st.file?.name || 'model').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w\- ]+/g, '_').trim() || 'model';
   const opt = { name, width: Math.max(+$('bw').value || 1000, 0.001), unit: $('unit').value };
-  $('brhino').disabled = true; msg('Rhino-bestand maken…');
+  $('brhino').disabled = true; msg('Making the Rhino file…');
   try {
     const rh = await import('./rhino.js');
     if (kind === '3dm') save(name + '.3dm', await rh.to3dm(m, opt)); else save(name + '-obj.zip', await rh.toObjZip(m, opt));
     msg('Gedownload: ' + name + (kind === '3dm' ? '.3dm' : '-obj.zip') + ' (' + opt.width + ' ' + opt.unit + ' breed, Z omhoog).');
-  } catch (e) { msg('Rhino-bestand maken mislukt: ' + e.message, true); } finally { $('brhino').disabled = false; }
+  } catch (e) { msg('Making the Rhino file failed: ' + e.message, true); } finally { $('brhino').disabled = false; }
 }
 $('brhino').onchange = (e) => { const k = e.target.value; e.target.value = ''; if (k) rhinoExport(k); };
 function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
@@ -376,7 +376,7 @@ const glbMem = new Map();
 // own: eigen GLB; onlyKnown: alleen een al bekend model tonen (bovenste 3D-tab), nooit een nieuw (betaald) model starten
 async function make3d(own, onlyKnown) {
   if (!st.file) return;
-  if (st.needsCode && !$('code').value) return msg('Vul de toegangscode in.', true);
+  if (st.needsCode && !$('code').value) return msg('Enter the access code.', true);
   $('b3d').disabled = true; msg('');
   let timer = 0;
   try {
@@ -384,52 +384,52 @@ async function make3d(own, onlyKnown) {
     let glb = own || glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
     if (!glb) {
       const known = (await store('readonly', (s) => s.getAll()).catch(() => [])).find((i) => objKey(i) === st.glbKey && i.glbUrl);
-      if (known) { st.glbUrl = known.glbUrl; glb = await download(known.glbUrl, (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%')); putGlb(st.glbKey, glb); }
+      if (known) { st.glbUrl = known.glbUrl; glb = await download(known.glbUrl, (f) => bar(5 + 90 * f, 'Loading 3D model… ' + Math.round(f * 100) + '%')); putGlb(st.glbKey, glb); }
     }
     if (own) putGlb(st.glbKey, own); // eigen model: bij deze foto bewaren
-    if (!glb && onlyKnown) { msg('Voor deze foto is nog geen 3D-model. Klik rechtsonder op "3D" (ongeveer 20 cent) of op "Bestaand 3D-model gebruiken".'); return; }
+    if (!glb && onlyKnown) { msg('There is no 3D model for this photo yet. Click "Make 3D" at the bottom right (about 20 cents) or "Use existing 3D model".'); return; }
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-      bar(2, 'Foto versturen…');
+      bar(2, 'Sending photo…');
       const fd = new FormData(); fd.append('photo', st.file, st.file.name);
       const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: code });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.id) throw new Error(j.error || '3D-model maken mislukt (' + r.status + ').');
+      if (!r.ok || !j.id) throw new Error(j.error || 'Making the 3D model failed (' + r.status + ').');
       // TRELLIS geeft geen echte voortgang: geschatte curve naar ±90% in ruim een minuut
-      timer = setInterval(() => bar(5 + 85 * (1 - Math.exp(-secs() / 35)), '3D-model maken… ' + secs() + ' s'), 250);
+      timer = setInterval(() => bar(5 + 85 * (1 - Math.exp(-secs() / 35)), 'Making 3D model… ' + secs() + ' s'), 250);
       let url = '';
       for (;;) {
         await new Promise((ok) => setTimeout(ok, 3000));
         const q = await fetch('/api/3d/status?id=' + encodeURIComponent(j.id), { headers: code });
         const s2 = await q.json().catch(() => ({}));
-        if (!q.ok) throw new Error(s2.error || 'Status opvragen mislukt (' + q.status + ').');
+        if (!q.ok) throw new Error(s2.error || 'Checking the status failed (' + q.status + ').');
         if (s2.status === 'completed') { url = s2.glb; st.glbUrl = url; break; }
-        if (s2.status === 'failed') throw new Error('Het 3D-model maken mislukte (' + (s2.error || 'onbekende fout') + '). Probeer het opnieuw.');
-        if (secs() > 600) throw new Error('Het 3D-model duurt te lang. Probeer het later opnieuw.');
+        if (s2.status === 'failed') throw new Error('Making the 3D model failed (' + (s2.error || 'unknown error') + '). Please try again.');
+        if (secs() > 600) throw new Error('The 3D model is taking too long. Please try again later.');
       }
       clearInterval(timer); timer = 0;
-      glb = await download(url, (f) => bar(90 + 9 * f, '3D-model laden… ' + Math.round(f * 100) + '%'));
+      glb = await download(url, (f) => bar(90 + 9 * f, 'Loading 3D model… ' + Math.round(f * 100) + '%'));
       putGlb(st.glbKey, glb);
     }
-    bar(100, '3D-model tonen…');
+    bar(100, 'Showing 3D model…');
     glbMem.set(st.glbKey, glb);
     st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
-    if (!(await v3d.show($('v3d'), glb))) throw new Error('Je browser kan geen 3D tonen (geen WebGL).');
+    if (!(await v3d.show($('v3d'), glb))) throw new Error('Your browser cannot show 3D (no WebGL).');
     st.has3d = true; setView('3d'); save3dThumb(st.glbKey);
-    msg('Draai het model met je muis of vinger (ook recht van boven). Klik daarna op "Omzetten vanuit deze 3D-stand".');
+    msg('Rotate the model with your mouse or finger (straight from above works too). Then click "Convert from this 3D view".');
   } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
   finally { clearInterval(timer); bar(null); $('b3d').disabled = false; }
 }
 // Laadbalk in het tekenvlak; bar(null) verbergt hem weer.
 function bar(pct, text) {
-  if (pct === null) { $('busy').hidden = true; $('barBox').hidden = true; $('busy').classList.remove('withbar'); $('busyTxt').textContent = 'Bezig met tekenen… (±30 s)'; return; }
+  if (pct === null) { $('busy').hidden = true; $('barBox').hidden = true; $('busy').classList.remove('withbar'); $('busyTxt').textContent = 'Drawing… (±30 s)'; return; }
   $('busy').hidden = false; $('busy').classList.add('withbar'); $('barBox').hidden = false;
   $('barFill').style.width = Math.max(0, Math.min(100, pct)) + '%'; $('barBox').setAttribute('aria-valuenow', Math.round(pct));
   if (text) $('busyTxt').textContent = text;
 }
 // Bestand ophalen met voortgang (als de server de grootte meegeeft).
 async function download(url, onProgress) {
-  const r = await fetch(url); if (!r.ok) throw new Error('3D-model kon niet worden opgehaald.');
+  const r = await fetch(url); if (!r.ok) throw new Error('The 3D model could not be fetched.');
   const total = +r.headers.get('Content-Length') || 0;
   if (!total || !r.body) { onProgress(1); return r.blob(); }
   const reader = r.body.getReader(), parts = []; let got = 0;
@@ -444,15 +444,15 @@ $('perspR').oninput = () => { v3d.setPersp($('perspR').value); try { localStorag
 { let p = null; try { p = localStorage.getItem('persp'); if (p == null && localStorage.getItem('iso')) p = '0'; } catch { /* niet erg */ } if (p != null && p !== '') v3d.setPersp(+p); showPersp(); }
 // Eigen 3D-model gebruiken (link of .glb-bestand), bijvoorbeeld een model dat al in WaveSpeed staat: kost niets.
 $('bglb').onclick = async () => {
-  const link = prompt('Plak de link naar je 3D-model (.glb), bijvoorbeeld uit WaveSpeed.\nLaat leeg en klik OK om een .glb-bestand van je computer te kiezen.', '');
+  const link = prompt('Paste the link to your 3D model (.glb), for example from WaveSpeed.\nLeave empty and click OK to choose a .glb file from your computer.', '');
   if (link === null) return;
   if (!link.trim()) return $('glbFile').click();
   // alleen links naar WaveSpeed-uitvoer of deze site zelf
   let ok = false;
   try { const u = new URL(link.trim(), location.href); ok = (u.protocol === 'https:' && u.hostname === 'd2h7xmz5gqybh9.cloudfront.net' && /\.glb$/i.test(u.pathname)) || u.origin === location.origin; } catch { ok = false; }
-  if (!ok) return msg('Gebruik een .glb-link uit WaveSpeed (https://d2h7xmz5gqybh9.cloudfront.net/…) of kies een bestand.', true);
-  try { bar(5, '3D-model laden…'); if (/cloudfront\.net/.test(link)) st.glbUrl = link.trim(); make3d(await download(link.trim(), (f) => bar(5 + 90 * f, '3D-model laden… ' + Math.round(f * 100) + '%'))); }
-  catch (e) { bar(null); msg('Het 3D-model kon niet worden geladen (' + e.message + ').', true); }
+  if (!ok) return msg('Use a .glb link from WaveSpeed (https://d2h7xmz5gqybh9.cloudfront.net/…) or choose a file.', true);
+  try { bar(5, 'Loading 3D model…'); if (/cloudfront\.net/.test(link)) st.glbUrl = link.trim(); make3d(await download(link.trim(), (f) => bar(5 + 90 * f, 'Loading 3D model… ' + Math.round(f * 100) + '%'))); }
+  catch (e) { bar(null); msg('The 3D model could not be loaded (' + e.message + ').', true); }
 };
 $('glbFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) make3d(f); });
 pickMode();
@@ -472,7 +472,7 @@ function db() {
     const r = indexedDB.open('foto-naar-cad', 3);
     r.onupgradeneeded = () => { const d = r.result; for (const n of ['glb', 'obj3d']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); };
     r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => bad(r.error);
-    r.onblocked = () => { msg('Een ander tabblad van deze site houdt de opslag vast. Sluit de andere tabbladen van deze site en herlaad deze pagina.'); };
+    r.onblocked = () => { msg('Another tab of this site is holding the storage. Close the other tabs of this site and reload this page.'); };
   });
 }
 async function store(mode, fn, name = 'recent') {
@@ -521,7 +521,7 @@ function groupsOf(list) {
 }
 let urls = [];
 const thumbImg = (blob) => { const u = URL.createObjectURL(blob), img = new Image(); urls.push(u); img.src = u; img.alt = ''; return img; };
-const fmtWhen = (t) => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtWhen = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function renderRecent() {
   let list = [], obj3d = new Map();
   try { list = await store('readonly', (s) => s.getAll()); } catch { /* opslag geblokkeerd: geen geschiedenis */ }
@@ -533,13 +533,13 @@ async function renderRecent() {
   $('recent').replaceChildren(...groups.map((g) => {
     const front = g.items[0], newest = g.items.reduce((a, b) => (b.id > a.id ? b : a));
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
-    const n = g.items.length, sub = fmtWhen(newest.date) + (obj3d.has(g.key) ? ' · 3D' : '') + (n > 1 ? ' · ' + n + ' hoeken' : '');
+    const n = g.items.length, sub = fmtWhen(newest.date) + (obj3d.has(g.key) ? ' · 3D' : '') + (n > 1 ? ' · ' + n + ' views' : '');
     card.className = 'card' + (g.key === st.objKey ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
     open.append(thumbImg(obj3d.get(g.key) || front.thumb), Object.assign(document.createElement('span'), { className: 't', textContent: front.name }), Object.assign(document.createElement('small'), { textContent: sub }));
-    open.setAttribute('aria-label', 'Terughalen: ' + front.name + ', ' + sub); open.onclick = () => restore(front);
-    del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder ' + front.name + ' met alle kijkhoeken');
+    open.setAttribute('aria-label', 'Open: ' + front.name + ', ' + sub); open.onclick = () => restore(front);
+    del.textContent = '×'; del.setAttribute('aria-label', 'Delete ' + front.name + ' with all views');
     del.onclick = async () => {
-      if (!confirm('Deze foto met alle kijkhoeken (en het 3D-model) verwijderen?')) return;
+      if (!confirm('Delete this photo with all views (and the 3D model)?')) return;
       for (const it of g.items) libDelete(it);
       try { await store('readwrite', (s) => { for (const it of g.items) s.delete(it.id); }); await store('readwrite', (s) => s.delete(g.key), 'obj3d'); await store('readwrite', (s) => s.delete(g.key), 'glb'); } catch { /* niets */ }
       renderRecent();
@@ -551,11 +551,11 @@ async function renderRecent() {
   $('cluster').hidden = !cur;
   $('cluster').replaceChildren(...(cur ? cur.items : []).map((it, i) => {
     const tile = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
-    const what = it.from3d ? (it.iso ? 'vanuit 3D, isometrie' : 'vanuit 3D') : 'vooraanzicht';
+    const what = it.from3d ? (it.iso ? 'from 3D, isometric' : 'from 3D') : 'front view';
     tile.className = 'tile' + (it.id === st.activeId ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
-    open.append(thumbImg(it.thumb)); open.title = what + ' · ' + fmtWhen(it.date); open.setAttribute('aria-label', 'Toon ' + what + ' van ' + fmtWhen(it.date)); open.onclick = () => restore(it);
+    open.append(thumbImg(it.thumb)); open.title = what + ' · ' + fmtWhen(it.date); open.setAttribute('aria-label', 'Show ' + what + ' from ' + fmtWhen(it.date)); open.onclick = () => restore(it);
     if (it.from3d) tile.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: it.iso ? 'ISO' : '3D' }));
-    del.textContent = '×'; del.setAttribute('aria-label', 'Verwijder deze kijkhoek');
+    del.textContent = '×'; del.setAttribute('aria-label', 'Delete this view');
     del.onclick = async () => { libDelete(it); try { await store('readwrite', (s) => s.delete(it.id)); } catch { /* niets */ } renderRecent(); };
     tile.append(open, del); return tile;
   }));
@@ -574,12 +574,12 @@ async function restore(it) {
     $('detailed').checked = it.mode === 'detail' || it.mode === 'omtrekdetail'; $('cutout').checked = it.mode.startsWith('omtrek'); pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false;
-    msg('Teruggezet uit je recente tekeningen.');
+    msg('Restored from your recent drawings.');
     $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch { msg('Deze tekening kon niet worden teruggezet.', true); }
+  } catch { msg('This drawing could not be restored.', true); }
 }
 $('wis').onclick = async () => {
-  if (!confirm('Alle tekeningen wissen, ook uit je bibliotheek (en de 3D-modellen in deze browser)?')) return;
+  if (!confirm('Clear all drawings, also from your library (and the 3D models in this browser)?')) return;
   try { for (const it of await store('readonly', (s) => s.getAll())) libDelete(it); await store('readwrite', (s) => s.clear()); await store('readwrite', (s) => s.clear(), 'obj3d'); await store('readwrite', (s) => s.clear(), 'glb'); } catch { /* niets */ }
   renderRecent();
 };
@@ -609,7 +609,7 @@ async function libUp(it, sid = it.sid || newSid()) {
   fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, iso: !!it.iso, glbKey: it.glbKey, glbUrl: it.glbUrl || '' }));
   fd.append('a', it.ai, 'a.png'); fd.append('p', await smallPhoto(it.photo), 'p.jpg'); fd.append('t', it.thumb, 't.png');
   const r = await fetch(libUrl('/api/lib/item', { id: sid }), { method: 'PUT', body: fd, headers: libHdr() });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Opslaan in de bibliotheek mislukt (' + r.status + ').');
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Saving to the library failed (' + r.status + ').');
   await store('readwrite', (s) => s.put({ ...it, sid }));
   return sid;
 }
@@ -623,7 +623,7 @@ async function doSync() {
     for (const it of await store('readonly', (s) => s.getAll())) if (!it.sid) { try { await libUp(it); up++; } catch (e) { problem = e.message; break; } }
     // 2. wat in de bibliotheek staat maar hier nog niet (bijvoorbeeld van een ander apparaat) ophalen
     const r = await fetch(libUrl('/api/lib'), { headers: libHdr() });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Bibliotheek niet bereikbaar.');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Library not reachable.');
     const { items } = await r.json(); total = items.length;
     const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
     for (const m of items) if (!have.has(m.sid)) {
@@ -632,18 +632,18 @@ async function doSync() {
     }
   } catch (e) { problem = e.message; }
   if (up || down) renderRecent();
-  $('libLine').textContent = problem ? 'Bibliotheek: ' + problem : 'Bewaard in je bibliotheek: ' + total + ' tekening' + (total === 1 ? '' : 'en') + (up ? ' (net ' + up + ' toegevoegd)' : '') + '.';
+  $('libLine').textContent = problem ? 'Library: ' + problem : 'Saved in your library: ' + total + ' drawing' + (total === 1 ? '' : 's') + (up ? ' (' + up + ' just added)' : '') + '.';
 }
 $('libCode').textContent = libCode();
 $('libOther').onclick = () => {
-  const c = (prompt('Vul de bibliotheekcode van je andere apparaat in (staat daar onderaan de pagina):', '') || '').trim().toLowerCase();
+  const c = (prompt('Enter the library code from your other device (shown at the bottom of the page there):', '') || '').trim().toLowerCase();
   if (!c) return;
-  if (!CODE_RE.test(c)) return alert('Dat is geen geldige bibliotheekcode.');
+  if (!CODE_RE.test(c)) return alert('That is not a valid library code.');
   localStorage.setItem('libcode', c); $('libCode').textContent = c; syncLibrary();
 };
-$('libCopy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() => { $('libCopy').textContent = 'Gekopieerd'; setTimeout(() => { $('libCopy').textContent = 'Kopiëren'; }, 1500); });
+$('libCopy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() => { $('libCopy').textContent = 'Copied'; setTimeout(() => { $('libCopy').textContent = 'Copy'; }, 1500); });
 
 // Fouten tonen in de statusregel.
-window.addEventListener('error', (e) => /ResizeObserver/.test(e.message) || msg('Fout: ' + (e.message || 'onbekend') + '. Stuur deze tekst door.', true));
-window.addEventListener('unhandledrejection', (e) => msg('Fout: ' + (e.reason?.message || e.reason || 'onbekend') + '. Stuur deze tekst door.', true));
+window.addEventListener('error', (e) => /ResizeObserver/.test(e.message) || msg('Error: ' + (e.message || 'unknown') + '. Please send us this text.', true));
+window.addEventListener('unhandledrejection', (e) => msg('Error: ' + (e.reason?.message || e.reason || 'unknown') + '. Please send us this text.', true));
 syncLibrary().catch(() => {});

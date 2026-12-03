@@ -12,10 +12,10 @@ stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
 stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
 
 async function openFile(f) {
-  if (!/^image\//.test(f.type)) return say('Kies een afbeelding (PNG, JPG of WebP).', true);
+  if (!/^image\//.test(f.type)) return say('Choose an image (PNG, JPG or WebP).', true);
   name = f.name.replace(/\.[^.]+$/, '') || 'foto';
   $('fileLbl').textContent = f.name;
-  try { setSource(await createImageBitmap(f)); } catch { say('Deze afbeelding kan ik niet openen.', true); }
+  try { setSource(await createImageBitmap(f)); } catch { say('This image cannot be opened.', true); }
 }
 function setSource(bmp) {
   const MAX = 4000, s = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
@@ -26,7 +26,7 @@ function setSource(bmp) {
   src.alpha = hasAlpha(scaled(PREVIEW));
   ai = aiBlob = null; $('views').querySelector('[data-v=cmp]').disabled = true;
   setView('photo'); draw();
-  say('Klik op Schilderen met AI.');
+  say('Click Paint with AI.');
 }
 function scaled(max) {
   const s = Math.min(1, max / Math.max(src.width, src.height));
@@ -39,7 +39,7 @@ function hasAlpha(img) { let n = 0; for (let i = 3; i < img.data.length; i += 4)
 // ---------- schilderen met AI (server, ±3 cent) ----------
 $('ai').onclick = async () => {
   if (!src) return;
-  $('ai').disabled = true; say(src.alpha ? 'Schilderen met AI… dit duurt ±20–40 seconden.' : 'Object uitknippen en schilderen met AI… dit duurt ±30–50 seconden.'); $('busy').hidden = false;
+  $('ai').disabled = true; say(src.alpha ? 'Painting with AI… this takes ±20–40 seconds.' : 'Cutting out and painting with AI… this takes ±30–50 seconds.'); $('busy').hidden = false;
   try {
     // Foto op max. 2048 px; doorzichtige foto als PNG, anders JPG (kleiner).
     const s = Math.min(1, 2048 / Math.max(src.width, src.height)), c = document.createElement('canvas');
@@ -48,11 +48,11 @@ $('ai').onclick = async () => {
     const photo = await new Promise((r) => (src.alpha ? c.toBlob(r, 'image/png') : c.toBlob(r, 'image/jpeg', 0.93)));
     const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg'); fd.append('cut', src.alpha ? '0' : '1'); fd.append('style', style);
     const r = await fetch('/api/gouache', { method: 'POST', body: fd });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Er ging iets mis (' + r.status + ').');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Something went wrong (' + r.status + ').');
     const blob = await r.blob(), o = await showResult(blob, style);
     const size = ' (' + o.width + ' × ' + o.height + ' px).';
-    say('Klaar! Download de transparante PNG' + size);
-    try { await saveLib(blob); say('Klaar en bewaard bij je illustraties. Download de transparante PNG' + size); } catch (e) { say('Klaar, maar bewaren op de site mislukte: ' + e.message, true); }
+    say('Done! Download the transparent PNG' + size);
+    try { await saveLib(blob); say('Done and saved to your illustrations. Download the transparent PNG' + size); } catch (e) { say('Done, but saving on the site failed: ' + e.message, true); }
   } catch (e) { say(e.message, true); } finally { $('ai').disabled = false; $('busy').hidden = true; }
 };
 async function showResult(blob, st) {
@@ -86,39 +86,39 @@ async function saveLib(blob, date = Date.now()) {
   fd.append('p', await toBlob(fit(src, 2048), 'image/webp', 0.9), 'p.webp'); // WebP houdt doorzichtigheid
   fd.append('t', await toBlob(fit(ai, 320), 'image/webp', 0.85), 't.webp');
   const r = await fetch(libUrl('/api/lib/item', { id }), { method: 'PUT', body: fd });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'fout ' + r.status);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'error ' + r.status);
   renderLib();
 }
-const STYLE_NAME = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Aquarel' };
+const STYLE_NAME = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
 const styleName = (m) => STYLE_NAME[m] || m;
 async function renderLib() {
   try {
     const r = await fetch(libUrl('/api/lib'));
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'fout ' + r.status);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'error ' + r.status);
     const items = (await r.json()).items.sort((a, b) => b.date - a.date);
-    $('libLine').textContent = items.length ? items.length + ' illustratie' + (items.length === 1 ? '' : 's') + ' bewaard.' : 'Nog niets bewaard. Elke AI-illustratie wordt hier vanzelf bewaard.';
+    $('libLine').textContent = items.length ? items.length + ' illustration' + (items.length === 1 ? '' : 's') + ' saved.' : 'Nothing saved yet. Every AI illustration is saved here automatically.';
     $('lib').innerHTML = '';
     for (const m of items) {
       const el = document.createElement('div'); el.className = 'card';
-      el.innerHTML = '<button type="button" class="open"><img alt=""></button><div class="meta"><b></b><span></span></div><div class="acts"><button type="button" class="link dl">Download</button><button type="button" class="link del">Verwijderen</button></div>';
+      el.innerHTML = '<button type="button" class="open"><img alt=""></button><div class="meta"><b></b><span></span></div><div class="acts"><button type="button" class="link dl">Download</button><button type="button" class="link del">Delete</button></div>';
       const img = el.querySelector('img'); img.loading = 'lazy'; img.alt = m.name; img.src = libUrl('/api/lib/blob', { id: m.sid, kind: 't' });
-      el.querySelector('.open').setAttribute('aria-label', m.name + ' openen');
+      el.querySelector('.open').setAttribute('aria-label', 'Open ' + m.name);
       el.querySelector('b').textContent = m.name;
-      el.querySelector('span').textContent = styleName(m.mode) + ' · ' + new Date(m.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      el.querySelector('span').textContent = styleName(m.mode) + ' · ' + new Date(m.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       el.querySelector('.open').onclick = () => openLib(m);
       el.querySelector('.dl').onclick = async () => { try { saveFile(await libBlob(m, 'a'), m.name + '_' + m.mode + '.png'); } catch (e) { say(e.message, true); } };
       el.querySelector('.del').onclick = async () => {
-        if (!confirm('"' + m.name + '" (' + styleName(m.mode) + ') verwijderen? Dit kan niet ongedaan worden.')) return;
+        if (!confirm('Delete "' + m.name + '" (' + styleName(m.mode) + ')? This cannot be undone.')) return;
         await fetch(libUrl('/api/lib/item', { id: m.sid }), { method: 'DELETE' }).catch(() => {});
         renderLib();
       };
       $('lib').append(el);
     }
-  } catch (e) { $('libLine').textContent = 'Bewaarde illustraties niet te laden: ' + e.message; }
+  } catch (e) { $('libLine').textContent = 'Could not load saved illustrations: ' + e.message; }
 }
 async function libBlob(m, kind) {
   const r = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind }));
-  if (!r.ok) throw new Error('Ophalen mislukt (' + r.status + ').');
+  if (!r.ok) throw new Error('Fetching failed (' + r.status + ').');
   return r.blob();
 }
 async function openLib(m) {
@@ -128,7 +128,7 @@ async function openLib(m) {
     name = m.name; $('fileLbl').textContent = m.name;
     setSource(await createImageBitmap(p));
     await showResult(a, m.mode);
-    say('Bewaarde illustratie geopend (' + styleName(m.mode) + ').');
+    say('Saved illustration opened (' + styleName(m.mode) + ').');
     stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { say(e.message, true); } finally { $('busy').hidden = true; }
 }
@@ -176,7 +176,7 @@ $('handle').addEventListener('keydown', (e) => {
 });
 
 // ---------- download ----------
-$('dl').onclick = () => { if (aiBlob) { saveFile(aiBlob, name + '_' + made + '.png'); say('PNG gedownload.'); } };
+$('dl').onclick = () => { if (aiBlob) { saveFile(aiBlob, name + '_' + made + '.png'); say('PNG downloaded.'); } };
 function saveFile(blob, file) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);

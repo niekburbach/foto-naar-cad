@@ -88,15 +88,15 @@ export default {
 };
 
 async function convert(request, env) {
-  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
-  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
+  if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Wrong access code.');
+  const form = await request.formData().catch(() => { throw err(400, 'No photo received.'); });
   const file = form.get('photo');
   const mode = PROMPTS[form.get('mode')] ? form.get('mode') : 'omtrek';
   const ratio = RATIOS.includes(form.get('ratio')) ? form.get('ratio') : '';
-  if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
-  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
+  if (!file || typeof file === 'string') throw err(400, 'No photo received.');
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
+  if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const from3d = form.get('route') === '3d'; // afbeelding van het gedraaide 3D-model
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
 
@@ -119,7 +119,7 @@ async function convert(request, env) {
     try {
       const out = await run(MODELS[key], text, images, auth, { ratio, cutout: mode.startsWith('omtrek') });
       const img = await fetch(out);
-      if (!img.ok) throw new Error('resultaat niet op te halen');
+      if (!img.ok) throw new Error('result could not be fetched');
       return new Response(img.body, {
         headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store', 'X-Model': key, 'X-Errors': encodeURIComponent(tried.join(' | ').slice(0, 300)) },
       });
@@ -127,7 +127,7 @@ async function convert(request, env) {
       last = e.message; tried.push(key + ': ' + last);
     }
   }
-  throw err(502, 'De AI-dienst gaf geen tekening terug (' + last + '). Probeer het opnieuw.');
+  throw err(502, 'The AI service returned no drawing (' + last + '). Please try again.');
 }
 
 // Gouache of retro met AI: eerst het onderwerp uitknippen (image-background-remover, ±0,4 cent), anders schildert Seedream de achtergrond mee;
@@ -140,13 +140,13 @@ const STYLES = {
   aquarel: { ref: '/stijl/aquarel-ref.png', prompt: 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: loose realistic watercolour painting, wet-in-wet washes with soft bleeding edges, visible brush strokes and pigment granulation, white paper showing through in the highlights, soft natural daylight, fresh light palette, edges fading softly. Keep the original colours of every part of the subject (only slightly softened to fit the style). Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
 };
 async function gouache(request, env) {
-  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
-  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
+  if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Wrong access code.');
+  const form = await request.formData().catch(() => { throw err(400, 'No photo received.'); });
   const file = form.get('photo');
-  if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
-  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
+  if (!file || typeof file === 'string') throw err(400, 'No photo received.');
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
+  if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   let photo = await upload(file, auth);
   // Al doorzichtig (cut=0 van de pagina)? Dan niet nog eens uitknippen.
@@ -154,9 +154,9 @@ async function gouache(request, env) {
   const style = STYLES[form.get('style')] || STYLES.gouache;
   const images = [photo, new URL(style.ref, request.url).href];
   let out;
-  try { out = await run(MODELS.seedream, style.prompt, images, auth, { cutout: true }); } catch (e) { throw err(502, 'Schilderen mislukte (' + (e.message || 'onbekend') + '). Probeer het opnieuw.'); }
+  try { out = await run(MODELS.seedream, style.prompt, images, auth, { cutout: true }); } catch (e) { throw err(502, 'Painting failed (' + (e.message || 'unknown') + '). Please try again.'); }
   const img = await fetch(out);
-  if (!img.ok) throw err(502, 'Het resultaat was niet op te halen. Probeer het opnieuw.');
+  if (!img.ok) throw err(502, 'The result could not be fetched. Please try again.');
   return new Response(img.body, { headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store' } });
 }
 
@@ -165,19 +165,19 @@ async function upload(f, auth) {
   const up = new FormData(); up.append('file', f, 'foto.' + ext);
   const r = await fetch(`${API}/media/upload/binary`, { method: 'POST', headers: auth, body: up });
   const u = (await r.json().catch(() => ({})))?.data?.download_url;
-  if (!r.ok || !u) throw err(502, 'Uploaden naar de AI-dienst mislukte.');
+  if (!r.ok || !u) throw err(502, 'Uploading to the AI service failed.');
   return u;
 }
 
 // "3D maken": originele foto -> TRELLIS.2 (ongeveer 20 cent, ±1 minuut). Geeft meteen een opdracht-id terug.
 async function make3d(request, env) {
-  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan (WAVESPEED_API_KEY ontbreekt op de server).');
-  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  const form = await request.formData().catch(() => { throw err(400, 'Geen foto ontvangen.'); });
+  if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Wrong access code.');
+  const form = await request.formData().catch(() => { throw err(400, 'No photo received.'); });
   const file = form.get('photo');
-  if (!file || typeof file === 'string') throw err(400, 'Geen foto ontvangen.');
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Alleen PNG, JPG of WebP.');
-  if (file.size > MAX_BYTES) throw err(413, 'De foto is groter dan 20 MB.');
+  if (!file || typeof file === 'string') throw err(400, 'No photo received.');
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
+  if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   let url = await upload(file, auth), cut = false;
   // Achtergrond (ook vloer, straat en schaduw) eerst weghalen; lukt dat niet, dan de gewone foto (TRELLIS knipt dan zelf).
@@ -185,16 +185,16 @@ async function make3d(request, env) {
   // Niet wachten: de browser vraagt elke paar seconden de status op (zo loopt de verbinding nooit te lang).
   const res = await fetch(`${API}/${MODELS.trellis.path}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(MODELS.trellis.body('', [url], { cut })) });
   const id = (await res.json().catch(() => ({})))?.data?.id;
-  if (!res.ok || !id) throw err(502, 'Het 3D-model maken kon niet starten (' + res.status + '). Probeer het opnieuw.');
+  if (!res.ok || !id) throw err(502, 'Making the 3D model could not start (' + res.status + '). Please try again.');
   return json({ id });
 }
 async function status3d(request, env, id) {
-  if (!env.WAVESPEED_API_KEY) throw err(503, 'De AI-koppeling staat nog niet aan.');
-  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
-  if (!/^[0-9a-f]{16,64}$/i.test(id)) throw err(400, 'Onbekende opdracht.');
+  if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet.');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Wrong access code.');
+  if (!/^[0-9a-f]{16,64}$/i.test(id)) throw err(400, 'Unknown task.');
   const r = await fetch(`${API}/predictions/${id}/result`, { headers: { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` } });
   const d = (await r.json().catch(() => ({})))?.data;
-  if (!r.ok || !d) throw err(502, 'De status van het 3D-model is niet op te vragen.');
+  if (!r.ok || !d) throw err(502, 'The status of the 3D model could not be checked.');
   const o = d.outputs?.[0], glb = typeof o === 'string' ? o : o?.url;
   if (d.status === 'completed' && glb) return json({ status: 'completed', glb });
   if (['failed', 'cancelled', 'timeout', 'deleted'].includes(d.status)) return json({ status: 'failed', error: d.error || d.status });
@@ -208,7 +208,7 @@ async function run(model, prompt, images, auth, opts) {
     body: JSON.stringify({ ...model.body(prompt, images, opts), enable_sync_mode: true }),
   });
   const j = await res.json().catch(() => ({})); let data = j?.data;
-  if (!res.ok || !data?.id) throw new Error('opdracht geweigerd (' + res.status + (j?.message ? ': ' + String(j.message).slice(0, 160) : '') + ')');
+  if (!res.ok || !data?.id) throw new Error('task refused (' + res.status + (j?.message ? ': ' + String(j.message).slice(0, 160) : '') + ')');
   // Nog bezig? Pollen tot ~90 s. Nooit opnieuw indienen (dat kost dubbel).
   for (let i = 0; i < 45 && !['completed', 'failed', 'cancelled', 'timeout', 'deleted'].includes(data?.status); i++) {
     await new Promise((r) => setTimeout(r, 2000));
@@ -229,22 +229,22 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 // Sleutels: lib:<code>:m:<id> (gegevens in de metadata), :a: AI-tekening, :p: foto, :t: voorbeeldje.
 const LIB_CODE = /^[a-z0-9]{24,48}$/, LIB_ID = /^[a-z0-9-]{6,48}$/, LIB_KINDS = { a: 8, p: 8, t: 0.5 }, LIB_MAX = 400;
 async function lib(request, env, url) {
-  if (!env.LIB) throw err(503, 'De bibliotheek staat nog niet aan.');
-  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Verkeerde toegangscode.');
+  if (!env.LIB) throw err(503, 'The library is not switched on yet.');
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Wrong access code.');
   const code = url.searchParams.get('code') || '', p = 'lib:' + code + ':';
-  if (!LIB_CODE.test(code)) throw err(400, 'Ongeldige bibliotheekcode.');
+  if (!LIB_CODE.test(code)) throw err(400, 'Invalid library code.');
   const id = url.searchParams.get('id') || '';
   if (url.pathname === '/api/lib' && request.method === 'GET') {
     const items = []; let cursor;
     do { const r = await env.LIB.list({ prefix: p + 'm:', cursor }); for (const k of r.keys) if (k.metadata) items.push(k.metadata); cursor = r.list_complete ? null : r.cursor; } while (cursor);
     return json({ items });
   }
-  if (!LIB_ID.test(id)) throw err(400, 'Ongeldige tekening.');
+  if (!LIB_ID.test(id)) throw err(400, 'Invalid drawing.');
   if (url.pathname === '/api/lib/blob' && request.method === 'GET') {
     const kind = url.searchParams.get('kind');
-    if (!LIB_KINDS[kind]) throw err(400, 'Onbekend onderdeel.');
+    if (!LIB_KINDS[kind]) throw err(400, 'Unknown part.');
     const { value, metadata } = await env.LIB.getWithMetadata(p + kind + ':' + id, 'stream');
-    if (!value) throw err(404, 'Niet gevonden.');
+    if (!value) throw err(404, 'Not found.');
     return new Response(value, { headers: { 'Content-Type': metadata?.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' } });
   }
   if (url.pathname === '/api/lib/item' && request.method === 'DELETE') {
@@ -252,20 +252,20 @@ async function lib(request, env, url) {
     return json({ ok: true });
   }
   if (url.pathname === '/api/lib/item' && request.method === 'PUT') {
-    const form = await request.formData().catch(() => { throw err(400, 'Geen gegevens ontvangen.'); });
-    let meta; try { meta = JSON.parse(form.get('meta') || ''); } catch { throw err(400, 'Ongeldige gegevens.'); }
+    const form = await request.formData().catch(() => { throw err(400, 'No data received.'); });
+    let meta; try { meta = JSON.parse(form.get('meta') || ''); } catch { throw err(400, 'Invalid data.'); }
     meta = { sid: id, date: +meta.date || Date.now(), name: String(meta.name || 'foto').slice(0, 80), mode: String(meta.mode || 'omtrek').slice(0, 16), rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, iso: !!meta.iso, glbKey: String(meta.glbKey || '').slice(0, 160), glbUrl: /^https:\/\/d2h7xmz5gqybh9\.cloudfront\.net\/[\w./-]+\.glb$/.test(meta.glbUrl || '') ? meta.glbUrl : '' };
-    if (JSON.stringify(meta).length > 1000) throw err(400, 'Gegevens te groot.');
+    if (JSON.stringify(meta).length > 1000) throw err(400, 'Data too large.');
     const n = (await env.LIB.list({ prefix: p + 'm:', limit: LIB_MAX })).keys.length;
-    if (n >= LIB_MAX) throw err(409, 'Je bibliotheek is vol (' + LIB_MAX + ' tekeningen). Verwijder er eerst een paar.');
+    if (n >= LIB_MAX) throw err(409, 'Your library is full (' + LIB_MAX + ' drawings). Delete a few first.');
     for (const [k, mb] of Object.entries(LIB_KINDS)) {
       const f = form.get(k);
-      if (!f || typeof f === 'string') throw err(400, 'Onderdeel ontbreekt.');
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > mb * 1024 * 1024) throw err(413, 'Onderdeel te groot of geen afbeelding.');
+      if (!f || typeof f === 'string') throw err(400, 'Part missing.');
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > mb * 1024 * 1024) throw err(413, 'Part too large or not an image.');
       await env.LIB.put(p + k + ':' + id, await f.arrayBuffer(), { metadata: { type: f.type } });
     }
     await env.LIB.put(p + 'm:' + id, '1', { metadata: meta });
     return json({ ok: true });
   }
-  throw err(404, 'Onbekend adres.');
+  throw err(404, 'Unknown address.');
 }
