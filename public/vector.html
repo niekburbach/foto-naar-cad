@@ -179,7 +179,9 @@ body.view3d .tools3d{display:flex!important}
   .pill{padding:7px 9px;font-size:13px;gap:5px}
   .pill.slider input{width:60px}
   .gmsg{bottom:64px}
-  .float .t{display:none}
+  .float .t,#perspOut,#minlenOut{display:none}
+  .pill.info{width:30px;height:30px}
+  .pill.slider input{width:52px}
   .float{max-width:calc(100% - 12px)}
   .gen .seg button{padding:5px 8px;font-size:12px}
 }
@@ -205,7 +207,7 @@ body.view3d .tools3d{display:flex!important}
         <svg id="vsvg" class="vsvg" hidden aria-hidden="true"></svg>
         <div class="v3d" id="v3d" hidden></div>
         <div class="tools3d" id="tools3d" hidden>
-          <div class="b3d small persp" id="persp" hidden title="Far left: isometric (no perspective). To the right: more and more perspective, up to a wide-angle lens."><span>Isometric</span><input type="range" id="perspR" min="0" max="100" step="0.1" value="47" aria-label="Perspective: from isometric to wide angle" autocomplete="off"><span>Wide angle</span><output id="perspOut">45 mm</output></div>
+          
           <select class="b3d small" id="brhino" hidden aria-label="Download the 3D model for Rhino" title="Download the 3D model for Rhino. Free."><option value="">Download for Rhino</option><option value="3dm">Rhino file (.3dm)</option><option value="obj">OBJ with texture (.zip)</option></select>
           <button type="button" class="b3d" id="b3d" hidden>Make 3D</button>
           <button type="button" id="bglb" hidden>Use an existing 3D model</button>
@@ -231,20 +233,21 @@ body.view3d .tools3d{display:flex!important}
         <div class="cmp" id="g-cmp" hidden><button type="button" class="handle" id="g-handle" role="slider" aria-label="Compare photo and illustration" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div>
         <div class="busy" id="g-busy" hidden><div class="spin"></div><div>Painting…</div></div>
       </div>
-      <button type="button" class="gx" id="clear" aria-label="Remove photo" title="Remove photo">×</button>
-      <p class="gmsg"><span id="msg" role="status"></span><span id="g-msg" role="status"></span></p>
+            <p class="gmsg"><span id="msg" role="status"></span><span id="g-msg" role="status"></span></p>
       <div class="smenu" id="smenu" role="menu" aria-label="Choose a style" hidden><button type="button" role="menuitemradio" data-mode="3d" aria-checked="false"><img src="/onboarding/tile-3d.webp" alt=""><span>3D model</span><em>5</em></button><button type="button" role="menuitemradio" data-mode="vector" aria-checked="false"><img src="/onboarding/brommer-vector.webp" alt=""><span>Vector</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="gouache" aria-checked="false"><img src="/onboarding/brommer-gouache.webp" alt=""><span>Gouache</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="retro" aria-checked="false"><img src="/onboarding/brommer-retro.webp" alt=""><span>Retro</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="editorial" aria-checked="false"><img src="/onboarding/brommer-editorial.webp" alt=""><span>Editorial</span><em>1</em></button><button type="button" role="menuitemradio" data-mode="aquarel" aria-checked="false"><img src="/onboarding/brommer-aquarel.webp" alt=""><span>Watercolour</span><em>1</em></button></div>
       <div class="smenu ipop" id="infoPop" role="dialog" aria-label="About this step" hidden><p id="infoTxt"></p></div>
       <div class="float" id="float" hidden>
         <button type="button" class="pill info" id="info" aria-label="About this step" aria-expanded="false" aria-controls="infoPop">i</button>
+        <button type="button" class="pill" id="clear" aria-label="Remove photo" title="Remove photo">✕<span class="t"> Remove</span></button>
+        <label class="pill slider" id="persp" hidden title="Far left: isometric (no perspective). To the right: more and more perspective, up to a wide-angle lens."><span class="t">Isometric</span><input type="range" id="perspR" min="0" max="100" step="0.1" value="47" aria-label="Perspective: from isometric to wide angle" autocomplete="off"><span class="t">Wide angle</span><output id="perspOut">45 mm</output></label>
         <label class="pill slider" id="fDetail"><span class="t">Detail</span> <input type="range" id="minlen" autocomplete="off" min="0" max="100" value="50" aria-label="Detail"><output id="minlenOut"></output></label>
         <button type="button" class="pill" id="angle" data-t="5" title="Makes a 3D model of the object, so you can turn it to any angle first" aria-label="Different angle">↻<span class="t"> Different angle</span></button>
         <button type="button" class="pill" id="to3d" title="Show the 3D model of this photo again" aria-label="3D model">↻<span class="t"> 3D model</span></button>
+        <button type="button" class="pill" id="other" aria-haspopup="menu" aria-expanded="false" aria-controls="smenu">Vector ▾</button>
         <button type="button" class="pill main arrow" id="go" data-t="1" disabled>Make vector</button>
         <button type="button" class="pill main arrow" id="make3d" data-t="5" disabled>Make 3D model</button>
         <button type="button" class="pill main arrow" id="g-ai" data-t="1" disabled>Make gouache</button>
-        <button type="button" class="pill main arrow" id="dl3d">Download 3D model</button>
-        <button type="button" class="pill" id="other" aria-haspopup="menu" aria-expanded="false" aria-controls="smenu">Vector ▾</button>
+        <button type="button" class="pill main arrow" id="dl3d" aria-label="Download 3D model">⤓<span class="t"> Download 3D model</span></button>
         <button type="button" class="pill main arrow" id="conv" data-t="1">Convert this angle</button>
         <button type="button" class="pill main arrow" id="toExport">Export</button>
       </div>
@@ -299,8 +302,8 @@ body.view3d .tools3d{display:flex!important}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=10"></script>
-<script type="module" src="gouache.js?v=10"></script>
-<script type="module" src="generator.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
+<script type="module" src="gouache.js?v=11"></script>
+<script type="module" src="generator.js?v=11"></script>
 </body>
 </html>

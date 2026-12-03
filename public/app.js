@@ -425,7 +425,7 @@ async function make3d(own, onlyKnown) {
     st.view = '3d'; $('v3d').hidden = false; // eerst zichtbaar, dan heeft de 3D-weergave een maat
     if (!(await v3d.show($('v3d'), glb))) throw new Error('Your browser cannot show 3D (no WebGL).');
     st.has3d = true; setView('3d'); save3dThumb(st.glbKey); dispatchEvent(new Event('gen:3d'));
-    msg('Turn the model to the view you need, then convert it to lines or download it.');
+    msg(''); // uitleg staat achter de i in de balk
   } catch (e) { msg(e.message, true); if (st.view === '3d' && !st.has3d) setView('cmp'); }
   finally { clearInterval(timer); bar(null); $('b3d').disabled = false; }
 }

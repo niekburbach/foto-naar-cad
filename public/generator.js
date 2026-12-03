@@ -19,9 +19,9 @@ function title() {
 // welke knoppen in de zwevende balk staan, per stand (altijd één rij)
 function pills() {
   const e = engine(), v = view3d(), photo = gen.hasAttribute('data-photo');
-  if (v) return step === 2 || step === 3 ? ['conv', 'dl3d', 'other'] : [];
+  if (v) return step === 2 || step === 3 ? ['persp', 'dl3d', 'other', 'conv'] : [];
   const angle = has3d ? 'to3d' : 'angle'; // bestaat er al een 3D-model van deze foto, dan '3D' in plaats van 'Different angle'
-  if (step === 2) { if (!photo) return []; return e === 'style' ? ['other', 'g-ai'] : e === '3d' ? ['other', has3d ? 'to3d' : 'make3d'] : [angle, 'other', 'go']; }
+  if (step === 2) { if (!photo) return []; return e === 'style' ? ['clear', 'other', 'g-ai'] : e === '3d' ? ['clear', 'other', has3d ? 'to3d' : 'make3d'] : ['clear', angle, 'other', 'go']; }
   if (step === 3) return e === 'style' ? ['other', 'toExport'] : ['fDetail', angle, 'other', 'toExport'];
   return [];
 }
@@ -52,7 +52,7 @@ function render() {
   $('float').hidden = !show.length;
   $('g-ai').textContent = 'Make ' + NAMES[mode].toLowerCase();
   $('other').textContent = NAMES[mode] + ' ▾';
-  $('conv').textContent = 'Convert this angle' + (engine() === 'style' ? ' · ' + NAMES[mode] : '');
+  $('conv').innerHTML = 'Convert<span class="t"> this angle' + (engine() === 'style' ? ' · ' + NAMES[mode] : '') + '</span>';
   for (const b of $('picker').children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   $('pickInfo').textContent = NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token');
 }
