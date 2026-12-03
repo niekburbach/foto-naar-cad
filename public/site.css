@@ -1,5 +1,7 @@
 /* Gedeelde stijl voor de nieuwe pagina's (kleuren en letters zoals de golfclub-referentie, met geliger crème). */
-:root{color-scheme:light;--bg:#f5ecd2;--card:#fbf4e0;--card2:#efe3c2;--ink:#1d1d1b;--mute:#6b6553;--line:#dccb9f;--g1:#3e6b3c;--g2:#5e8f4e;--g3:#8db26a;--or:#e8853a}
+/* Drie vaste beiges (keuze Niek): donker = achter uitgeknipte figuren en sommige vlakken (--card2), middel = achtergrond van de site (--bg),
+   licht = knoppen en kaarten (--card). Wit alleen als hover-kleur op lichtbeige knoppen. */
+:root{color-scheme:light;--beige-dark:#efe3c2;--beige:#f5ecd2;--beige-light:#fbf4e0;--bg:var(--beige);--card:var(--beige-light);--card2:var(--beige-dark);--ink:#1d1d1b;--mute:#6b6553;--line:#dccb9f;--g1:#3e6b3c;--g2:#5e8f4e;--g3:#8db26a;--or:#e8853a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}

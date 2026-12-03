@@ -18,9 +18,9 @@
 .views{z-index:2;position:absolute;left:14px;top:14px}
 .cmp .orig{position:absolute;left:10px;bottom:10px;font-size:12px;font-weight:500;background:rgba(251,244,224,.92);border-radius:7px;padding:2px 8px}
 .busy{z-index:4;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding-bottom:28px;text-align:center;font-weight:500;font-size:15px;overflow:hidden;pointer-events:none}
-.busy::before{content:'';position:absolute;left:0;right:0;top:-30%;height:30%;background:linear-gradient(transparent,rgba(255,253,247,.6) 55%,rgba(255,253,247,.9) 58%,transparent 60%);animation:scan 2.4s cubic-bezier(.6,0,.4,1) infinite} /* rustige scanlijn over de foto tijdens het maken */
+.busy::before{content:'';position:absolute;left:0;right:0;top:-30%;height:30%;background:linear-gradient(transparent,rgba(251,244,224,.6) 55%,rgba(251,244,224,.9) 58%,transparent 60%);animation:scan 2.4s cubic-bezier(.6,0,.4,1) infinite} /* rustige scanlijn over de foto tijdens het maken */
 @keyframes scan{to{transform:translateY(433%)}}
-.busy>div:not(.spin):not(.barbox){background:rgba(255,253,247,.92);border-radius:999px;padding:7px 14px;box-shadow:0 6px 18px -10px rgba(29,29,27,.45)}
+.busy>div:not(.spin):not(.barbox){background:rgba(251,244,224,.92);border-radius:999px;padding:7px 14px;box-shadow:0 6px 18px -10px rgba(29,29,27,.45)}
 .busy .spin{display:none}
 .busy .barbox{position:relative;z-index:1}
 .barbox{width:min(320px,70vw);height:10px;border-radius:6px;background:var(--card);overflow:hidden;margin:0 auto}
@@ -122,7 +122,7 @@ select.b3d{width:auto;appearance:auto}
 .gen:not([data-step="3"]) .views,.gen:not([data-step="3"]) .gbar{visibility:hidden}
 .gen .views,.gen .gbar{display:none!important}
 /* stijlkeuze: popup boven de balk; kiezen verandert alleen de keuze */
-.smenu{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:7;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;border-radius:20px;background:rgba(255,253,247,.94);backdrop-filter:blur(10px);box-shadow:0 18px 40px -18px rgba(29,29,27,.5);width:min(420px,calc(100% - 24px))}
+.smenu{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:7;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;border-radius:20px;background:rgba(251,244,224,.94);backdrop-filter:blur(10px);box-shadow:0 18px 40px -18px rgba(29,29,27,.5);width:min(420px,calc(100% - 24px))}
 .smenu[hidden]{display:none}
 .ipop{display:block;width:min(360px,calc(100% - 24px));padding:14px 16px}
 .ipop p{margin:0;font-size:14px;line-height:1.45}
@@ -135,10 +135,10 @@ select.b3d{width:auto;appearance:auto}
 .smenu button[aria-checked=true]{background:var(--ink);color:var(--bg)}.smenu button[aria-checked=true] em{color:#d8d0bb}
 body.view3d .gen #stage{display:block!important}body.view3d .gen #g-stage{display:none!important}
 body.view3d .gen #msg.bad{display:inline-block!important} /* keuze Niek: resultaat altijd als Vergelijk, geen weergaveknoppen */
-.gx{position:absolute;right:14px;top:14px;z-index:5;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,253,247,.9);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 12px -6px rgba(29,29,27,.4)}
+.gx{position:absolute;right:14px;top:14px;z-index:5;width:34px;height:34px;border-radius:50%;border:0;background:rgba(251,244,224,.9);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 12px -6px rgba(29,29,27,.4)}
 .gen[data-step="3"] .gx,.gen[data-step="4"] .gx,.gen[data-step="4"] .gmsg{display:none}
 /* zwevende balk: altijd één rij */
-.float{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(255,253,247,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45);white-space:nowrap;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+.float{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(251,244,224,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45);white-space:nowrap;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
 .float[hidden]{display:none!important}
 .pill{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:9px 16px;background:none;color:var(--ink);font:500 15px/1.2 Outfit,system-ui,sans-serif;cursor:pointer;flex:none}
 .pill:hover:not(:disabled){background:rgba(29,29,27,.07)}
@@ -154,7 +154,7 @@ body.view3d .gen #msg.bad{display:inline-block!important} /* keuze Niek: resulta
 .pill.slider input{width:120px;height:20px}
 .pill.slider output{min-width:38px;font-variant-numeric:tabular-nums;color:var(--mute)}
 .gmsg{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);z-index:6;margin:0;max-width:min(640px,calc(100% - 24px));text-align:center;font-size:14px}
-.gmsg span{display:inline-block;background:rgba(255,253,247,.92);border-radius:10px;padding:5px 12px}
+.gmsg span{display:inline-block;background:rgba(251,244,224,.92);border-radius:10px;padding:5px 12px}
 .gmsg span:empty{display:none}
 .gmsg .bad{color:#b3261e}
 .gen[data-mode=style] #msg,.gen:not([data-mode=style]) #g-msg{display:none}
@@ -166,7 +166,7 @@ body.view3d .gen #msg.bad{display:inline-block!important} /* keuze Niek: resulta
 .ecard{background:var(--card);border-radius:16px;padding:14px 16px}
 .ecard.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .ecard label{font-size:13px;margin:0 0 4px}
-.ecard input,.ecard select{width:100%;background:#fffdf5;padding:8px 10px;font-size:15px}
+.ecard input,.ecard select{width:100%;background:var(--bg);padding:8px 10px;font-size:15px}
 .wu{display:flex;gap:6px}.wu input{flex:1}.wu select{width:auto;flex:none;padding:8px 6px}
 .fmt{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:12px 14px 12px 16px}
 .fmt b{display:block;font-size:19px;font-weight:600;letter-spacing:-.01em}
@@ -177,7 +177,7 @@ body.view3d .gen #msg.bad{display:inline-block!important} /* keuze Niek: resulta
 .k:disabled{opacity:.45;cursor:default}
 .another{margin-top:auto;align-self:stretch;text-align:center}
 .fadd #addFolder{width:100%;text-align:center}
-.fmenu{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px;border-radius:16px;background:rgba(255,253,247,.94);box-shadow:0 18px 40px -18px rgba(29,29,27,.5)}
+.fmenu{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px;border-radius:16px;background:rgba(251,244,224,.94);box-shadow:0 18px 40px -18px rgba(29,29,27,.5)}
 .fmenu[hidden]{display:none}
 .fmenu button{display:flex;justify-content:space-between;align-items:center;border:0;border-radius:10px;background:none;padding:8px 10px;font:500 15px/1.2 Outfit,system-ui,sans-serif;color:var(--ink);cursor:pointer;text-align:left}
 .fmenu button:hover,.fmenu button:focus-visible{background:rgba(29,29,27,.07);outline:none}
@@ -189,10 +189,10 @@ body.view3d #go::after{background:rgba(29,29,27,.1)}
 body.view3d .gx,#brhino{display:none!important}
 body.view3d .tools3d{display:flex!important}
 .tools3d{justify-content:flex-start}
-.tools3d .persp{gap:10px;border-radius:999px;padding:9px 16px;background:rgba(255,253,247,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45);font:500 15px/1.2 Outfit,system-ui,sans-serif}
+.tools3d .persp{gap:10px;border-radius:999px;padding:9px 16px;background:rgba(251,244,224,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45);font:500 15px/1.2 Outfit,system-ui,sans-serif}
 .tools3d .persp input[type=range]{width:120px;accent-color:var(--g1)}
 .tools3d .persp output{color:var(--mute);font-weight:400}
-.gx{background:rgba(255,253,247,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45)}
+.gx{background:rgba(251,244,224,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45)}
 @media(prefers-reduced-motion:reduce){.exp{transition:none}}
 /* bibliotheek onder de vouw */
 .below{max-width:1680px;margin:0 auto;padding:0 max(2.4vw,16px) 60px}
