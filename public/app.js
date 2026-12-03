@@ -538,6 +538,12 @@ function groupsOf(list) {
 let urls = [];
 const thumbImg = (blob) => { const u = URL.createObjectURL(blob), img = new Image(); urls.push(u); img.src = u; img.alt = ''; window.keyBeige?.(img); return img; };
 const fmtWhen = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// Keuze Niek: Recent drawings is één rij (de nieuwste); hoeveel er passen volgt de schermbreedte. De rest staat in de Gallery.
+function oneRow() {
+  const box = $('recent'), n = getComputedStyle(box).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+  [...box.children].forEach((c, i) => { c.hidden = i >= n; });
+}
+new ResizeObserver(() => oneRow()).observe($('recent')); addEventListener('resize', oneRow);
 async function renderRecent() {
   let list = [], obj3d = new Map();
   try { list = await store('readonly', (s) => s.getAll()); } catch { /* opslag geblokkeerd: geen geschiedenis */ }
@@ -564,6 +570,7 @@ async function renderRecent() {
     };
     card.append(open, del); return card;
   }));
+  oneRow();
   // onder de voorvertoning: alle kijkhoeken van het huidige object als vierkante tegels
   const cur = groups.find((g) => g.key === st.objKey);
   $('cluster').hidden = !cur;
