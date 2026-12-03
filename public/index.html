@@ -105,7 +105,7 @@
 </div>
 <!-- de vectortekeningen van het eind van de scrollreeks lopen hier door -->
 <div id="tail" aria-hidden="true"><svg id="sceneTail"></svg></div>
-<div class="logos" aria-label="Works with Rhino, Illustrator, Photoshop, AutoCAD, Revit, SketchUp, Blender, InDesign and Vectorworks"><div class="logos-track" id="logos"></div></div>
+<div class="logos" aria-label="Works with Rhino, Illustrator, Photoshop, AutoCAD, Revit, SketchUp, Blender, InDesign, Vectorworks and 3ds Max"><div class="logos-track" id="logos"></div></div>
 <p class="formats">Download as <b>PNG</b> <b>SVG</b> <b>DXF</b> <b>3DM</b> <b>OBJ</b> <b>GLB</b><small>Transparent images, vector lines, CAD blocks and 3D models.</small></p>
 
 <section class="band">
@@ -155,7 +155,7 @@
   document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="e" src="/onboarding/env-${k}.webp" alt="" loading="lazy"><img class="c" src="/onboarding/brommer-${k}.webp" alt="Scooter rider, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
   window.renderPlans?.(document.getElementById('plans'), true);
   // logobalk: schuift mee met scrollen (niet op een klok)
-  const L = [['rhino','Rhino'],['illustrator','Illustrator'],['photoshop','Photoshop'],['autocad','AutoCAD'],['revit','Revit'],['sketchup','SketchUp'],['blender','Blender'],['indesign','InDesign'],['vectorworks','Vectorworks']];
+  const L = [['rhino','Rhino'],['illustrator','Illustrator'],['photoshop','Photoshop'],['autocad','AutoCAD'],['revit','Revit'],['sketchup','SketchUp'],['blender','Blender'],['indesign','InDesign'],['vectorworks','Vectorworks'],['3dsmax','3ds Max']];
   const track = document.getElementById('logos'), one = L.map(([k, n]) => `<img src="/onboarding/logos/${k}.webp" alt="${n}"${k === 'sketchup' || k === 'blender' ? ' class="wide"' : ''}>`).join('');
   track.innerHTML = one.repeat(4);
   const move = () => { const set = track.scrollWidth / 4, d = (scrollY - track.parentNode.offsetTop) * 0.35; track.style.transform = `translateX(${-(((d % set) + set) % set) - set}px)`; };
