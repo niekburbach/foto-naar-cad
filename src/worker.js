@@ -169,6 +169,7 @@ async function upload(f, auth) {
   return u;
 }
 
+const ISOLATE = 'Keep only the main subject (the person, animal or object in focus, with everything they wear or hold) exactly as in the photo: same pose, proportions, colours, lighting and position in the frame. Remove everything else, including balloons, signs, other objects and the whole background, and place the subject on a plain pure white background. Keep it photographic: do not redraw, restyle or add anything.';
 // "3D maken": originele foto -> TRELLIS.2 (ongeveer 20 cent, ±1 minuut). Geeft meteen een opdracht-id terug.
 async function make3d(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');
@@ -180,6 +181,9 @@ async function make3d(request, env) {
   if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   let url = await upload(file, auth), cut = false;
+  // Eerst alleen het hoofdonderwerp overhouden, zoals de vectortekening doet: rembg alleen hield ook ballonnen en
+  // borden achter de persoon over (Niek, 3 dec). Seedream, anders Muse; lukt geen van beide, dan de gewone foto.
+  for (const key of ['seedream', 'muse']) { try { const u = await run(MODELS[key], ISOLATE, [url], auth, {}); if (u) { url = u; break; } } catch { /* volgende */ } }
   // Achtergrond (ook vloer, straat en schaduw) eerst weghalen; lukt dat niet, dan de gewone foto (TRELLIS knipt dan zelf).
   try { const u = await run(MODELS.rembg, '', [url], auth, {}); if (u) { url = u; cut = true; } } catch { /* gewone foto gebruiken */ }
   // Niet wachten: de browser vraagt elke paar seconden de status op (zo loopt de verbinding nooit te lang).

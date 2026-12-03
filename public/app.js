@@ -386,7 +386,7 @@ async function make3d(own, onlyKnown) {
     if (!glb && onlyKnown) { msg('There is no 3D model for this photo yet. Choose the 3D model tile and click "Make 3D" (5 tokens).'); return; }
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-      bar(2, 'Sending photo…');
+      bar(2, 'Cutting out the subject… (±30 s)');
       const fd = new FormData(); fd.append('photo', st.file, st.file.name);
       const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: code });
       const j = await r.json().catch(() => ({}));
