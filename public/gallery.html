@@ -136,7 +136,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   function renameForm(el, f) { el.querySelector('.more')?.remove(); nameForm(el, f.name, (n) => { f.name = n; draw(); saveFolders(); }); }
   function drawOverview() {
     const box = $('folders'); box.innerHTML = '';
-    box.append(tile({ id: 'recent', name: 'Recent' }, items));
+    box.append(tile({ id: 'recent', name: 'All' }, items));
     for (const f of [...folders].sort((a, b) => !!b.pin - !!a.pin)) box.append(tile(f, inFolder(f))); // vastgezet direct na Recent
     const add = document.createElement('div'); add.className = 'fold add';
     if (adding) nameForm(add, '', (n) => { folders.push({ id: window.folders.newId(), name: n, items: [] }); adding = false; draw(); saveFolders(); });
@@ -144,7 +144,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     box.append(add);
   }
   function drawInside() {
-    const f = open === 'recent' ? { name: 'Recent' } : folders.find((x) => x.id === open);
+    const f = open === 'recent' ? { name: 'All' } : folders.find((x) => x.id === open);
     if (!f) { open = null; return draw(); }
     const all = open === 'recent' ? items : inFolder(f);
     $('fTitle').textContent = f.name;
@@ -168,7 +168,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     $('overview').hidden = open !== null; $('inside').hidden = open === null;
     if (open === null) drawOverview(); else drawInside();
     $('empty').hidden = items.length > 0 || open !== null;
-    $('status').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : '';
+    $('status').textContent = ''; // het aantal staat al bij het mapje All
   }
   $('back').onclick = () => { open = null; draw(); };
   // ---- ⋯-menu per mapje ----
@@ -220,7 +220,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
         if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete folder? Click again'; return; }
         folders = folders.filter((x) => x !== f); closeMenu(); draw(); saveFolders(); // alleen het mapje; de tekeningen blijven in Recent
         if (shares[f.id]) { fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
-        return toast('Folder deleted. Drawings stay in Recent.');
+        return toast('Folder deleted. Drawings stay in All.');
       }
     };
   }

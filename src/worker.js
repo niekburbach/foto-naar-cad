@@ -240,7 +240,7 @@ async function shared(env, url) {
   if (!s || !LIB_CODE.test(s.code)) throw err(404, 'This link does not work (any more).');
   const libs = { d: s.code, g: ('g' + s.code).slice(0, 48) };
   const list = async (k) => { const out = []; let cursor; do { const r = await env.LIB.list({ prefix: 'lib:' + libs[k] + ':m:', cursor }); for (const x of r.keys) if (x.metadata) out.push({ ...x.metadata, ref: k + ':' + x.metadata.sid }); cursor = r.list_complete ? null : r.cursor; } while (cursor); return out; };
-  let name = 'Recent', refs = null;
+  let name = 'All', refs = null;
   if (s.folder !== 'recent') {
     const f = (JSON.parse((await env.LIB.get('lib:' + s.code + ':folders')) || '{"folders":[]}').folders || []).find((x) => x.id === s.folder);
     if (!f) throw err(404, 'This folder no longer exists.');
