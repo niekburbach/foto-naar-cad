@@ -47,6 +47,9 @@
 @media(prefers-reduced-motion:reduce){#scroll{height:auto}#stage{position:relative}}
 @media(max-width:640px){.cap{top:76px}#lens{top:auto;bottom:70px}.slot .bld{display:none}.slot .lbl{top:calc(100% + 6px);font-size:12px}}
 
+.logos{overflow:hidden;padding:36px 0 8px}
+.logos-track{display:flex;align-items:center;gap:clamp(40px,6vw,96px);width:max-content;will-change:transform}
+.logos img{height:56px;width:auto;display:block}.logos img.wide{height:40px}
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
 .how .card{padding:0;overflow:hidden;border-radius:22px}
 .how .card img{display:block;width:100%;aspect-ratio:1088/1045;object-fit:contain;background:var(--card2)}
@@ -99,6 +102,7 @@
 </div>
 <!-- de vectortekeningen van het eind van de scrollreeks lopen hier door -->
 <div id="tail" aria-hidden="true"><svg id="sceneTail"></svg></div>
+<div class="logos" aria-label="Works with Rhino, Illustrator, Photoshop, AutoCAD, Revit and SketchUp"><div class="logos-track" id="logos"></div></div>
 
 <section class="band">
   <div class="wrap">
@@ -146,6 +150,12 @@
   const S = [['vector','Vector','Villa Savoye'],['gouache','Gouache','Rietveld Schröder House'],['retro','Retro','Atomium'],['editorial','Editorial','Pantheon'],['aquarel','Watercolour','Sagrada Família']];
   document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="e" src="/onboarding/env-${k}.webp" alt="" loading="lazy"><img class="c" src="/onboarding/brommer-${k}.webp" alt="Scooter rider, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
   window.renderPlans?.(document.getElementById('plans'), true);
+  // logobalk: schuift mee met scrollen (niet op een klok)
+  const L = [['rhino','Rhino'],['illustrator','Illustrator'],['photoshop','Photoshop'],['autocad','AutoCAD'],['revit','Revit'],['sketchup','SketchUp']];
+  const track = document.getElementById('logos'), one = L.map(([k, n]) => `<img src="/onboarding/logos/${k}.webp" alt="${n}"${k === 'sketchup' ? ' class="wide"' : ''}>`).join('');
+  track.innerHTML = one.repeat(4);
+  const move = () => { const set = track.scrollWidth / 4, d = (scrollY - track.parentNode.offsetTop) * 0.35; track.style.transform = `translateX(${-(((d % set) + set) % set) - set}px)`; };
+  addEventListener('scroll', move, { passive: true }); addEventListener('resize', move); addEventListener('load', move); move();
 }
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
