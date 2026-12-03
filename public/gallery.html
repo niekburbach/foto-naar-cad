@@ -8,13 +8,35 @@
 <link rel="stylesheet" href="/site.css">
 <title>Gallery · Foto naar lijnen</title>
 <style>
-.filters{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 18px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .it{position:relative;border-radius:14px;overflow:hidden;background:var(--card);border:0;cursor:pointer;padding:0;font:inherit;text-align:left;color:var(--ink)}
 .it img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#efe3c2 0 25%,#f7efd8 0 50%) 0 0/18px 18px}
 .it span{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}
 .it span em{font-style:normal;color:var(--mute);white-space:nowrap}
 .empty{padding:40px 0}
+/* mapjes */
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:24px 0 10px}
+.fold{position:relative;display:flex;flex-direction:column;border-radius:18px;background:var(--card);overflow:hidden;min-height:220px}
+.fold .open{flex:1;display:flex;flex-direction:column;border:0;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.fold .cov{display:grid;grid-template-columns:1fr 1fr;gap:3px;aspect-ratio:16/10;background:var(--card2);padding:6px}
+.fold .cov img{width:100%;height:100%;object-fit:contain;border-radius:8px;background:#f7efd8;aspect-ratio:auto;min-height:0}
+.fold .cov.one{grid-template-columns:1fr}
+.fold .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 14px 12px}
+.fold .nm b{font-size:18px;font-weight:500;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold .nm em{font-style:normal;color:var(--mute);font-size:14px;white-space:nowrap}
+.fold .acts{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.fold .acts button{border:0;border-radius:999px;background:rgba(255,253,247,.92);padding:5px 10px;font:500 13px Outfit,system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+.fold .acts button.sure{background:#b3261e;color:#fff}
+.fold.add{align-items:center;justify-content:center;border:2px dashed rgba(29,29,27,.25);background:none}
+.fold.add .open{align-items:center;justify-content:center;gap:6px}
+.fold.add .plus{font-size:64px;line-height:1;font-weight:300}
+.fold form{display:flex;flex-direction:column;gap:8px;padding:16px;width:100%}
+.fold form input{width:100%}
+.fold form div{display:flex;gap:8px}
+.crumb{display:flex;align-items:center;gap:12px;margin:24px 0 14px}
+.crumb h2{font-size:clamp(26px,3vw,38px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
 dialog{border:0;border-radius:18px;padding:0;max-width:min(980px,94vw);width:100%;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(29,29,27,.55)}
 .dl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0}
@@ -28,15 +50,20 @@ dialog::backdrop{background:rgba(29,29,27,.55)}
 <body>
 <header class="pagehead wrap">
   <h1 class="h1">Your <span class="g">gallery.</span></h1>
-  <p class="lead" style="margin-top:12px">Everything you made, in one place. Your gallery is linked to your library code, so it also works on your other devices.</p>
-  <div class="filters" id="filters" role="group" aria-label="Filter by style"></div>
+  <p class="lead" style="margin-top:12px">Everything you made, sorted in folders.</p>
 </header>
 <main class="wrap" style="padding:0 max(3vw,16px) 80px">
-  <div class="grid" id="grid"></div>
-  <div class="empty" id="empty" hidden><h3>Nothing here yet</h3><p class="mute">Make your first drawing or illustration and it shows up here.</p><a class="btn" href="/make">Start making</a></div>
+  <section id="overview"><div class="folders" id="folders"></div></section>
+  <section id="inside" hidden>
+    <div class="crumb"><button class="pill" type="button" id="back">‹ All folders</button><h2 id="fTitle"></h2></div>
+    <div class="filters" id="filters" role="group" aria-label="Filter by style"></div>
+    <div class="grid" id="grid"></div>
+    <p class="mute" id="fEmpty" hidden>Empty folder. Add drawings from Export in Make.</p>
+  </section>
+  <div class="empty" id="empty" hidden><h3>Nothing here yet.</h3><a class="btn" href="/vector">Start making</a></div>
   <p class="mute" id="status" style="margin-top:18px">Loading…</p>
 </main>
-<dialog id="dlg"><button class="pill x" id="close" type="button">Close</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="mute" id="dMeta"></p><a class="btn" id="dDown" download>Download PNG</a><button class="btn ghost plain" id="dCmp" type="button">Show original photo</button><a class="btn ghost" id="dOpen">Open in tool</a><button class="pill" id="dDel" type="button" style="align-self:flex-start;margin-top:auto">Delete</button></div></div></dialog>
+<dialog id="dlg"><button class="pill x" id="close" type="button">Close</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="mute" id="dMeta"></p><a class="btn" id="dDown" download>Download PNG</a><button class="btn ghost plain" id="dCmp" type="button">Show photo</button><a class="btn ghost" id="dOpen">Open in Make</a><div><p class="mute" style="margin:6px 0 6px;font-size:14px">Folders</p><div class="chips" id="dFolders"></div></div><button class="pill" id="dDel" type="button" style="align-self:flex-start;margin-top:auto">Delete</button></div></div></dialog>
 <script src="/site.js"></script>
 <script>
 {
@@ -44,47 +71,110 @@ dialog::backdrop{background:rgba(29,29,27,.55)}
   const STYLE = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
   const kind = (m) => STYLE[m.mode] ? m.mode : m.from3d ? '3d' : 'vector';
   const NAMES = { all: 'All', vector: 'Vector', '3d': 'From 3D', gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
-  const url = (path, q = {}) => path + '?' + new URLSearchParams({ code: libCode(), ...q });
+  // tekeningen staan onder de bibliotheekcode, illustraties onder 'g' + code (zoals in Make)
+  const codeOf = (k) => (k === 'g' ? 'g' + libCode().slice(0, 47) : libCode());
+  const url = (path, q = {}, k = 'd') => path + '?' + new URLSearchParams({ code: codeOf(k), ...q });
   const hdr = () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; };
-  let items = [], filter = 'all', cur = null, urls = [];
+  const ref = (m) => m._k + ':' + m.sid;
+  let items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  function draw() {
-    const have = new Set(items.map(kind));
+  const thumb = (m) => url('/api/lib/blob', { id: m.sid, kind: 't' }, m._k);
+  const inFolder = (f) => items.filter((m) => f.items.includes(ref(m)));
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function saveFolders() { try { await window.folders.save(folders); } catch (e) { $('status').textContent = e.message; } }
+
+  function tile(f, list) {
+    const el = document.createElement('div'); el.className = 'fold';
+    const cov = list.slice(0, 4).map((m) => `<img loading="lazy" alt="" src="${thumb(m)}">`).join('');
+    el.innerHTML = `<button class="open" type="button"><div class="cov${list.length === 1 ? ' one' : ''}">${cov}</div><div class="nm"><b>${esc(f.name)}</b><em>${list.length} item${list.length === 1 ? '' : 's'}</em></div></button>`;
+    el.querySelector('.open').onclick = () => { open = f.id; filter = 'all'; draw(); };
+    if (f.id !== 'recent') {
+      const acts = document.createElement('div'); acts.className = 'acts';
+      acts.innerHTML = '<button type="button" data-a="ren">Rename</button><button type="button" data-a="del">Delete</button>';
+      acts.onclick = async (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.a === 'ren') return renameForm(el, f);
+        if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete folder?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Delete'; }, 3000); return; }
+        folders = folders.filter((x) => x !== f); draw(); saveFolders(); // alleen het mapje; de tekeningen blijven in Recent
+      };
+      el.append(acts);
+    }
+    return el;
+  }
+  function nameForm(host, value, onOk) {
+    host.innerHTML = `<form><label for="fname">Folder name</label><input id="fname" maxlength="60" autocomplete="off" value="${esc(value)}"><div><button class="btn plain" type="submit">Save</button><button class="pill" type="button">Cancel</button></div></form>`;
+    const form = host.querySelector('form'), inp = form.querySelector('input'); inp.focus(); inp.select();
+    form.onsubmit = (e) => { e.preventDefault(); const n = inp.value.trim(); if (n) onOk(n); };
+    form.querySelector('.pill').onclick = () => { adding = false; draw(); };
+  }
+  function renameForm(el, f) { el.querySelector('.acts')?.remove(); nameForm(el, f.name, (n) => { f.name = n; draw(); saveFolders(); }); }
+  function drawOverview() {
+    const box = $('folders'); box.innerHTML = '';
+    box.append(tile({ id: 'recent', name: 'Recent' }, items));
+    for (const f of folders) box.append(tile(f, inFolder(f)));
+    const add = document.createElement('div'); add.className = 'fold add';
+    if (adding) nameForm(add, '', (n) => { folders.push({ id: window.folders.newId(), name: n, items: [] }); adding = false; draw(); saveFolders(); });
+    else { add.innerHTML = '<button class="open" type="button" aria-label="New folder"><span class="plus">+</span><span>New folder</span></button>'; add.querySelector('.open').onclick = () => { adding = true; draw(); }; }
+    box.append(add);
+  }
+  function drawInside() {
+    const f = open === 'recent' ? { name: 'Recent' } : folders.find((x) => x.id === open);
+    if (!f) { open = null; return draw(); }
+    const all = open === 'recent' ? items : inFolder(f);
+    $('fTitle').textContent = f.name;
+    const have = new Set(all.map(kind));
     $('filters').innerHTML = Object.entries(NAMES).filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="pill" type="button" data-k="${k}" aria-pressed="${k === filter}">${n}</button>`).join('');
-    const list = items.filter((m) => filter === 'all' || kind(m) === filter);
+    const list = all.filter((m) => filter === 'all' || kind(m) === filter);
     $('grid').innerHTML = '';
     for (const m of list) {
       const b = document.createElement('button'); b.className = 'it'; b.type = 'button';
       b.innerHTML = '<img loading="lazy" alt=""><span><b></b><em></em></span>';
-      b.querySelector('img').src = url('/api/lib/blob', { id: m.sid, kind: 't' });
+      b.querySelector('img').src = thumb(m);
       b.querySelector('b').textContent = m.name; b.querySelector('em').textContent = NAMES[kind(m)];
-      b.onclick = () => open(m); $('grid').append(b);
+      b.onclick = () => show(m); $('grid').append(b);
     }
-    $('empty').hidden = items.length > 0;
+    $('fEmpty').hidden = all.length > 0;
+  }
+  function draw() {
+    $('overview').hidden = open !== null; $('inside').hidden = open === null;
+    if (open === null) drawOverview(); else drawInside();
+    $('empty').hidden = items.length > 0 || open !== null;
     $('status').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : '';
   }
+  $('back').onclick = () => { open = null; draw(); };
   $('filters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; draw(); };
-  async function blobUrl(m, k) { const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: k }), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
-  async function open(m) {
+  async function blobUrl(m, k) { const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
+  function chips() {
+    $('dFolders').innerHTML = folders.length ? folders.map((f) => `<button class="pill" type="button" data-f="${f.id}" aria-pressed="${f.items.includes(ref(cur))}">${esc(f.name)}</button>`).join('') : '<span class="mute" style="font-size:14px">No folders yet.</span>';
+  }
+  $('dFolders').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return; const f = folders.find((x) => x.id === b.dataset.f), r = ref(cur);
+    f.items = f.items.includes(r) ? f.items.filter((x) => x !== r) : [...f.items, r]; chips(); draw(); saveFolders();
+  };
+  async function show(m) {
     cur = m; $('dName').textContent = m.name; $('dMeta').textContent = NAMES[kind(m)] + ' · ' + fmt(m.date);
-    $('big').src = url('/api/lib/blob', { id: m.sid, kind: 't' }); $('dCmp').textContent = 'Show original photo'; $('dCmp').dataset.on = '';
-    $('dOpen').href = STYLE[m.mode] ? '/gouache?style=' + m.mode : '/vector';
-    $('dlg').showModal();
+    $('big').src = thumb(m); $('dCmp').textContent = 'Show photo'; $('dCmp').dataset.on = '';
+    $('dOpen').href = '/vector?mode=' + (STYLE[m.mode] ? m.mode : 'vector');
+    chips(); $('dlg').showModal();
     try { const u = await blobUrl(m, 'a'); if (cur === m) { $('big').src = u; $('dDown').href = u; $('dDown').download = m.name + '-' + kind(m) + '.png'; } } catch {}
   }
   $('dCmp').onclick = async () => {
-    const on = !$('dCmp').dataset.on; $('dCmp').dataset.on = on ? '1' : ''; $('dCmp').textContent = on ? 'Show result' : 'Show original photo';
+    const on = !$('dCmp').dataset.on; $('dCmp').dataset.on = on ? '1' : ''; $('dCmp').textContent = on ? 'Show result' : 'Show photo';
     try { $('big').src = await blobUrl(cur, on ? 'p' : 'a'); } catch {}
   };
   $('close').onclick = () => $('dlg').close();
   $('dlg').addEventListener('close', () => { urls.forEach(URL.revokeObjectURL); urls = []; });
   $('dDel').onclick = async () => {
     if ($('dDel').dataset.sure !== '1') { $('dDel').dataset.sure = '1'; $('dDel').textContent = 'Click again to delete'; setTimeout(() => { $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; }, 3000); return; }
-    await fetch(url('/api/lib/item', { id: cur.sid }), { method: 'DELETE', headers: hdr() }).catch(() => {});
+    await fetch(url('/api/lib/item', { id: cur.sid }, cur._k), { method: 'DELETE', headers: hdr() }).catch(() => {});
+    const r = ref(cur); let changed = false; for (const f of folders) if (f.items.includes(r)) { f.items = f.items.filter((x) => x !== r); changed = true; }
+    if (changed) saveFolders();
     items = items.filter((m) => m !== cur); $('dlg').close(); $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; draw();
   };
-  fetch(url('/api/lib'), { headers: hdr() }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => { items = (d.items || []).sort((a, b) => b.date - a.date); draw(); })
-    .catch(() => { $('status').textContent = 'Could not load your gallery right now. Try again later.'; $('empty').hidden = false; });
+  const list = (k) => fetch(url('/api/lib', {}, k), { headers: hdr() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (d.items || []).map((m) => ({ ...m, _k: k })));
+  Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => [])])
+    .then(([a, b, f]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; draw(); })
+    .catch(() => { $('status').textContent = 'Gallery not reachable. Try again later.'; $('empty').hidden = false; });
 }
 </script>
 </body>

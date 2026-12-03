@@ -243,6 +243,19 @@ async function lib(request, env, url) {
     do { const r = await env.LIB.list({ prefix: p + 'm:', cursor }); for (const k of r.keys) if (k.metadata) items.push(k.metadata); cursor = r.list_complete ? null : r.cursor; } while (cursor);
     return json({ items });
   }
+  // Mapjes (Gallery en Make): één lijst per bibliotheekcode. Items: 'd:<id>' tekening, 'g:<id>' illustratie.
+  if (url.pathname === '/api/lib/folders') {
+    if (request.method === 'GET') return json(JSON.parse((await env.LIB.get(p + 'folders')) || '{"folders":[]}'));
+    if (request.method === 'PUT') {
+      const body = await request.text(); if (body.length > 200000) throw err(413, 'Too many folders.');
+      let d; try { d = JSON.parse(body); } catch { throw err(400, 'Invalid data.'); }
+      const ok = Array.isArray(d?.folders) && d.folders.length <= 200 && d.folders.every((f) => f && /^[a-z0-9]{4,24}$/.test(f.id) && typeof f.name === 'string' && f.name.trim().length >= 1 && f.name.length <= 60
+        && Array.isArray(f.items) && f.items.length <= 2000 && f.items.every((s) => typeof s === 'string' && /^[dg]:[a-z0-9-]{6,48}$/.test(s)));
+      if (!ok) throw err(400, 'Invalid data.');
+      await env.LIB.put(p + 'folders', JSON.stringify({ folders: d.folders.map(({ id, name, items }) => ({ id, name: name.trim(), items: [...new Set(items)] })) }));
+      return json({ ok: true });
+    }
+  }
   if (!LIB_ID.test(id)) throw err(400, 'Invalid drawing.');
   if (url.pathname === '/api/lib/blob' && request.method === 'GET') {
     const kind = url.searchParams.get('kind');

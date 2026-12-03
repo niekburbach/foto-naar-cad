@@ -345,6 +345,13 @@ window.snap3d = async () => whiteKeyPng(await v3d.snapshot(1536, false));
 window.leave3d = () => setView(st.ai ? 'cmp' : 'photo');
 window.appFile = () => st.file;
 window.show3d = () => (st.has3d ? setView('3d') : make3d(null, true));
+// Export-stap: verwijzing naar de huidige tekening in de bibliotheek (voor mapjes), eerst uploaden als dat nog niet gebeurd is.
+window.currentRef = async () => {
+  if (!st.activeId) return null;
+  let it = await store('readonly', (s) => s.get(st.activeId)).catch(() => null);
+  if (it && !it.sid) { await syncLibrary().catch(() => {}); it = await store('readonly', (s) => s.get(st.activeId)).catch(() => null); }
+  return it?.sid ? 'd:' + it.sid : null;
+};
 window.download3d = (kind) => {
   if (kind !== 'glb') return rhinoExport(kind);
   const g = glbMem.get(st.glbKey); if (!g) return msg('There is no 3D model to download yet.', true);

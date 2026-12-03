@@ -152,6 +152,13 @@ body.view3d .gen #msg.bad{display:inline-block!important} /* keuze Niek: resulta
 .k:hover:not(:disabled){border-color:var(--ink)}
 .k:disabled{opacity:.45;cursor:default}
 .another{margin-top:auto;align-self:stretch;text-align:center}
+.fadd #addFolder{width:100%;text-align:center}
+.fmenu{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px;border-radius:16px;background:rgba(255,253,247,.94);box-shadow:0 18px 40px -18px rgba(29,29,27,.5)}
+.fmenu[hidden]{display:none}
+.fmenu button{display:flex;justify-content:space-between;align-items:center;border:0;border-radius:10px;background:none;padding:8px 10px;font:500 15px/1.2 Outfit,system-ui,sans-serif;color:var(--ink);cursor:pointer;text-align:left}
+.fmenu button:hover,.fmenu button:focus-visible{background:rgba(29,29,27,.07);outline:none}
+.fmenu button[aria-checked=true]::after{content:'✓';color:var(--g1);font-weight:600}
+.fmenu form{display:flex;gap:6px;padding:4px}.fmenu form input{flex:1;padding:7px 9px;font-size:14px}
 .gen[data-mode=style] .exp-app,.gen:not([data-mode=style]) .exp-style,.gen[data-exp="3d"] .exp-app,.gen[data-exp="3d"] .exp-style,.gen:not([data-exp="3d"]) .exp-3d{display:none!important}
 body.view3d #go{background:none;color:var(--ink)}
 body.view3d #go::after{background:rgba(29,29,27,.1)}
@@ -275,6 +282,11 @@ body.view3d .tools3d{display:flex!important}
       <div class="exp-style" style="display:flex;flex-direction:column;gap:10px">
         <div class="fmt"><div><b>PNG</b><span>Transparent background, for boards</span></div><button type="button" class="k dark" id="g-dl" disabled>Download</button></div>
       </div>
+      <div class="fadd">
+        <button type="button" class="k" id="addFolder" aria-haspopup="menu" aria-expanded="false" aria-controls="fmenu">Add to folder ▾</button>
+        <div class="fmenu" id="fmenu" role="menu" aria-label="Folders" hidden></div>
+        <p class="mute" id="fmsg" style="font-size:13px;margin:6px 0 0" role="status"></p>
+      </div>
       <button type="button" class="k another" id="another">＋ Make another</button>
     </aside>
   </div>
@@ -302,8 +314,8 @@ body.view3d .tools3d{display:flex!important}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=12"></script>
-<script type="module" src="gouache.js?v=11"></script>
-<script type="module" src="generator.js?v=11"></script>
+<script type="module" src="app.js?v=13"></script>
+<script type="module" src="gouache.js?v=13"></script>
+<script type="module" src="generator.js?v=13"></script>
 </body>
 </html>

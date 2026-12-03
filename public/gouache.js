@@ -79,6 +79,7 @@ function fit(img, max) { // canvas met de afbeelding, langste zijde hoogstens ma
 }
 async function saveLib(blob, date = Date.now()) {
   const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), fd = new FormData();
+  lastSid = id;
   fd.append('meta', JSON.stringify({ date, name, mode: made }));
   fd.append('a', blob, 'a.png');
   fd.append('p', await toBlob(fit(src, 2048), 'image/webp', 0.9), 'p.webp'); // WebP houdt doorzichtigheid
@@ -123,7 +124,7 @@ async function openLib(m) {
   $('busy').hidden = false;
   try {
     const [p, a] = await Promise.all([libBlob(m, 'p'), libBlob(m, 'a')]);
-    name = m.name; $('fileLbl').textContent = m.name;
+    name = m.name; $('fileLbl').textContent = m.name; lastSid = m.sid;
     setSource(await createImageBitmap(p));
     await showResult(a, m.mode);
     say('Saved illustration opened (' + styleName(m.mode) + ').');
@@ -180,6 +181,8 @@ function saveFile(blob, file) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+let lastSid = null; // laatst bewaarde of geopende illustratie, voor 'Add to folder'
+window.gouacheRef = () => (lastSid ? 'g:' + lastSid : null);
 window.gouacheStyle = (s) => { style = s; };
 // Foto van buiten (stand van het 3D-model, of de foto die app.js al heeft), zonder te schilderen
 window.gouacheSource = async (blob, n) => { if (n) name = n; setSource(await createImageBitmap(blob)); };

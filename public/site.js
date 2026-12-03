@@ -54,6 +54,17 @@ ${name ? `<a class="snav-me" href="/profile"><b></b><span></span></a>` : `<a cla
     document.body.append(f);
   }
 })();
+// Mapjes (Gallery en Make): op de server bij de bibliotheekcode, dus ook op je andere apparaten.
+window.folders = {
+  url: () => '/api/lib/folders?' + new URLSearchParams({ code: window.libCode() }),
+  hdr: () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; },
+  async load() { const r = await fetch(this.url(), { headers: this.hdr() }); if (!r.ok) throw new Error('Folders could not be loaded (' + r.status + ').'); return (await r.json()).folders || []; },
+  async save(list) {
+    const r = await fetch(this.url(), { method: 'PUT', headers: { ...this.hdr(), 'Content-Type': 'application/json' }, body: JSON.stringify({ folders: list }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Saving folders failed (' + r.status + ').');
+  },
+  newId: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+};
 // Bibliotheekcode: dezelfde als in de tools (localStorage 'libcode').
 window.libCode = () => {
   let c = ''; try { c = localStorage.getItem('libcode') || ''; } catch {}

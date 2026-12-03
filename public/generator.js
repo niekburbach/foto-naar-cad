@@ -110,6 +110,36 @@ const check3d = async () => { has3d = !!(await window.has3d?.().catch(() => fals
 // opnieuw beginnen met dezelfde keuze: de pagina schoon laden is het simpelst en zeker
 const restart = () => { location.href = location.pathname + '?mode=' + mode; };
 $('clear').onclick = restart;
+// "Add to folder" in Export: eigen mapjes (op de server bij je bibliotheekcode) aan/uit, of een nieuw mapje
+const fm = $('fmenu'), fb = $('addFolder'); let fl = null;
+const refNow = async () => (engine() === 'style' ? window.gouacheRef?.() : await window.currentRef?.());
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function drawFolders() {
+  const r = await refNow();
+  if (!r) { fm.innerHTML = '<p class="mute" style="margin:6px 8px;font-size:14px">Not saved yet. Try again in a moment.</p>'; return; }
+  fm.innerHTML = fl.map((f) => `<button type="button" role="menuitemcheckbox" data-f="${f.id}" aria-checked="${f.items.includes(r)}">${esc(f.name)}</button>`).join('') + '<button type="button" role="menuitem" data-new="1">＋ New folder</button>';
+  fm.dataset.ref = r;
+}
+fb.onclick = async () => {
+  const on = fm.hidden; fm.hidden = !on; fb.setAttribute('aria-expanded', String(on)); $('fmsg').textContent = '';
+  if (!on) return;
+  fm.innerHTML = '<p class="mute" style="margin:6px 8px;font-size:14px">Loading…</p>';
+  try { fl = await window.folders.load(); await drawFolders(); } catch (e) { fm.innerHTML = '<p class="mute" style="margin:6px 8px;font-size:14px">' + esc(e.message) + '</p>'; }
+};
+fm.onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return; const r = fm.dataset.ref;
+  if (b.dataset.new) {
+    fm.insertAdjacentHTML('beforeend', '<form><input maxlength="60" placeholder="Folder name" aria-label="Folder name" autocomplete="off"><button class="k dark" type="submit">Add</button></form>');
+    b.remove(); const form = fm.querySelector('form'); form.querySelector('input').focus();
+    form.onsubmit = async (ev) => { ev.preventDefault(); const n = form.querySelector('input').value.trim(); if (!n) return; fl.push({ id: window.folders.newId(), name: n, items: [r] }); await saveF('Added to ' + n + '.'); };
+    return;
+  }
+  if (!b.dataset.f) return;
+  const f = fl.find((x) => x.id === b.dataset.f); const has = f.items.includes(r);
+  f.items = has ? f.items.filter((x) => x !== r) : [...f.items, r];
+  await saveF((has ? 'Removed from ' : 'Added to ') + f.name + '.');
+};
+async function saveF(t) { try { await window.folders.save(fl); $('fmsg').textContent = t; await drawFolders(); } catch (e) { $('fmsg').textContent = e.message; } }
 $('another').onclick = restart;
 
 addEventListener('gen:photo', () => { gen.setAttribute('data-photo', ''); hasResult = false; has3d = false; if (step !== 2) go(2); else render(); check3d(); });
