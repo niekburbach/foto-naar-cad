@@ -1,7 +1,6 @@
 /* Gedeelde stijl voor de twee maakpagina's (/vector en /gouache), bovenop site.css. */
 .tool{max-width:1420px;margin:0 auto;padding:clamp(18px,2.6vw,36px) max(3vw,16px) clamp(40px,5vw,72px)}
 .thead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 40px;margin-bottom:clamp(18px,2.4vw,30px)}
-.thead h1{font-size:clamp(40px,5.2vw,76px);letter-spacing:-.045em;line-height:.92;font-weight:500}
 .thead h1 .g{color:var(--g1)}.thead h1 .o{color:var(--or)}
 .thead .lead{margin-top:12px;font-size:clamp(16px,1.25vw,18px)}
 @media(max-width:900px){.thead{grid-template-columns:1fr}}
@@ -47,8 +46,7 @@
 .drop b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drop span{font-size:13px;color:var(--mute)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
-.go{width:100%;justify-content:center;gap:12px;padding:15px 22px;font-size:17px;border-radius:14px;background:var(--g1);color:var(--bg)}
-.go::after{content:none}
+.go{width:100%;justify-content:space-between;padding:15px 20px;font-size:17px}
 .go small{font-weight:400;opacity:.8;font-size:14px}
 #msg{font-size:14px;margin:10px 0 0;min-height:1.5em;color:var(--mute)}
 #msg.bad{color:#b3261e}
