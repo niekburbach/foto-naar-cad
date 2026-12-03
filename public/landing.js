@@ -200,7 +200,7 @@ function drawScene(W, H, halfV, zs, t) {
 function frame() {
   const W = stage.clientWidth, H = stage.clientHeight, narrow = W < 640;
   const tot = scroller.offsetHeight - H, q = cl(-scroller.getBoundingClientRect().top / Math.max(1, tot));
-  const p = q * 1.15; // de oude reeks loopt tot p = 1, daarna is er ruimte om uit te zoomen
+  const p = q * 1.09; // de oude reeks loopt tot p = 1, daarna uitzoomen en de scène; meteen daarna verder scrollen (keuze Niek)
   $('hint').style.opacity = 1 - seg(p, 0.005, 0.03);
   if (p > 0.25 && !loading) load3d();
 
@@ -283,7 +283,7 @@ function frame() {
   // De beelden zijn gemaakt van een render met precies deze camera, dus ze liggen exact op het 3D-model:
   // in het beeld (704x840) staat het midden van het model op (361.8, 383.2), en 1 R = 590.3 px.
   const fo = seg(p, 0.875, 0.895), fl = seg(p, 0.9, 0.98) * (FLIP.length - 1);
-  const zoom = ease(seg(p, 1.0, 1.08)), zs = lerp(1, 0.55, zoom); // uitzoomen aan het eind
+  const zoom = ease(seg(p, 1.0, 1.06)), zs = lerp(1, 0.55, zoom); // uitzoomen aan het eind
   const halfV = (1.25 / Math.min(1, (W / H) * 1.3)), k = (H / (2 * halfV)) / 590.3 * zs;
   flip.style.width = 704 * k + 'px'; flip.style.height = 840 * k + 'px';
   const dy = zoom * H * 0.06; // scène iets lager, onder de tekst
@@ -295,7 +295,7 @@ function frame() {
   cv.style.opacity = a3 * (1 - fo);
   if (three && a3 > 0) draw3d(az, el, fov, iso, W, H);
   tailSvg.style.top = -H + 'px'; tailSvg.style.height = H * 1.6 + 'px'; // zelfde coördinaten als het podium, één scherm hoger
-  drawScene(W, H + 2 * dy, halfV * (1 + 2 * dy / H), zs, seg(p, 1.02, 1.14)); // midden dy lager, zelfde schaal
+  drawScene(W, H + 2 * dy, halfV * (1 + 2 * dy / H), zs, seg(p, 1.02, 1.085)); // midden dy lager, zelfde schaal
   if (tailEnd) $('tail').style.height = Math.max(0, tailEnd - H + 40) + 'px'; // vervolg-vlak eindigt net onder de laatste rij
 }
 let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
