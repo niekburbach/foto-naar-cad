@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700\&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
 <title>Gallery · Foto naar lijnen</title>
 <style>
 .filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .it{position:relative;border-radius:14px;overflow:hidden;background:var(--card);border:0;cursor:pointer;padding:0;font:inherit;text-align:left;color:var(--ink)}
-.it img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#efe3c2 0 25%,#f7efd8 0 50%) 0 0/18px 18px}
+.it img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--card2)}
 .it span{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}
 .it span em{font-style:normal;color:var(--mute);white-space:nowrap}
 .empty{padding:40px 0}
@@ -26,7 +26,7 @@
 .fold .nm b{font-size:18px;font-weight:500;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fold .nm em{font-style:normal;color:var(--mute);font-size:14px;white-space:nowrap}
 .fold .acts{position:absolute;right:8px;top:8px;display:flex;gap:4px}
-.fold .acts button{border:0;border-radius:999px;background:rgba(255,253,247,.92);padding:5px 10px;font:500 13px Outfit,system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+.fold .acts button{border:0;border-radius:999px;background:rgba(255,253,247,.92);padding:6px 12px;box-shadow:0 4px 12px -6px rgba(29,29,27,.4);font:500 13px Outfit,system-ui,sans-serif;cursor:pointer;color:var(--ink)}
 .fold .acts button.sure{background:#b3261e;color:#fff}
 .fold.add{align-items:center;justify-content:center;border:2px dashed rgba(29,29,27,.25);background:none}
 .fold.add .open{align-items:center;justify-content:center;gap:6px}
@@ -37,14 +37,27 @@
 .crumb{display:flex;align-items:center;gap:12px;margin:24px 0 14px}
 .crumb h2{font-size:clamp(26px,3vw,38px)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-dialog{border:0;border-radius:18px;padding:0;max-width:min(980px,94vw);width:100%;background:var(--card);color:var(--ink)}
-dialog::backdrop{background:rgba(29,29,27,.55)}
-.dl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0}
-.dl .pic{position:relative;background:repeating-conic-gradient(#efe3c2 0 25%,#f7efd8 0 50%) 0 0/20px 20px;min-height:320px}
-.dl .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.dl .side{padding:22px;display:flex;flex-direction:column;gap:10px}
-.dl .x{position:absolute;right:10px;top:10px;z-index:2}
-@media(max-width:700px){.dl{grid-template-columns:1fr}}
+dialog,dialog button,dialog a{font-family:Outfit,system-ui,sans-serif}
+dialog{border:0;border-radius:24px;padding:0;max-width:min(1040px,94vw);width:100%;background:var(--bg);color:var(--ink);overflow:hidden;box-shadow:0 30px 80px -30px rgba(29,29,27,.6)}
+dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
+.dl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0;min-height:min(560px,80vh)}
+.dl .pic{position:relative;margin:12px;border-radius:18px;background:var(--card2);min-height:320px}
+.dl .pic img{position:absolute;inset:4%;width:92%;height:92%;object-fit:contain}
+.dl .side{padding:22px 22px 18px 10px;display:flex;flex-direction:column;gap:10px}
+.dl .side h3{font-size:clamp(26px,2.6vw,36px);font-weight:500;letter-spacing:-.03em;line-height:1;margin:6px 0 0}
+.dl .side .meta{margin:0 0 6px;color:var(--mute);font-size:15px}
+.k{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-radius:999px;padding:13px 20px;background:var(--card);color:var(--ink);font:500 16px/1.2 Outfit,system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.k:hover{background:#fff}.k.dark:hover{background:#000}
+.k.dark{background:var(--ink);color:var(--bg)}
+.k.dark::after,.k.go::after{content:'›';font-size:20px;line-height:.8}
+.fbox{background:var(--card);border-radius:16px;padding:12px 14px}
+.fbox p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.chips .pill{border:0;border-radius:999px;background:var(--bg);padding:7px 14px;font:500 14px Outfit,system-ui,sans-serif}
+.chips .pill[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips .pill[aria-pressed=true]::before{content:'✓ '}
+.del{align-self:flex-start;margin-top:auto;border:0;background:none;padding:6px 0;color:#b3261e;font:500 14px Outfit,system-ui,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#close{position:absolute;right:14px;top:14px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,253,247,.92);box-shadow:0 6px 16px -8px rgba(29,29,27,.45);font-size:20px;line-height:1;cursor:pointer;color:var(--ink)}
+@media(max-width:700px){.dl{grid-template-columns:1fr}.dl .side{padding:6px 18px 18px}}
 </style>
 </head>
 <body>
@@ -63,7 +76,7 @@ dialog::backdrop{background:rgba(29,29,27,.55)}
   <div class="empty" id="empty" hidden><h3>Nothing here yet.</h3><a class="btn" href="/vector">Start making</a></div>
   <p class="mute" id="status" style="margin-top:18px">Loading…</p>
 </main>
-<dialog id="dlg"><button class="pill x" id="close" type="button">Close</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="mute" id="dMeta"></p><a class="btn" id="dDown" download>Download PNG</a><button class="btn ghost plain" id="dCmp" type="button">Show photo</button><a class="btn ghost" id="dOpen">Open in Make</a><div><p class="mute" style="margin:6px 0 6px;font-size:14px">Folders</p><div class="chips" id="dFolders"></div></div><button class="pill" id="dDel" type="button" style="align-self:flex-start;margin-top:auto">Delete</button></div></div></dialog>
+<dialog id="dlg" aria-labelledby="dName"><button class="x" id="close" type="button" aria-label="Close">×</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="meta" id="dMeta"></p><a class="k dark" id="dDown" download>Download PNG</a><button class="k" id="dCmp" type="button">Show photo</button><a class="k go" id="dOpen">Open in Make</a><div class="fbox"><p>Folders</p><div class="chips" id="dFolders"></div></div><button class="del" id="dDel" type="button">Delete</button></div></div></dialog>
 <script src="/site.js"></script>
 <script>
 {
@@ -163,6 +176,7 @@ dialog::backdrop{background:rgba(29,29,27,.55)}
     try { $('big').src = await blobUrl(cur, on ? 'p' : 'a'); } catch {}
   };
   $('close').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) $('dlg').close(); }); // klik buiten de popup
   $('dlg').addEventListener('close', () => { urls.forEach(URL.revokeObjectURL); urls = []; });
   $('dDel').onclick = async () => {
     if ($('dDel').dataset.sure !== '1') { $('dDel').dataset.sure = '1'; $('dDel').textContent = 'Click again to delete'; setTimeout(() => { $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; }, 3000); return; }
