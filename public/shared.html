@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<title>Shared folder · Foto naar lijnen</title>
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:24px}
+.it{position:relative;border-radius:16px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.it img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--card2)}
+.it div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;font-size:14px}
+.it a{color:var(--ink);font-weight:500}
+.b3{display:inline-block;vertical-align:.15em;margin-left:6px;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px;font:600 11px/1.5 Outfit,system-ui,sans-serif;font-style:normal}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<header class="pagehead wrap">
+  <h1 class="h1"><span id="name">Shared</span> <span class="g">folder.</span></h1>
+  <div class="bar"><button class="btn" type="button" id="all" hidden>Download all</button><span class="mute" id="status">Loading…</span></div>
+</header>
+<main class="wrap" style="padding:0 max(3vw,16px) 80px"><div class="grid" id="grid"></div></main>
+<script src="/site.js"></script>
+<script>
+{
+  // Alleen-lezen weergave van een gedeeld mapje: bekijken en downloaden, niets bewerken.
+  const $ = (id) => document.getElementById(id), t = new URLSearchParams(location.search).get('t') || '';
+  const STYLE = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
+  const styleOf = (m) => STYLE[m.mode] || 'Vector';
+  const blob = (m, kind) => '/api/shared/blob?' + new URLSearchParams({ t, ref: m.ref, kind });
+  const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  let items = [];
+  fetch('/api/shared?' + new URLSearchParams({ t })).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }).then((d) => {
+    $('name').textContent = d.name; document.title = d.name + ' · Foto naar lijnen';
+    items = d.items.sort((a, b) => b.date - a.date);
+    $('status').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : 'Empty folder.';
+    $('all').hidden = !items.length;
+    for (const m of items) {
+      const el = document.createElement('div'); el.className = 'it';
+      el.innerHTML = '<img loading="lazy" alt=""><div><b></b><a download>Download</a></div>';
+      const img = el.querySelector('img'); img.src = blob(m, 't'); img.alt = styleOf(m); window.keyBeige(img);
+      el.querySelector('b').textContent = styleOf(m); if (m.from3d) el.querySelector('b').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>');
+      const a = el.querySelector('a'); a.href = blob(m, 'a'); a.download = styleOf(m).toLowerCase() + '-' + fmt(m.date).replace(/ /g, '-') + '.png';
+      $('grid').append(el);
+    }
+  }).catch((e) => { $('name').textContent = 'Shared'; $('status').textContent = e.message; });
+  $('all').onclick = async () => {
+    $('status').textContent = 'Preparing…';
+    const { zip } = await import('/zip.js'), used = {}, files = [];
+    for (const m of items) { const r = await fetch(blob(m, 'a')); if (!r.ok) continue; const b = styleOf(m).toLowerCase(), n = (used[b] = (used[b] || 0) + 1); files.push([b + '-' + n + '.png', new Uint8Array(await r.arrayBuffer())]); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = ($('name').textContent || 'folder').replace(/[^\w\- ]+/g, '_') + '.zip'; a.click();
+    $('status').textContent = 'Downloaded ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '.';
+  };
+}
+</script>
+</body>
+</html>

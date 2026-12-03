@@ -52,6 +52,13 @@ export default {
         return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
       }
     }
+    if (url.pathname.startsWith('/api/shared')) {
+      try {
+        return await shared(env, url);
+      } catch (e) {
+        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+      }
+    }
     if (url.pathname.startsWith('/api/lib')) {
       try {
         return await lib(request, env, url);
@@ -224,6 +231,34 @@ async function run(model, prompt, images, auth, opts) {
   return typeof o === 'string' ? o : o?.url;
 }
 
+// Gedeeld mapje bekijken (alleen-lezen, zonder bibliotheekcode): lijst en afbeeldingen (tekening en miniatuur, geen foto).
+async function shared(env, url) {
+  if (!env.LIB) throw err(503, 'The library is not switched on yet.');
+  const t = url.searchParams.get('t') || '';
+  if (!/^[a-z0-9]{24}$/.test(t)) throw err(404, 'This link does not work (any more).');
+  const s = JSON.parse((await env.LIB.get('share:' + t)) || 'null');
+  if (!s || !LIB_CODE.test(s.code)) throw err(404, 'This link does not work (any more).');
+  const libs = { d: s.code, g: ('g' + s.code).slice(0, 48) };
+  const list = async (k) => { const out = []; let cursor; do { const r = await env.LIB.list({ prefix: 'lib:' + libs[k] + ':m:', cursor }); for (const x of r.keys) if (x.metadata) out.push({ ...x.metadata, ref: k + ':' + x.metadata.sid }); cursor = r.list_complete ? null : r.cursor; } while (cursor); return out; };
+  let name = 'Recent', refs = null;
+  if (s.folder !== 'recent') {
+    const f = (JSON.parse((await env.LIB.get('lib:' + s.code + ':folders')) || '{"folders":[]}').folders || []).find((x) => x.id === s.folder);
+    if (!f) throw err(404, 'This folder no longer exists.');
+    name = f.name; refs = new Set(f.items);
+  }
+  const items = (await Promise.all([list('d'), list('g')])).flat().filter((m) => !refs || refs.has(m.ref));
+  if (url.pathname === '/api/shared') return json({ name, items: items.map(({ ref, mode, from3d, date }) => ({ ref, mode, from3d: !!from3d, date })) });
+  if (url.pathname === '/api/shared/blob') {
+    const ref = url.searchParams.get('ref') || '', kind = url.searchParams.get('kind');
+    if (!['a', 't'].includes(kind) || !items.some((m) => m.ref === ref)) throw err(404, 'Not found.');
+    const [k, id] = ref.split(':');
+    const { value, metadata } = await env.LIB.getWithMetadata('lib:' + libs[k] + ':' + kind + ':' + id, 'stream');
+    if (!value) throw err(404, 'Not found.');
+    return new Response(value, { headers: { 'Content-Type': metadata?.type || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600' } });
+  }
+  throw err(404, 'Unknown address.');
+}
+
 const err = (status, message) => Object.assign(new Error(message), { status });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -249,10 +284,28 @@ async function lib(request, env, url) {
     if (request.method === 'PUT') {
       const body = await request.text(); if (body.length > 200000) throw err(413, 'Too many folders.');
       let d; try { d = JSON.parse(body); } catch { throw err(400, 'Invalid data.'); }
-      const ok = Array.isArray(d?.folders) && d.folders.length <= 200 && d.folders.every((f) => f && /^[a-z0-9]{4,24}$/.test(f.id) && typeof f.name === 'string' && f.name.trim().length >= 1 && f.name.length <= 60
+      const ok = Array.isArray(d?.folders) && d.folders.length <= 200 && d.folders.every((f) => f && /^[a-z0-9]{4,24}$/.test(f.id) && typeof f.name === 'string' && f.name.trim().length >= 1 && f.name.length <= 60 && (f.pin === undefined || typeof f.pin === 'boolean')
         && Array.isArray(f.items) && f.items.length <= 2000 && f.items.every((s) => typeof s === 'string' && /^[dg]:[a-z0-9-]{6,48}$/.test(s)));
       if (!ok) throw err(400, 'Invalid data.');
-      await env.LIB.put(p + 'folders', JSON.stringify({ folders: d.folders.map(({ id, name, items }) => ({ id, name: name.trim(), items: [...new Set(items)] })) }));
+      await env.LIB.put(p + 'folders', JSON.stringify({ folders: d.folders.map(({ id, name, items, pin }) => ({ id, name: name.trim(), items: [...new Set(items)], ...(pin && { pin: true }) })) }));
+      return json({ ok: true });
+    }
+  }
+  // Delen: alleen-lezen link naar één mapje (of Recent). share:<token> = { code, folder }; lijst per bibliotheek in :shares.
+  if (url.pathname === '/api/lib/shares' && request.method === 'GET') return json(JSON.parse((await env.LIB.get(p + 'shares')) || '{}'));
+  if (url.pathname === '/api/lib/share') {
+    const folder = url.searchParams.get('folder') || '', shares = JSON.parse((await env.LIB.get(p + 'shares')) || '{}');
+    if (folder !== 'recent' && !/^[a-z0-9]{4,24}$/.test(folder)) throw err(400, 'Unknown folder.');
+    if (request.method === 'POST') {
+      if (!shares[folder]) {
+        const token = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+        await env.LIB.put('share:' + token, JSON.stringify({ code, folder })); shares[folder] = token;
+        await env.LIB.put(p + 'shares', JSON.stringify(shares));
+      }
+      return json({ token: shares[folder] });
+    }
+    if (request.method === 'DELETE') {
+      if (shares[folder]) { await env.LIB.delete('share:' + shares[folder]); delete shares[folder]; await env.LIB.put(p + 'shares', JSON.stringify(shares)); }
       return json({ ok: true });
     }
   }

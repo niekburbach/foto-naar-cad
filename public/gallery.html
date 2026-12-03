@@ -26,6 +26,20 @@
 .fold .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:10px 14px 12px}
 .fold .nm b{font-size:18px;font-weight:500;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fold .nm em{font-style:normal;color:var(--mute);font-size:14px;white-space:nowrap}
+.fold .more{position:absolute;right:8px;top:8px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,253,247,.92);box-shadow:0 4px 12px -6px rgba(29,29,27,.4);font:700 18px/1 Outfit,system-ui,sans-serif;letter-spacing:1px;color:var(--ink);cursor:pointer}
+.fold .more:hover{background:#fff}
+.fold .pinned{position:absolute;left:8px;top:8px;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
+.fold .shared{position:absolute;left:8px;top:8px;background:var(--g1);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
+.fold .pinned+.shared{left:62px}
+.fmenu{position:fixed;z-index:60;min-width:210px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:16px;background:rgba(255,253,247,.97);backdrop-filter:blur(10px);box-shadow:0 18px 40px -18px rgba(29,29,27,.5);font-family:Outfit,system-ui,sans-serif}
+.fmenu[hidden]{display:none}
+.fmenu button{border:0;border-radius:10px;background:none;padding:9px 12px;text-align:left;font:500 15px/1.2 Outfit,system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.fmenu button:hover,.fmenu button:focus-visible{background:rgba(29,29,27,.07);outline:none}
+.fmenu button.red{color:#b3261e}
+.fmenu hr{border:0;border-top:1px solid rgba(29,29,27,.1);margin:4px 6px}
+.fmenu .lbl{padding:6px 12px 2px;font-size:12px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font:500 15px Outfit,system-ui,sans-serif;box-shadow:0 10px 30px -12px rgba(29,29,27,.6)}
+.toast[hidden]{display:none}
 .fold .acts{position:absolute;right:8px;top:8px;display:flex;gap:4px}
 .fold .acts button{border:0;border-radius:999px;background:rgba(255,253,247,.92);padding:6px 12px;box-shadow:0 4px 12px -6px rgba(29,29,27,.4);font:500 13px Outfit,system-ui,sans-serif;cursor:pointer;color:var(--ink)}
 .fold .acts button.sure{background:#b3261e;color:#fff}
@@ -77,6 +91,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   <div class="empty" id="empty" hidden><h3>Nothing here yet.</h3><a class="btn" href="/vector">Start making</a></div>
   <p class="mute" id="status" style="margin-top:18px">Loading…</p>
 </main>
+<div class="fmenu" id="fmenu" role="menu" hidden></div><div class="toast" id="toast" role="status" hidden></div>
 <dialog id="dlg" aria-labelledby="dName"><button class="x" id="close" type="button" aria-label="Close">×</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="meta" id="dMeta"></p><a class="k dark" id="dDown" download>Download PNG</a><button class="k" id="dCmp" type="button">Show photo</button><a class="k go" id="dOpen">Open in Make</a><div class="fbox"><p>Folders</p><div class="chips" id="dFolders"></div></div><button class="del" id="dDel" type="button">Delete</button></div></div></dialog>
 <script src="/site.js"></script>
 <script>
@@ -91,7 +106,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   const url = (path, q = {}, k = 'd') => path + '?' + new URLSearchParams({ code: codeOf(k), ...q });
   const hdr = () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; };
   const ref = (m) => m._k + ':' + m.sid;
-  let items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
+  let shares = {}, items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const thumb = (m) => url('/api/lib/blob', { id: m.sid, kind: 't' }, m._k);
   const inFolder = (f) => items.filter((m) => f.items.includes(ref(m)));
@@ -104,17 +119,12 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     el.innerHTML = `<button class="open" type="button"><div class="cov${list.length === 1 ? ' one' : ''}">${cov}</div><div class="nm"><b>${esc(f.name)}</b><em>${list.length} item${list.length === 1 ? '' : 's'}</em></div></button>`;
     el.querySelector('.open').onclick = () => { open = f.id; filter = 'all'; draw(); };
     el.querySelectorAll('.cov img').forEach(window.keyBeige);
-    if (f.id !== 'recent') {
-      const acts = document.createElement('div'); acts.className = 'acts';
-      acts.innerHTML = '<button type="button" data-a="ren">Rename</button><button type="button" data-a="del">Delete</button>';
-      acts.onclick = async (e) => {
-        const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.a === 'ren') return renameForm(el, f);
-        if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete folder?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Delete'; }, 3000); return; }
-        folders = folders.filter((x) => x !== f); draw(); saveFolders(); // alleen het mapje; de tekeningen blijven in Recent
-      };
-      el.append(acts);
-    }
+    if (f.pin) el.insertAdjacentHTML('beforeend', '<i class="pinned">Pinned</i>');
+    if (shares[f.id]) el.insertAdjacentHTML('beforeend', '<i class="shared">Shared</i>');
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'more'; more.textContent = '⋯';
+    more.setAttribute('aria-label', 'Options for ' + f.name); more.setAttribute('aria-haspopup', 'menu');
+    more.onclick = (e) => { e.stopPropagation(); menuFor(f, list, el, more); };
+    el.append(more);
     return el;
   }
   function nameForm(host, value, onOk) {
@@ -123,11 +133,11 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     form.onsubmit = (e) => { e.preventDefault(); const n = inp.value.trim(); if (n) onOk(n); };
     form.querySelector('.pill').onclick = () => { adding = false; draw(); };
   }
-  function renameForm(el, f) { el.querySelector('.acts')?.remove(); nameForm(el, f.name, (n) => { f.name = n; draw(); saveFolders(); }); }
+  function renameForm(el, f) { el.querySelector('.more')?.remove(); nameForm(el, f.name, (n) => { f.name = n; draw(); saveFolders(); }); }
   function drawOverview() {
     const box = $('folders'); box.innerHTML = '';
     box.append(tile({ id: 'recent', name: 'Recent' }, items));
-    for (const f of folders) box.append(tile(f, inFolder(f)));
+    for (const f of [...folders].sort((a, b) => !!b.pin - !!a.pin)) box.append(tile(f, inFolder(f))); // vastgezet direct na Recent
     const add = document.createElement('div'); add.className = 'fold add';
     if (adding) nameForm(add, '', (n) => { folders.push({ id: window.folders.newId(), name: n, items: [] }); adding = false; draw(); saveFolders(); });
     else { add.innerHTML = '<button class="open" type="button" aria-label="New folder"><span class="plus">+</span><span>New folder</span></button>'; add.querySelector('.open').onclick = () => { adding = true; draw(); }; }
@@ -161,6 +171,76 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     $('status').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : '';
   }
   $('back').onclick = () => { open = null; draw(); };
+  // ---- ⋯-menu per mapje ----
+  const fmenu = $('fmenu'); let menuBtn = null;
+  const toast = (t) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').hidden = true; }, 2600); };
+  const closeMenu = () => { fmenu.hidden = true; menuBtn?.setAttribute('aria-expanded', 'false'); };
+  const libq = (q) => '?' + new URLSearchParams({ code: libCode(), ...q });
+  function place(btn) { const r = btn.getBoundingClientRect(); fmenu.style.top = Math.min(innerHeight - fmenu.offsetHeight - 8, r.bottom + 6) + 'px'; fmenu.style.left = Math.max(8, r.right - fmenu.offsetWidth) + 'px'; }
+  function showMenu(html, btn) { fmenu.innerHTML = html; fmenu.hidden = false; place(btn); fmenu.querySelector('button')?.focus(); }
+  function menuFor(f, list, el, btn) {
+    menuBtn = btn; btn.setAttribute('aria-expanded', 'true');
+    const recent = f.id === 'recent', sh = shares[f.id];
+    const opts = [
+      !recent && ['ren', 'Rename'],
+      sh ? ['copy', 'Copy share link'] : ['share', 'Share (view-only link)'],
+      sh && ['unshare', 'Stop sharing'],
+      ['zip', 'Download all (.zip)'],
+      !recent && folders.length > 1 && ['comb', 'Combine with…'],
+      !recent && ['dup', 'Duplicate'],
+      !recent && ['pin', f.pin ? 'Unpin' : 'Pin to top'],
+      !recent && ['hr'],
+      !recent && ['del', 'Delete folder', 'red'],
+    ].filter(Boolean);
+    showMenu(opts.map(([a, t, c]) => (a === 'hr' ? '<hr>' : `<button type="button" role="menuitem" data-a="${a}" class="${c || ''}">${t}</button>`)).join(''), btn);
+    fmenu.onclick = async (e) => {
+      const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
+      if (a === 'ren') { closeMenu(); return renameForm(el, f); }
+      if (a === 'share' || a === 'copy') {
+        try {
+          if (!sh) { const r = await fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'POST', headers: hdr() }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); shares[f.id] = j.token; }
+          const link = location.origin + '/shared?t=' + shares[f.id];
+          await navigator.clipboard?.writeText(link).catch(() => {}); closeMenu(); draw(); toast('Link copied. Anyone with it can view and download.');
+        } catch (err) { closeMenu(); toast('Sharing failed: ' + err.message); }
+        return;
+      }
+      if (a === 'unshare') { await fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; closeMenu(); draw(); return toast('Link stopped working.'); }
+      if (a === 'zip') { closeMenu(); return downloadAll(f.name, list); }
+      if (a === 'dup') { folders.push({ id: window.folders.newId(), name: (f.name + ' copy').slice(0, 60), items: [...f.items] }); closeMenu(); draw(); saveFolders(); return toast('Folder duplicated.'); }
+      if (a === 'pin') { f.pin = !f.pin; closeMenu(); draw(); return saveFolders(); }
+      if (a === 'comb') return showMenu('<p class="lbl">Move everything into…</p>' + folders.filter((x) => x !== f).map((x) => `<button type="button" role="menuitem" data-to="${x.id}">${esc(x.name)}</button>`).join(''), btn);
+      if (b.dataset.to) {
+        const to = folders.find((x) => x.id === b.dataset.to);
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Move ' + f.items.length + ' into ' + to.name + '? Click again'; return; }
+        to.items = [...new Set([...to.items, ...f.items])]; folders = folders.filter((x) => x !== f);
+        if (shares[f.id]) { fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
+        closeMenu(); draw(); saveFolders(); return toast('Combined into ' + to.name + '.');
+      }
+      if (a === 'del') {
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete folder? Click again'; return; }
+        folders = folders.filter((x) => x !== f); closeMenu(); draw(); saveFolders(); // alleen het mapje; de tekeningen blijven in Recent
+        if (shares[f.id]) { fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
+        return toast('Folder deleted. Drawings stay in Recent.');
+      }
+    };
+  }
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fmenu.hidden) { closeMenu(); menuBtn?.focus(); } });
+  addEventListener('pointerdown', (e) => { if (!fmenu.hidden && !fmenu.contains(e.target) && !e.target.closest('.more')) closeMenu(); });
+  addEventListener('scroll', () => { if (!fmenu.hidden) closeMenu(); }, { passive: true });
+  async function downloadAll(name, list) {
+    if (!list.length) return toast('This folder is empty.');
+    toast('Preparing ' + list.length + ' file' + (list.length === 1 ? '' : 's') + '…');
+    try {
+      const { zip } = await import('/zip.js'), used = {}, files = [];
+      for (const m of list) {
+        const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: 'a' }, m._k), { headers: hdr() }); if (!r.ok) continue;
+        const base = styleOf(m).toLowerCase() + (m.from3d ? '-3d' : ''), n = (used[base] = (used[base] || 0) + 1);
+        files.push([base + '-' + n + '.png', new Uint8Array(await r.arrayBuffer())]);
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = name.replace(/[^\w\- ]+/g, '_') + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Downloaded ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '.');
+    } catch (e) { toast('Download failed: ' + e.message); }
+  }
   $('filters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; draw(); };
   async function blobUrl(m, k) { const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
   function chips() {
@@ -192,8 +272,9 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     items = items.filter((m) => m !== cur); $('dlg').close(); $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; draw();
   };
   const list = (k) => fetch(url('/api/lib', {}, k), { headers: hdr() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (d.items || []).map((m) => ({ ...m, _k: k })));
-  Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => [])])
-    .then(([a, b, f]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; draw(); })
+  const loadShares = () => fetch('/api/lib/shares?' + new URLSearchParams({ code: libCode() }), { headers: hdr() }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => []), loadShares()])
+    .then(([a, b, f, s]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; shares = s || {}; draw(); })
     .catch(() => { $('status').textContent = 'Gallery not reachable. Try again later.'; $('empty').hidden = false; });
 }
 </script>
