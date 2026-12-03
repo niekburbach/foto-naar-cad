@@ -30,6 +30,9 @@ p{margin:0 0 12px}
 .plan.hot{background:var(--g1);color:#f5ecd2;border-color:var(--g1)}
 .plan.hot .mute{color:#d9e2c4}
 .plan .price{white-space:nowrap;font-size:clamp(38px,3.6vw,52px);font-weight:500;letter-spacing:-.04em;line-height:1}
+.plan .sub{font-size:15px;margin-top:-2px}
+.plan.hot .sub{color:#d9e2c4}
+.plan .save{align-self:flex-start;font-size:13px;font-weight:500;background:var(--or);color:#1d1d1b;border-radius:7px;padding:3px 8px}
 .plan .price small{font-size:16px;letter-spacing:0;font-weight:400}
 .plan ul{margin:10px 0 22px;padding-left:18px;font-size:16px}
 .plan .btn{margin-top:auto;align-self:flex-start}

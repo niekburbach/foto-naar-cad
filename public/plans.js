@@ -1,10 +1,37 @@
-// Abonnementen (keuze Niek 1 december 2026). Betalen werkt nog niet: knoppen tonen "Coming soon".
+// Verdienmodel (keuze Niek 3 december 2026): los kopen per €5, maand- en jaarabonnement.
+// Betalen werkt nog niet: knoppen tonen "Coming soon".
+// Korting is ten opzichte van los kopen (€0,25 per token, incl. btw).
+const PAYG = 0.25;
 window.PLANS = [
-  { n: 'Free', p: '€0', per: 'once', t: 3, f: ['3 tokens when you sign up', 'Vector and illustrations', 'Your own gallery'] },
-  { n: 'Basis', p: '€4,99', per: '/ month', t: 20, f: ['20 tokens every month', 'All styles and 3D', 'DXF, SVG and PNG export'] },
-  { n: 'Pro', p: '€9,99', per: '/ month', t: 60, f: ['60 tokens every month', 'All styles and 3D', 'Sell your own packs'], hot: true },
-  { n: 'Bureau', p: '€24,99', per: '/ month', t: 150, f: ['150 tokens every month', '3 users', 'Shared gallery'] },
+  { n: 'Free', free: true, t: 3, f: ['3 tokens when you sign up', 'Vector and illustrations', 'Your own gallery'] },
+  { n: 'Basis', m: 6.99, y: 69.99, t: 35, f: ['35 tokens every month', 'All styles and 3D', 'DXF, SVG and PNG export'] },
+  { n: 'Pro', m: 12.99, y: 129.99, t: 80, f: ['80 tokens every month', 'All styles and 3D', 'Sell your own packs'], hot: true },
+  { n: 'Studio', m: 39.99, y: 399.99, t: 300, vat: false, f: ['300 tokens every month, shared', 'Up to 5 users', 'Shared gallery', 'Invoice in your company name'] },
 ];
-window.renderPlans = (el) => {
-  el.innerHTML = window.PLANS.map((x) => `<div class="card plan${x.hot ? ' hot' : ''}"><b>${x.n}</b><div class="price">${x.p} <small>${x.per}</small></div><ul>${x.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">${x.n === 'Free' ? 'Start free' : 'Choose ' + x.n}</a></div>`).join('');
+const eur = (v) => '€' + v.toFixed(2).replace('.', ',');
+const off = (perMonthInclVat, t) => Math.round((1 - perMonthInclVat / t / PAYG) * 100);
+window.renderPlans = (el, home, mode = 'monthly') => {
+  if (mode === 'payg') return window.renderPayg(el);
+  el.innerHTML = window.PLANS.map((x) => {
+    let price, sub = '', save = '';
+    if (x.free) price = `€0 <small>once</small>`;
+    else {
+      const pm = mode === 'yearly' ? x.y / 12 : x.m;
+      const incl = x.vat === false ? pm * 1.21 : pm;
+      price = `${eur(pm)} <small>/ month</small>`;
+      sub = mode === 'yearly' ? `${eur(x.y)} per year${x.vat === false ? ', excl. VAT' : ''}` : (x.vat === false ? 'excl. VAT' : '');
+      save = `${off(incl, x.t)}% off pay as you go`;
+    }
+    return `<div class="card plan${x.hot ? ' hot' : ''}"><b>${x.n}</b><div class="price">${price}</div>${sub ? `<div class="sub mute">${sub}</div>` : ''}${save ? `<span class="save">${save}</span>` : ''}<ul>${x.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">${x.free ? 'Start free' : 'Choose ' + x.n}</a></div>`;
+  }).join('');
+};
+window.renderPayg = (el) => {
+  const free = window.PLANS[0];
+  el.innerHTML = `<div class="card plan"><b>${free.n}</b><div class="price">€0 <small>once</small></div><ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">Start free</a></div>
+  <div class="card plan hot topup"><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>20</span> tokens</small></div><div class="sub">In steps of €5. No subscription.</div>
+  <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><span data-amt2>€5</span><button type="button" data-step="1" aria-label="More">+</button></div>
+  <ul><li>€0,25 per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing">Buy tokens</a></div>`;
+  let n = 1;
+  const upd = () => { const a = '€' + n * 5; el.querySelector('[data-amt]').textContent = a; el.querySelector('[data-amt2]').textContent = a; el.querySelector('[data-tok]').textContent = n * 20; };
+  el.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { n = Math.max(1, Math.min(40, n + +b.dataset.step)); upd(); }));
 };
