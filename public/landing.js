@@ -183,7 +183,7 @@ function drawScene(W, H, halfV, zs, t) {
   const P = (x, y, z) => { const wx = (x * rv[0] + z * dh[0]) * M, wz = (x * rv[2] + z * dh[1]) * M, wy = y * M - sz.y / 2; return [W / 2 + s * (wx * rv[0] + wz * rv[2]), H / 2 - s * (wx * uv[0] + wy * uv[1] + wz * uv[2]), wx * d[0] + wz * d[2]]; };
   const plan = planScene(W, H, P, s * M), N = plan.length || 1;
   if (sceneSvg.dataset.key !== sceneKey) { // elementen alleen opnieuw maken als het plan verandert
-    sceneSvg.innerHTML = tailSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name.includes('.') ? o.name : o.name + '.svg'}?v=7" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
+    sceneSvg.innerHTML = tailSvg.innerHTML = plan.map((o) => `<image href="/onboarding/scene/${o.name.includes('.') ? o.name : o.name + '.svg'}?v=8" x="${o.x}" width="${o.w}" height="${o.h}"/>`).join('');
     sceneSvg.dataset.key = sceneKey;
   }
   const TAIL_ROWS = 3; // keuze Niek: de scène stopt na de derde rij onder de scooter
