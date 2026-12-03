@@ -1,7 +1,7 @@
 /* Gedeelde stijl voor de nieuwe pagina's (kleuren en letters zoals de golfclub-referentie, met geliger crème). */
 /* Drie vaste beiges (keuze Niek): donker = achter uitgeknipte figuren en sommige vlakken (--card2), middel = achtergrond van de site (--bg),
    licht = knoppen en kaarten (--card). Wit alleen als hover-kleur op lichtbeige knoppen. */
-:root{color-scheme:light;--beige-dark:#efe3c2;--beige:#f5ecd2;--beige-light:#fbf4e0;--bg:var(--beige);--card:var(--beige-light);--card2:var(--beige-dark);--ink:#1d1d1b;--mute:#6b6553;--line:#dccb9f;--g1:#3e6b3c;--g2:#5e8f4e;--g3:#8db26a;--or:#e8853a}
+:root{color-scheme:light;--beige-dark:#efe3c2;--beige-mid:#f5ecd2;--beige:var(--beige-mid);--beige-light:#fbf4e0;--bg:var(--beige);--card:var(--beige-light);--card2:var(--beige-dark);--ink:#1d1d1b;--mute:#6b6553;--line:#dccb9f;--g1:#3e6b3c;--g2:#5e8f4e;--g3:#8db26a;--or:#e8853a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -26,6 +26,7 @@ p{margin:0 0 12px}
 .btn.plain::after{content:none}
 .card{background:var(--card);border-radius:16px;padding:18px}
 .pill{display:inline-block;border:1.5px solid rgba(29,29,27,.3);border-radius:9px;padding:5px 12px;background:var(--card);font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer}
+.pill:hover:not([aria-pressed=true]){background:#fff}
 .pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:30px}
 .plan{display:flex;flex-direction:column;gap:8px;padding:30px 28px;border-radius:28px;min-height:330px}
