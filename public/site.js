@@ -28,9 +28,9 @@
   const st = document.createElement('style'); st.textContent = css; document.head.append(st);
   if (!document.querySelector('link[href*="Outfit"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap'; document.head.append(l); }
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
-  const links = [['Home', '/'], ['Gallery', '/gallery'], ['Make', '/make'], ['Pricing', '/pricing'], ['Packs', '/packs']];
+  const links = [['Home', '/'], ['Gallery', '/gallery'], ['Make', '/vector'], ['Pricing', '/pricing'], ['Packs', '/packs']];
   const toolPages = ['/vector', '/gouache'];
-  const cur = (h) => here === h || (h === '/make' && toolPages.includes(here));
+  const cur = (h) => here === h || (h === '/vector' && (toolPages.includes(here) || here === '/make'));
   let name = ''; try { name = localStorage.getItem('profileName') || ''; } catch {}
   const nav = document.createElement('nav');
   nav.className = 'snav ' + (document.body.dataset.nav || '');

@@ -85,6 +85,8 @@ select.b3d{width:auto;appearance:auto}
 .picker button{position:relative;display:block;padding:0;border:0;border-radius:18px;overflow:hidden;background:var(--card2);cursor:pointer;color:var(--ink);font:inherit;text-align:left;isolation:isolate}
 .picker img.e{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
 .picker img.c{position:absolute;left:50%;bottom:5%;height:72%;width:auto;max-width:80%;object-fit:contain;transform:translateX(-50%);transition:transform .35s}
+.picker canvas.t3d{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(circle at 50% 60%,#fbf4e0,#e9dcb6)}
+.picker canvas.t3d:not(.on){display:none}
 .picker button:hover img.e{transform:scale(1.04)}.picker button:hover img.c{transform:translateX(-50%) translateY(-5px)}
 .picker span{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
 .picker b{background:var(--card);border-radius:10px;padding:4px 12px;font-size:clamp(17px,1.5vw,24px);font-weight:500;letter-spacing:-.02em}
@@ -208,7 +210,7 @@ body.view3d .tools3d{display:flex!important}
   </header>
   <div class="gwork">
     <div class="gleft">
-      <div class="picker" id="picker" role="group" aria-label="What do you want to make?"><button type="button" data-mode="3d" data-name="3D model" aria-pressed="false"><img class="e" src="/onboarding/tile-3d.webp" alt=""><span><b>3D model</b><small>From one photo · 5 tokens</small></span></button><button type="button" data-mode="vector" data-name="Vector" aria-pressed="false"><img class="e" src="/onboarding/env-vector.webp" alt=""><img class="c" src="/onboarding/brommer-vector.webp" alt=""><span><b>Vector</b><small>DXF, SVG, PNG · 1 token</small></span></button><button type="button" data-mode="gouache" data-name="Gouache" aria-pressed="false"><img class="e" src="/onboarding/env-gouache.webp" alt=""><img class="c" src="/onboarding/brommer-gouache.webp" alt=""><span><b>Gouache</b><small>Flat, matte paint · 1 token</small></span></button><button type="button" data-mode="retro" data-name="Retro" aria-pressed="false"><img class="e" src="/onboarding/env-retro.webp" alt=""><img class="c" src="/onboarding/brommer-retro.webp" alt=""><span><b>Retro</b><small>1950s hand-tinted · 1 token</small></span></button><button type="button" data-mode="editorial" data-name="Editorial" aria-pressed="false"><img class="e" src="/onboarding/env-editorial.webp" alt=""><img class="c" src="/onboarding/brommer-editorial.webp" alt=""><span><b>Editorial</b><small>Soft and grainy · 1 token</small></span></button><button type="button" data-mode="aquarel" data-name="Watercolour" aria-pressed="false"><img class="e" src="/onboarding/env-aquarel.webp" alt=""><img class="c" src="/onboarding/brommer-aquarel.webp" alt=""><span><b>Watercolour</b><small>Loose washes · 1 token</small></span></button></div>
+      <div class="picker" id="picker" role="group" aria-label="What do you want to make?"><button type="button" data-mode="3d" data-name="3D model" aria-pressed="false"><img class="e" src="/onboarding/tile-3d.webp" alt=""><canvas class="t3d" id="tile3d" aria-hidden="true"></canvas><span><b>3D model</b></span></button><button type="button" data-mode="vector" data-name="Vector" aria-pressed="false"><img class="e" src="/onboarding/env-vector.webp" alt=""><img class="c" src="/onboarding/brommer-vector.webp" alt=""><span><b>Vector</b></span></button><button type="button" data-mode="gouache" data-name="Gouache" aria-pressed="false"><img class="e" src="/onboarding/env-gouache.webp" alt=""><img class="c" src="/onboarding/brommer-gouache.webp" alt=""><span><b>Gouache</b></span></button><button type="button" data-mode="retro" data-name="Retro" aria-pressed="false"><img class="e" src="/onboarding/env-retro.webp" alt=""><img class="c" src="/onboarding/brommer-retro.webp" alt=""><span><b>Retro</b></span></button><button type="button" data-mode="editorial" data-name="Editorial" aria-pressed="false"><img class="e" src="/onboarding/env-editorial.webp" alt=""><img class="c" src="/onboarding/brommer-editorial.webp" alt=""><span><b>Editorial</b></span></button><button type="button" data-mode="aquarel" data-name="Watercolour" aria-pressed="false"><img class="e" src="/onboarding/env-aquarel.webp" alt=""><img class="c" src="/onboarding/brommer-aquarel.webp" alt=""><span><b>Watercolour</b></span></button></div>
       <div class="stage" id="stage">
         <canvas id="cv"></canvas>
         <img id="vimg" class="vimg" alt="" hidden decoding="async">
@@ -317,6 +319,7 @@ body.view3d .tools3d{display:flex!important}
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="app.js?v=15"></script>
 <script type="module" src="gouache.js?v=15"></script>
-<script type="module" src="generator.js?v=13"></script>
+<script type="module" src="generator.js?v=16"></script>
+<script type="module" src="tile3d.js?v=16"></script>
 </body>
 </html>

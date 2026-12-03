@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const gen = $('gen'), file = $('file'), STYLES = ['gouache', 'retro', 'editorial', 'aquarel'];
 const NAMES = { '3d': '3D model', vector: 'Vector', gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
-let mode = 'vector', step = 1, hasResult = false, has3d = false;
+let mode = 'vector', picked = false, step = 1, hasResult = false, has3d = false; // picked: in stap 1 is nog niets gekozen
 const engine = () => (STYLES.includes(mode) ? 'style' : mode === '3d' ? '3d' : 'vec');
 const view3d = () => document.body.classList.contains('view3d');
 
@@ -53,12 +53,13 @@ function render() {
   $('g-ai').textContent = 'Make ' + NAMES[mode].toLowerCase();
   $('other').textContent = NAMES[mode] + ' ▾';
   $('conv').innerHTML = 'Convert<span class="t"> this angle' + (engine() === 'style' ? ' · ' + NAMES[mode] : '') + '</span>';
-  for (const b of $('picker').children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
-  $('pickInfo').textContent = NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token');
+  for (const b of $('picker').children) b.setAttribute('aria-pressed', String(picked && b.dataset.mode === mode));
+  $('pickInfo').textContent = picked ? NAMES[mode] + ' · ' + (mode === '3d' ? '5 tokens' : '1 token') : 'Pick what you want to make.';
+  $('next').disabled = !picked;
 }
 function go(s, exp) { step = s; gen.dataset.exp = exp || ''; render(); dispatchEvent(new Event('resize')); }
 function choose(m) {
-  mode = m; if (STYLES.includes(m)) window.gouacheStyle?.(m);
+  mode = m; picked = true; if (STYLES.includes(m)) window.gouacheStyle?.(m);
   history.replaceState(null, '', location.pathname + '?mode=' + m);
   render(); feedStyle();
 }
@@ -164,4 +165,4 @@ sync();
 
 // binnenkomen met een gekozen tegel (/make, footer, oude /gouache-links): stap 1 overslaan
 const q = new URLSearchParams(location.search), start = q.get('mode') || q.get('style') || (location.hash === '#3d' ? '3d' : '');
-if (NAMES[start]) { choose(start); go(2); } else { choose('vector'); go(1); }
+if (NAMES[start]) { choose(start); go(2); } else go(1); // via Make: niets voorgekozen
