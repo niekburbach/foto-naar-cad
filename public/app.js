@@ -338,6 +338,9 @@ async function rhinoExport(kind) {
 }
 $('brhino').onchange = (e) => { const k = e.target.value; e.target.value = ''; if (k) rhinoExport(k); };
 // Export-stap van de generator: 3D-model downloaden als Rhino (.3dm), OBJ met textuur (.zip) of het originele GLB.
+// Is er van deze foto al een 3D-model (deze sessie, in deze browser of als link)? Dan toont de balk '3D' i.p.v. 'Different angle'.
+window.has3d = async () => !!(st.has3d || glbMem.get(st.glbKey) || st.glbUrl || (st.glbKey && (await getGlb(st.glbKey))));
+window.show3d = () => (st.has3d ? setView('3d') : make3d(null, true));
 window.download3d = (kind) => {
   if (kind !== 'glb') return rhinoExport(kind);
   const g = glbMem.get(st.glbKey); if (!g) return msg('There is no 3D model to download yet.', true);

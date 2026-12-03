@@ -96,7 +96,7 @@ select.b3d{width:auto;appearance:auto}
 .gen[data-mode=style] #stage,.gen:not([data-mode=style]) #g-stage{display:none!important}
 .gen[data-step="1"] .gx,.gen:not([data-photo]) .gx{display:none}
 .gen:not([data-step="3"]) .views,.gen:not([data-step="3"]) .gbar{visibility:hidden}
-.gen .views{display:flex!important}
+.gen .views,.gen .gbar{display:none!important} /* keuze Niek: resultaat altijd als Vergelijk, geen weergaveknoppen */
 .gx{position:absolute;right:14px;top:14px;z-index:5;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,253,247,.9);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 12px -6px rgba(29,29,27,.4)}
 .gen[data-step="3"] .gx,.gen[data-step="4"] .gx,.gen[data-step="4"] .gmsg{display:none}
 /* zwevende balk: altijd één rij */
@@ -222,6 +222,7 @@ body.view3d .tools3d{display:flex!important}
       <div class="float" id="float" hidden>
         <label class="pill slider" id="fDetail"><span class="t">Detail</span> <input type="range" id="minlen" autocomplete="off" min="0" max="100" value="50" aria-label="Detail"><output id="minlenOut"></output></label>
         <button type="button" class="pill" id="angle" data-t="5" title="Makes a 3D model of the object, so you can turn it to any angle first" aria-label="Different angle">↻<span class="t"> Different angle</span></button>
+        <button type="button" class="pill" id="to3d" title="Show the 3D model of this photo again" aria-label="3D model">↻<span class="t"> 3D model</span></button>
         <button type="button" class="pill main arrow" id="go" data-t="1" disabled>Make vector</button>
         <button type="button" class="pill main arrow" id="make3d" data-t="5" disabled>Make 3D model</button>
         <button type="button" class="pill main arrow" id="g-ai" data-t="1" disabled>Make gouache</button>
@@ -280,8 +281,8 @@ body.view3d .tools3d{display:flex!important}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 <script type="module" src="gouache.js?v=4"></script>
-<script type="module" src="generator.js?v=6"></script>
+<script type="module" src="generator.js?v=8"></script>
 </body>
 </html>

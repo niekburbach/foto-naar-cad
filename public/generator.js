@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const gen = $('gen'), file = $('file'), STYLES = ['gouache', 'retro', 'editorial', 'aquarel'];
 const NAMES = { '3d': '3D model', vector: 'Vector', gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
-let mode = 'vector', step = 1, hasResult = false;
+let mode = 'vector', step = 1, hasResult = false, has3d = false;
 const engine = () => (STYLES.includes(mode) ? 'style' : mode === '3d' ? '3d' : 'vec');
 const view3d = () => document.body.classList.contains('view3d');
 
@@ -20,8 +20,9 @@ function title() {
 function pills() {
   const e = engine(), v = view3d(), photo = gen.hasAttribute('data-photo');
   if (v) return step === 2 || step === 3 ? ['go', 'dl3d', 'other'] : [];
-  if (step === 2) { if (!photo) return []; return e === 'style' ? ['g-ai'] : e === '3d' ? ['make3d'] : ['angle', 'go']; }
-  if (step === 3) return e === 'style' ? ['other', 'toExport'] : ['fDetail', 'angle', 'other', 'toExport'];
+  const angle = has3d ? 'to3d' : 'angle'; // bestaat er al een 3D-model van deze foto, dan '3D' in plaats van 'Different angle'
+  if (step === 2) { if (!photo) return []; return e === 'style' ? ['g-ai'] : e === '3d' ? [has3d ? 'to3d' : 'make3d'] : [angle, 'go']; }
+  if (step === 3) return e === 'style' ? ['other', 'toExport'] : ['fDetail', angle, 'other', 'toExport'];
   return [];
 }
 function render() {
@@ -59,14 +60,16 @@ $('dl3d').onclick = () => go(4, '3d');
 for (const b of document.querySelectorAll('[data-3d]')) b.onclick = () => { $('bw').value = $('bw3').value; $('unit').value = $('unit3').value; window.download3d?.(b.dataset['3d']); };
 $('angle').onclick = () => $('b3d').click(); // 3D-model van het object (5 tokens), daarna draaien en opnieuw tekenen
 $('make3d').onclick = () => $('b3d').click();
+$('to3d').onclick = () => { window.show3d?.(); go(2); };
+const check3d = async () => { has3d = !!(await window.has3d?.().catch(() => false)); render(); };
 // opnieuw beginnen met dezelfde keuze: de pagina schoon laden is het simpelst en zeker
 const restart = () => { location.href = location.pathname + '?mode=' + mode; };
 $('clear').onclick = restart;
 $('another').onclick = restart;
 
-addEventListener('gen:photo', () => { gen.setAttribute('data-photo', ''); hasResult = false; if (step !== 2) go(2); else render(); });
-addEventListener('gen:result', () => { gen.setAttribute('data-photo', ''); hasResult = true; go(3); });
-addEventListener('gen:3d', () => go(2));
+addEventListener('gen:photo', () => { gen.setAttribute('data-photo', ''); hasResult = false; has3d = false; if (step !== 2) go(2); else render(); check3d(); });
+addEventListener('gen:result', () => { gen.setAttribute('data-photo', ''); hasResult = true; go(3); check3d(); });
+addEventListener('gen:3d', () => { has3d = true; go(2); });
 new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['class'] }); // view3d van app.js
 
 // slepen naar of klikken op een werkvlak: de foto gaat via #file naar beide scripts
