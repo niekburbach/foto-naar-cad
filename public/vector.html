@@ -129,7 +129,7 @@ select.b3d{width:auto;appearance:auto}
 .pill.info{width:34px;height:34px;padding:0;justify-content:center;border:1.5px solid rgba(29,29,27,.3);font:600 15px/1 Georgia,serif;font-style:italic}
 .gmsg span:not(.bad){display:none!important} /* keuze Niek: geen losse uitlegregels, alleen fouten; uitleg zit achter de i */
 .smenu button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:14px;background:none;padding:6px 4px 8px;font:500 14px/1.2 Outfit,system-ui,sans-serif;color:var(--ink);cursor:pointer}
-.smenu button img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--card2)}
+.smenu button img{width:100%;aspect-ratio:4/3;object-fit:contain;padding:6px;box-sizing:border-box;border-radius:10px;background:var(--card2)} /* hele scooter in beeld, niets afsnijden */
 .smenu button em{font-style:normal;font-size:11px;color:var(--mute)}
 .smenu button:hover,.smenu button:focus-visible{background:rgba(29,29,27,.07);outline:none}
 .smenu button[aria-checked=true]{background:var(--ink);color:var(--bg)}.smenu button[aria-checked=true] em{color:#d8d0bb}
