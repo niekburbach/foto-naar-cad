@@ -102,8 +102,8 @@ async function renderLib() {
       el.innerHTML = '<button type="button" class="open"><img alt=""></button><div class="meta"><b></b><span></span></div><div class="acts"><button type="button" class="link dl">Download</button><button type="button" class="link del">Delete</button></div>';
       const img = el.querySelector('img'); img.loading = 'lazy'; img.alt = m.name; img.src = libUrl('/api/lib/blob', { id: m.sid, kind: 't' });
       el.querySelector('.open').setAttribute('aria-label', 'Open ' + m.name);
-      el.querySelector('b').textContent = m.name;
-      el.querySelector('span').textContent = styleName(m.mode) + ' · ' + new Date(m.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      el.querySelector('b').textContent = styleName(m.mode); // geen bestandsnaam (keuze Niek)
+      el.querySelector('span').textContent = new Date(m.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       el.querySelector('.open').onclick = () => openLib(m);
       el.querySelector('.dl').onclick = async () => { try { saveFile(await libBlob(m, 'a'), m.name + '_' + m.mode + '.png'); } catch (e) { say(e.message, true); } };
       el.querySelector('.del').onclick = async () => {

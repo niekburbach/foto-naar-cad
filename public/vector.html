@@ -49,6 +49,7 @@ select.b3d{width:auto;appearance:auto}
 .rlist img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--card2);border-radius:12px;margin-bottom:8px}
 .rlist .t{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .rlist small{color:var(--mute);padding:0 4px}
+.b3{display:inline-block;vertical-align:.15em;margin-left:6px;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px;font:600 11px/1.5 Outfit,system-ui,sans-serif;font-style:normal}
 .libbox{margin-top:22px;background:var(--card);border-radius:18px;padding:16px 18px;font-size:14px;color:var(--mute)}
 .libbox p{margin:0 0 6px}
 .libbox code{background:var(--bg);border-radius:6px;padding:2px 6px;color:var(--ink);user-select:all;word-break:break-all}
@@ -314,8 +315,8 @@ body.view3d .tools3d{display:flex!important}
 <script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="app.js?v=14"></script>
-<script type="module" src="gouache.js?v=13"></script>
+<script type="module" src="app.js?v=15"></script>
+<script type="module" src="gouache.js?v=15"></script>
 <script type="module" src="generator.js?v=13"></script>
 </body>
 </html>

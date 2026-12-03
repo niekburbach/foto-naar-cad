@@ -14,6 +14,7 @@
 .it img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--card2)}
 .it span{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}
 .it span em{font-style:normal;color:var(--mute);white-space:nowrap}
+.b3{display:inline-block;vertical-align:.15em;margin-left:6px;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px;font:600 11px/1.5 Outfit,system-ui,sans-serif;letter-spacing:.02em;font-style:normal}
 .empty{padding:40px 0}
 /* mapjes */
 .folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:24px 0 10px}
@@ -83,6 +84,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   const $ = (id) => document.getElementById(id);
   const STYLE = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
   const kind = (m) => STYLE[m.mode] ? m.mode : m.from3d ? '3d' : 'vector';
+  const styleOf = (m) => STYLE[m.mode] || 'Vector';
   const NAMES = { all: 'All', vector: 'Vector', '3d': 'From 3D', gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
   // tekeningen staan onder de bibliotheekcode, illustraties onder 'g' + code (zoals in Make)
   const codeOf = (k) => (k === 'g' ? 'g' + libCode().slice(0, 47) : libCode());
@@ -144,7 +146,10 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
       const b = document.createElement('button'); b.className = 'it'; b.type = 'button';
       b.innerHTML = '<img loading="lazy" alt=""><span><b></b><em></em></span>';
       b.querySelector('img').src = thumb(m); window.keyBeige(b.querySelector('img'));
-      b.querySelector('b').textContent = m.name; b.querySelector('em').textContent = NAMES[kind(m)];
+      // keuze Niek: geen bestandsnaam, alleen de stijl; uit een 3D-model gemaakt = klein '3D'-label
+      b.querySelector('b').textContent = styleOf(m); b.querySelector('em').textContent = fmt(m.date);
+      if (m.from3d) b.querySelector('b').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>');
+      b.setAttribute('aria-label', styleOf(m) + (m.from3d ? ', from 3D' : '') + ', ' + fmt(m.date));
       b.onclick = () => show(m); $('grid').append(b);
     }
     $('fEmpty').hidden = all.length > 0;
@@ -166,7 +171,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     f.items = f.items.includes(r) ? f.items.filter((x) => x !== r) : [...f.items, r]; chips(); draw(); saveFolders();
   };
   async function show(m) {
-    cur = m; $('dName').textContent = m.name; $('dMeta').textContent = NAMES[kind(m)] + ' · ' + fmt(m.date);
+    cur = m; $('dName').textContent = styleOf(m); if (m.from3d) $('dName').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>'); $('dMeta').textContent = fmt(m.date);
     $('big').removeAttribute('data-keyed'); $('big').src = thumb(m); window.keyBeige($('big')); $('dCmp').textContent = 'Show photo'; $('dCmp').dataset.on = '';
     $('dOpen').href = '/vector?mode=' + (STYLE[m.mode] ? m.mode : 'vector');
     chips(); $('dlg').showModal();

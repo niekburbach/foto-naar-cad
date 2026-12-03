@@ -548,7 +548,9 @@ async function renderRecent() {
     const card = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
     const n = g.items.length, sub = fmtWhen(newest.date) + (obj3d.has(g.key) ? ' · 3D' : '') + (n > 1 ? ' · ' + n + ' views' : '');
     card.className = 'card' + (g.key === st.objKey ? ' active' : ''); open.type = del.type = 'button'; open.className = 'open'; del.className = 'del';
-    open.append(thumbImg(obj3d.get(g.key) || front.thumb), Object.assign(document.createElement('span'), { className: 't', textContent: front.name }), Object.assign(document.createElement('small'), { textContent: sub }));
+    const tt = Object.assign(document.createElement('span'), { className: 't', textContent: 'Vector' }); // geen bestandsnaam, alleen de stijl (keuze Niek)
+    if (obj3d.has(g.key) || g.items.some((i) => i.from3d)) tt.append(Object.assign(document.createElement('i'), { className: 'b3', textContent: '3D' }));
+    open.append(thumbImg(obj3d.get(g.key) || front.thumb), tt, Object.assign(document.createElement('small'), { textContent: fmtWhen(newest.date) + (n > 1 ? ' · ' + n + ' views' : '') }));
     open.setAttribute('aria-label', 'Open: ' + front.name + ', ' + sub); open.onclick = () => restore(front);
     del.textContent = '×'; del.setAttribute('aria-label', 'Delete ' + front.name + ' with all views');
     del.onclick = async () => {
