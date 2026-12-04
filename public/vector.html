@@ -92,7 +92,7 @@ select.b3d{width:auto;appearance:auto}
 .picker img.e{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
 .picker img.c{position:absolute;left:50%;bottom:4%;height:80%;width:auto;max-width:86%;object-fit:contain;transform:translateX(-50%);transition:transform .35s} /* scooter van schuin boven (22°), op egaal donkerbeige */
 @media(max-width:760px){.picker img.c{height:68%;bottom:6%}}
-.picker canvas.t3d{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(circle at 50% 60%,#fbf4e0,#e9dcb6)}
+.picker canvas.t3d{position:absolute;inset:0;width:100%;height:100%;background:var(--card2)} /* egaal, zoals de andere tegels */
 .picker canvas.t3d:not(.on){display:none}
 .picker button:hover img.e{transform:scale(1.04)}.picker button:hover img.c{transform:translateX(-50%) translateY(-5px)}
 .picker span{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
@@ -343,6 +343,6 @@ body.view3d .tools3d{display:flex!important}
 <script type="module" src="app.js?v=19"></script>
 <script type="module" src="gouache.js?v=17"></script>
 <script type="module" src="generator.js?v=18"></script>
-<script type="module" src="tile3d.js?v=16"></script>
+<script type="module" src="tile3d.js?v=20"></script>
 </body>
 </html>
