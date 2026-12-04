@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="/onboarding/header.webp">
-<link rel="stylesheet" href="/site.css?v=3">
+<link rel="stylesheet" href="/site.css?v=4">
 <style>
 #scroll{position:relative;height:1095vh} /* 100vh + 1,09 × 913vh: zelfde tempo als eerst, reeks eindigt zodra de scène staat */
 #stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--bg)}
 #hero{position:absolute;inset:0;will-change:opacity,filter}
 #hspot{position:absolute;left:0;bottom:0;transform-origin:0 100%;width:min(70vw,900px);height:45%;background:radial-gradient(ellipse at 0 100%,rgba(245,236,210,.45),rgba(245,236,210,0) 70%);pointer-events:none}
 #hero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
-.h-title{position:absolute;left:max(3vw,16px);bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink);text-shadow:0 0 40px rgba(245,236,210,.4)}
+.h-title{position:absolute;left:max(var(--gut),calc((100% - var(--page)) / 2));bottom:6svh;z-index:2;margin:0;font-weight:500;font-size:clamp(52px,9vw,140px);line-height:.88;letter-spacing:-.045em;color:var(--ink);text-shadow:0 0 40px rgba(245,236,210,.4)}
 .h-title .o{color:var(--or)}.h-title .g{color:var(--g1)}
 .slot{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform,opacity}
 .slot .env{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:14px;overflow:hidden;background:var(--card)}
@@ -36,10 +36,10 @@
 #sceneTail{position:absolute;left:0;width:100%;overflow:visible}
 #scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #c3d{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
-.cap{position:absolute;left:max(3vw,16px);top:max(86px,11svh);max-width:min(560px,90vw);margin:0;opacity:0;font-weight:500;font-size:clamp(30px,4.4vw,60px);line-height:.98;letter-spacing:-.035em;will-change:opacity,transform}
+.cap{position:absolute;left:max(var(--gut),calc((100% - var(--page)) / 2));top:max(86px,11svh);max-width:min(560px,90vw);margin:0;opacity:0;font-weight:500;font-size:clamp(30px,4.4vw,60px);line-height:.98;letter-spacing:-.035em;will-change:opacity,transform}
 .cap small{display:block;margin-top:12px;font-size:clamp(15px,1.3vw,18px);font-weight:400;letter-spacing:0;line-height:1.4;color:var(--mute);max-width:420px}
 .cap .o{color:var(--or)}.cap .g{color:var(--g1)}
-#lens{position:absolute;right:max(3vw,16px);top:max(86px,11svh);text-align:right;opacity:0;font-variant-numeric:tabular-nums}
+#lens{position:absolute;right:max(var(--gut),calc((100% - var(--page)) / 2));top:max(86px,11svh);text-align:right;opacity:0;font-variant-numeric:tabular-nums}
 #lens b{display:block;font-size:clamp(28px,3.4vw,44px);font-weight:500;letter-spacing:-.03em}
 #lens span{color:var(--mute);font-size:14px}
 #hint{position:absolute;left:50%;bottom:18px;margin-left:-22px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:rgba(245,236,210,.88);border-radius:50%;z-index:3;box-shadow:0 6px 18px -8px rgba(29,29,27,.35);animation:nudge 1.6s ease-in-out infinite}

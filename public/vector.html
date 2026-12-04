@@ -7,7 +7,7 @@
 <meta name="description" content="Turn one photo into a CAD block, a 3D model or an illustration in gouache, retro, editorial or watercolour.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css?v=3">
+<link rel="stylesheet" href="/site.css?v=4">
 <link rel="stylesheet" href="/tool.css?v=3">
 <style>
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -74,7 +74,7 @@ select.b3d{width:auto;appearance:auto}
 .lib .acts{display:flex;justify-content:space-between;padding:2px 4px 0}
 .lib .acts .link{font-size:13px}
 /* ===== generator als wizard: Style → Photo → Result → Export. Stand in main[data-step], [data-mode] (vec|3d|style), [data-photo] ===== */
-.gen{max-width:1680px;margin:0 auto;padding:6px max(2.4vw,16px) 0;height:calc(100svh - 104px);min-height:540px;display:flex;flex-direction:column;gap:12px}
+.gen{width:min(var(--page),100% - 2 * var(--gut));margin:0 auto;padding:6px 0 0;height:calc(100svh - 104px);min-height:540px;display:flex;flex-direction:column;gap:12px}
 .ghead{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap}
 .gt{font-size:clamp(30px,3.2vw,48px);font-weight:500;letter-spacing:-.04em;line-height:1;margin:0}
 .gt span{color:var(--g1)}
@@ -197,7 +197,7 @@ body.view3d .tools3d{display:flex!important}
 .gx{background:rgba(251,244,224,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45)}
 @media(prefers-reduced-motion:reduce){.exp{transition:none}}
 /* bibliotheek onder de vouw */
-.below{max-width:1680px;margin:0 auto;padding:0 max(2.4vw,16px) 60px}
+.below{width:min(var(--page),100% - 2 * var(--gut));margin:0 auto;padding:0 0 60px}
 .below .shelf{margin-top:28px}
 .gen[data-mode=style] ~ .below .shelf-app,.gen:not([data-mode=style]) ~ .below .shelf-style{display:none}
 /* mobiel: alles onder elkaar, balk blijft één rij */

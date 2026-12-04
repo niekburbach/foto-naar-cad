@@ -2,7 +2,7 @@
 // Werkt ook op de bestaande tool-pagina's: alle stijlen hebben het voorvoegsel "snav".
 (() => {
   const css = `
-.snav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(3vw,16px);font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
+.snav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(max(3vw,16px),calc((100% - 1240px) / 2));font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
 .snav.over{position:fixed;top:0;left:0;right:0}
 .snav.solid{background:#f5ecd2;border-bottom:1px solid #e2d4ad}
 .snav.fade::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% + 34px);z-index:-1;pointer-events:none;background:linear-gradient(#f5ecd2 55%,rgba(245,236,210,0));backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
@@ -20,7 +20,7 @@
 @media(max-width:720px){.snav-links{display:none}.snav-menu{display:block}.snav-login,.snav-me{margin-left:6px}
  .snav.open .snav-links{display:flex;flex-direction:column;position:absolute;top:100%;left:16px;right:16px;background:#fbf4e0;border:0;box-shadow:0 12px 30px -12px rgba(29,29,27,.35);border-radius:12px;padding:8px}}
 .sfoot{position:relative;font:15px/1.5 Outfit,system-ui,sans-serif;color:#1d1d1b;background:#3e6b3c url(/onboarding/header.webp) center 92%/cover no-repeat;min-height:420px;display:flex;align-items:center;justify-content:center}
-.sfoot-in{margin:40px auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1100px,100% - 32px)}
+.sfoot-in{margin:40px auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1240px,100% - 2 * max(3vw,16px))}
 .sfoot-in b{display:block;margin-bottom:6px;font-weight:600}
 .sfoot-in a{display:block;color:#1d1d1b;text-decoration:none;opacity:.8;font-size:14px}.sfoot-in a:hover{opacity:1;text-decoration:underline}
 .sfoot-in p{margin:0;font-size:14px;max-width:30em}
