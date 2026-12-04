@@ -8,7 +8,7 @@
 .snav.fade::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% + 34px);z-index:-1;pointer-events:none;background:linear-gradient(#f5ecd2 55%,rgba(245,236,210,0));backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 .snav a{color:#1d1d1b;text-decoration:none}
 .snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
-.snav-logo i{width:26px;height:26px;border-radius:8px;background:#3e6b3c;display:grid;place-items:center}
+.snav-logo i{width:26px;height:26px;border-radius:6px;background:#3e6b3c;display:grid;place-items:center;overflow:hidden}.snav-logo i svg{display:block}
 .snav-links{display:flex;gap:6px}
 .snav-links a,.snav-login{border:0;border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
 .snav-links a:not([aria-current]):hover{background:#fff}
@@ -40,7 +40,7 @@
   const nav = document.createElement('nav');
   nav.className = 'snav ' + (document.body.dataset.nav || '');
   nav.setAttribute('aria-label', 'Hoofdmenu');
-  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5ecd2" stroke-width="2.2" stroke-linecap="round"><path d="M4 18c3-8 6-12 8-12s3 5 8 12"/><circle cx="12" cy="6" r="1.4" fill="#f5ecd2"/></svg></i>Foto naar lijnen</a>
+  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 74 C30 40 70 60 76 26" fill="none" stroke="#f5ecd2" stroke-width="7" stroke-linecap="round"/><g stroke="#f5ecd2" stroke-width="3"><line x1="24" y1="74" x2="30" y2="40"/><line x1="76" y1="26" x2="70" y2="60"/></g><circle cx="30" cy="40" r="5.5" fill="#e8853a"/><circle cx="70" cy="60" r="5.5" fill="#e8853a"/><rect x="16" y="66" width="16" height="16" rx="3.5" fill="#fbf4e0"/><rect x="68" y="18" width="16" height="16" rx="3.5" fill="#fbf4e0"/></svg></i>Foto naar lijnen</a>
 <div class="snav-links">${links.map(([t, h]) => `<a href="${h}"${cur(h) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>
 <button class="snav-menu" type="button" aria-expanded="false">Menu</button>
 <div class="snav-acct"><a class="snav-login" href="/auth/google?return=${encodeURIComponent(location.pathname + location.search)}"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.5 5.8c4.4-4 6.8-10 6.8-17.3z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.9-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6C6.6 42.6 14.6 48 24 48z"/></svg>Log in</a></div>`;
