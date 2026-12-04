@@ -1,4 +1,4 @@
-// Gedeeld menu (Gallery, Make, Pricing, Packs, Log in met Google / account) voor alle pagina's.
+// Gedeeld menu (Gallery, Make, Pricing, Packs, Log in / account) voor alle pagina's.
 // Werkt ook op de bestaande tool-pagina's: alle stijlen hebben het voorvoegsel "snav".
 (() => {
   const css = `
@@ -14,7 +14,7 @@
 .snav-links a:not([aria-current]):hover{background:#fff}
 .snav-links a[aria-current=page]{background:#1d1d1b;color:#f5ecd2;border-color:#1d1d1b}
 .snav-acct{margin-left:auto;position:relative}
-.snav-login{display:flex;align-items:center;gap:8px}
+.snav-login{display:flex;align-items:center;gap:8px;font:inherit;color:inherit;cursor:pointer}
 .snav-login:hover,.snav-me:hover,.snav-pop button:hover,.snav-pop a:hover{background:#fff!important}
 .snav-me{display:flex;align-items:center;gap:8px;border:0;border-radius:9px;padding:4px 12px 4px 4px;background:rgba(251,244,224,.92);font:inherit;color:inherit;cursor:pointer}
 .snav-me b,.snav-me img{width:28px;height:28px;border-radius:50%;background:#e8853a;color:#fff;display:grid;place-items:center;font-weight:600;object-fit:cover}
@@ -44,22 +44,9 @@
   nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 74 C30 40 70 60 76 26" fill="none" stroke="#f5ecd2" stroke-width="7" stroke-linecap="round"/><g stroke="#f5ecd2" stroke-width="3"><line x1="24" y1="74" x2="30" y2="40"/><line x1="76" y1="26" x2="70" y2="60"/></g><circle cx="30" cy="40" r="5.5" fill="#e8853a"/><circle cx="70" cy="60" r="5.5" fill="#e8853a"/><rect x="16" y="66" width="16" height="16" rx="3.5" fill="#fbf4e0"/><rect x="68" y="18" width="16" height="16" rx="3.5" fill="#fbf4e0"/></svg></i>Foto naar lijnen</a>
 <div class="snav-links">${links.map(([t, h]) => `<a href="${h}"${cur(h) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>
 <button class="snav-menu" type="button" aria-expanded="false">Menu</button>
-<div class="snav-acct"><a class="snav-login" href="/auth/google?return=${encodeURIComponent(location.pathname + location.search)}"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.5 5.8c4.4-4 6.8-10 6.8-17.3z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.9-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6C6.6 42.6 14.6 48 24 48z"/></svg>Log in</a></div>`;
-  // Inloggen met Google: /api/me zegt of er een sessie is; dan avatar + voornaam met een klein menu.
-  fetch('/api/me').then((r) => r.json()).then(({ user }) => {
-    if (!user) return;
-    const acct = nav.querySelector('.snav-acct');
-    acct.innerHTML = `<button class="snav-me" type="button" aria-haspopup="true" aria-expanded="false">${user.picture ? '<img alt="" referrerpolicy="no-referrer">' : '<b></b>'}<span></span></button>
-<div class="snav-pop" hidden><span></span><a href="/profile">Profile</a><button type="button">Sign out</button></div>`;
-    const first = (user.name || user.email).trim().split(/\s+/)[0];
-    if (user.picture) acct.querySelector('img').src = user.picture; else acct.querySelector('b').textContent = first[0].toUpperCase();
-    acct.querySelector('.snav-me span').textContent = first;
-    acct.querySelector('.snav-pop span').textContent = user.email;
-    const me = acct.querySelector('.snav-me'), pop = acct.querySelector('.snav-pop');
-    me.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; me.setAttribute('aria-expanded', String(!pop.hidden)); };
-    document.addEventListener('click', (e) => { if (!acct.contains(e.target)) { pop.hidden = true; me.setAttribute('aria-expanded', 'false'); } });
-    pop.querySelector('button').onclick = () => fetch('/auth/logout', { method: 'POST' }).finally(() => location.reload());
-  }).catch(() => {});
+<div class="snav-acct"><button class="snav-login" type="button">Log in</button></div>`;
+  // Inloggen via Supabase (Google, Microsoft, Facebook, e-mail): login.js tekent de knop of het account-menuutje.
+  import('/login.js').then((m) => m.mountAccount(nav.querySelector('.snav-acct'))).catch(() => {});
   const mb = nav.querySelector('.snav-menu');
   mb.onclick = () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); };
   document.body.prepend(nav);
