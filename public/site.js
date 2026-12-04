@@ -2,7 +2,7 @@
 // Werkt ook op de bestaande tool-pagina's: alle stijlen hebben het voorvoegsel "snav".
 (() => {
   const css = `
-.snav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(max(3vw,16px),calc((100% - 1240px) / 2));font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
+.snav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:12px max(3vw,16px);font:15px/1.2 Outfit,system-ui,sans-serif;color:#1d1d1b}
 .snav.over{position:fixed;top:0;left:0;right:0}
 .snav.solid{background:#f5ecd2;border-bottom:1px solid #e2d4ad}
 .snav.fade::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% + 34px);z-index:-1;pointer-events:none;background:linear-gradient(#f5ecd2 55%,rgba(245,236,210,0));backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
