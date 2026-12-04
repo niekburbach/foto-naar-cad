@@ -34,6 +34,8 @@ p{margin:0 0 12px}
 .plan.hot .mute{color:#d9e2c4}
 .plan .pic{display:block;width:calc(100% + 56px);max-width:none;margin:-30px -28px 12px;aspect-ratio:4/3;object-fit:cover;border-radius:28px 28px 0 0;background:var(--card2)}
 .plan .pic.gap{background:none}
+.plan .picbox{position:relative}
+.plan .tip{position:absolute;left:-12px;bottom:24px;background:var(--card);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;box-shadow:0 6px 16px -8px rgba(29,29,27,.45)} /* keuze Niek: Student tip op de Pay as you go-kaart */
 @media(max-width:520px){.plan .pic.gap{display:none}}
 .plan .price{white-space:nowrap;font-size:clamp(38px,3.6vw,52px);font-weight:500;letter-spacing:-.04em;line-height:1}
 .plan .sub{font-size:15px;margin-top:-2px}
