@@ -18,7 +18,7 @@
 .billing button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .billing .tag{font-size:13px;background:var(--or);color:#1d1d1b;border-radius:7px;padding:2px 7px}
 @media(max-width:560px){.billing{display:flex;flex-wrap:nowrap}.billing button{flex:1;flex-direction:column;justify-content:center;gap:4px;padding:9px 6px;font-size:15px}.billing .tag{font-size:11px;padding:2px 5px}}
-.plans.payg{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px}
+.plans.payg{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px;margin-left:auto;margin-right:auto}
 @media(max-width:520px){.plans.payg{grid-template-columns:1fr}}
 .stepper{display:flex;align-items:center;gap:14px;margin-top:6px}
 .stepper button{width:42px;height:42px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:inherit;font-size:22px;cursor:pointer}
@@ -58,7 +58,7 @@
 </div></section>
 </main>
 <script src="/site.js"></script>
-<script src="/plans.js?v=2"></script>
+<script src="/plans.js?v=4"></script>
 <script>
 const plansEl = document.getElementById('plans');
 const showPlans = (mode) => {
