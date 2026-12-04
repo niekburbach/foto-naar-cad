@@ -70,13 +70,13 @@ function build() {
   dlg.innerHTML = `<div class="lg-in">
 <button class="lg-x" type="button" aria-label="Close">×</button>
 <h2 id="lg-t">Log in</h2>
-<label class="lg-terms"><input type="checkbox" class="lg-agree"><span class="lg-box" aria-hidden="true"></span><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
 ${Object.keys(NAME).map((p) => `<button type="button" data-p="${p}">${LOGO[p]}Continue with ${NAME[p]}</button>`).join('')}
 <div class="lg-or">or</div>
 <form novalidate>
 <label data-signup hidden>Name<input name="name" autocomplete="name"></label>
 <label>Email<input name="email" type="email" autocomplete="email" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+<label class="lg-terms"><input type="checkbox" class="lg-agree"><span class="lg-box" aria-hidden="true"></span><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
 <p class="lg-msg" role="status" hidden></p>
 <button class="lg-submit" type="submit">Log in</button>
 </form>
