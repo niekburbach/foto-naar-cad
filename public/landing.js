@@ -258,6 +258,12 @@ function frame() {
     const sx2 = lerp(i ? lerp(W + 30 + i * cw * 0.35, px, r) : px, tg[0] - f * lx, merge), sy2 = lerp(py, tg[1] - f * ly, merge);
     place(s.el, sx2, sy2, cw, chh, (i ? (r > 0 ? 1 : 0) : row > 0 ? 1 : 0) * (1 - (i === ED ? edOut : fade)), ` scale(${lerp(1, f, merge)})`);
     s.env.style.clipPath = `circle(${env * 95}% at 50% 74%)`; s.env.style.opacity = 1 - fade;
+    // keuze Niek: tijdens het samenkomen vervagen de randen van de rechthoeken langzaam (zachte rand groeit mee)
+    if (merge > 0) {
+      const F = (merge * 28).toFixed(2) + '%', g = (d) => `linear-gradient(${d},transparent,#000 ${F},#000 calc(100% - ${F}),transparent)`;
+      const m = `${g('to right')},${g('to bottom')}`;
+      s.env.style.maskImage = s.env.style.webkitMaskImage = m; s.env.style.maskComposite = 'intersect'; s.env.style.webkitMaskComposite = 'source-in';
+    } else if (s.env.style.maskImage) { s.env.style.maskImage = s.env.style.webkitMaskImage = ''; }
     if (i) { s.ch.style.width = w2 + 'px'; s.ch.style.transform = `translate3d(${lx}px,${ly}px,0)`; }
     const lo = 1 - seg(p, 0.6, 0.62);
     s.el.querySelector('.lbl').style.opacity = r * lo;
