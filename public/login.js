@@ -22,6 +22,15 @@ const css = `
 .lg label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#6b6553}
 .lg input{padding:11px 12px;font-size:16px}
 .lg input:focus{background:#efe3c2}
+.lg .lg-terms{flex-direction:row;align-items:flex-start;gap:10px;font-size:14px;color:#1d1d1b;padding:8px 10px;border-radius:10px;cursor:pointer;transition:background .3s}
+.lg-terms input{position:absolute;opacity:0;width:1px;height:1px}
+.lg-box{flex:none;width:20px;height:20px;border-radius:6px;background:#fbf4e0;display:grid;place-items:center;margin-top:1px}
+.lg-terms input:checked+.lg-box{background:#1d1d1b}
+.lg-terms input:checked+.lg-box::after{content:'';width:10px;height:6px;margin-top:-3px;border:solid #f5ecd2;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.lg-terms:has(input:focus-visible),.lg-terms.flash{background:#efe3c2}
+.lg-terms a{color:#1d1d1b;text-decoration:underline}
+.lg.locked [data-p],.lg.locked .lg-submit{opacity:.45;cursor:not-allowed}
+.lg.locked [data-p]:hover,.lg.locked .lg-submit:hover{background:#fbf4e0}
 .lg-msg{margin:0;font-size:14px;padding:8px 10px;border-radius:10px;background:#efe3c2}
 .lg-msg.err{color:#9a3a12}
 .lg-submit{font-weight:600!important}
@@ -53,12 +62,15 @@ export function friendly(e) {
 }
 
 let dlg;
+const TERMS = 'termsAccepted'; // ISO-tijd waarop het vinkje bij de voorwaarden is gezet
+const accepted = () => { try { return localStorage.getItem(TERMS); } catch { return null; } };
 function build() {
   const st = document.createElement('style'); st.textContent = css; document.head.append(st);
   dlg = document.createElement('dialog'); dlg.className = 'lg'; dlg.setAttribute('aria-labelledby', 'lg-t');
   dlg.innerHTML = `<div class="lg-in">
 <button class="lg-x" type="button" aria-label="Close">×</button>
 <h2 id="lg-t">Log in</h2>
+<label class="lg-terms"><input type="checkbox" class="lg-agree"><span class="lg-box" aria-hidden="true"></span><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
 ${Object.keys(NAME).map((p) => `<button type="button" data-p="${p}">${LOGO[p]}Continue with ${NAME[p]}</button>`).join('')}
 <div class="lg-or">or</div>
 <form novalidate>
@@ -91,7 +103,19 @@ ${Object.keys(NAME).map((p) => `<button type="button" data-p="${p}">${LOGO[p]}Co
   fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } }).then((r) => r.json()).then((s) => {
     for (const b of dlg.querySelectorAll('[data-p]')) if (!s.external?.[b.dataset.p]) { b.setAttribute('aria-disabled', 'true'); b.insertAdjacentHTML('beforeend', '<small>Not available yet</small>'); }
   }).catch(() => {});
+  // Eerst akkoord met de voorwaarden (keuze Niek): tot dan zijn alle inlogknoppen grijs; een klik erop licht het vinkje op.
+  const agree = $('.lg-agree'), terms = $('.lg-terms');
+  agree.checked = !!accepted();
+  const lock = () => dlg.classList.toggle('locked', !agree.checked);
+  agree.onchange = () => { try { if (agree.checked) localStorage.setItem(TERMS, new Date().toISOString()); else localStorage.removeItem(TERMS); } catch {} lock(); };
+  lock();
+  const blocked = () => {
+    if (agree.checked) return false;
+    terms.classList.remove('flash'); void terms.offsetWidth; terms.classList.add('flash'); setTimeout(() => terms.classList.remove('flash'), 1200);
+    agree.focus(); return true;
+  };
   for (const b of dlg.querySelectorAll('[data-p]')) b.onclick = async () => {
+    if (blocked()) return;
     if (b.getAttribute('aria-disabled') === 'true') return say('This option is not available yet', true);
     const p = b.dataset.p;
     const { error } = await supabase.auth.signInWithOAuth({ provider: p, options: { redirectTo: location.href, scopes: p === 'azure' ? 'email' : undefined } });
@@ -105,6 +129,7 @@ ${Object.keys(NAME).map((p) => `<button type="button" data-p="${p}">${LOGO[p]}Co
   };
   form.onsubmit = async (e) => {
     e.preventDefault();
+    if (blocked()) return;
     const email = form.email.value.trim().toLowerCase(), password = form.password.value, name = form.name.value.trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) return say('Please enter a valid email address', true);
     if (signup && password.length < 8) return say('Password must be at least 8 characters', true);
@@ -112,7 +137,7 @@ ${Object.keys(NAME).map((p) => `<button type="button" data-p="${p}">${LOGO[p]}Co
     const sub = $('.lg-submit'); sub.disabled = true;
     try {
       if (signup) {
-        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name, full_name: name }, emailRedirectTo: location.origin } });
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name, full_name: name, terms_accepted_at: accepted() || new Date().toISOString() }, emailRedirectTo: location.origin } });
         if (error) return say(friendly(error), true);
         if (!data.session) return say('Check your email to confirm your account');
       } else {
@@ -155,5 +180,11 @@ export function mountAccount(acct) {
     if (pop && !acct.contains(e.target)) { pop.hidden = true; acct.querySelector('.snav-me').setAttribute('aria-expanded', 'false'); }
   });
   // Komt ook direct met de huidige sessie (INITIAL_SESSION), en na inloggen via Google/Microsoft/Facebook terug op de pagina.
-  supabase.auth.onAuthStateChange((event, session) => { render(session); if (event === 'SIGNED_IN' && dlg?.open) dlg.close(); });
+  supabase.auth.onAuthStateChange((event, session) => {
+    render(session);
+    if (event === 'SIGNED_IN' && dlg?.open) dlg.close();
+    // Akkoord met de voorwaarden ook bij het account bewaren (Google/Microsoft/Facebook/wachtwoord). setTimeout: Supabase-aanroepen niet binnen deze callback.
+    const at = accepted();
+    if (event === 'SIGNED_IN' && at && !session.user.user_metadata?.terms_accepted_at) setTimeout(() => supabase.auth.updateUser({ data: { terms_accepted_at: at } }), 0);
+  });
 }
