@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css?v=4">
+<link rel="stylesheet" href="/site.css?v=5">
 <title>Pricing · Foto naar lijnen</title>
 <style>
 .costs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}
@@ -32,10 +32,6 @@
 .prow .save{font-size:13px;font-weight:500;background:var(--or);color:#1d1d1b;border-radius:7px;padding:3px 8px;white-space:nowrap}
 .prow .pper{font-size:14px;white-space:nowrap;grid-column:5}
 @media(max-width:560px){.prow{grid-template-columns:20px 52px 1fr auto;gap:10px}.prow .pper{display:none}}
-/* keuze Niek: minder ruimte boven de kaarten, zodat ze bij openen meteen helemaal in beeld staan */
-.pagehead{padding-top:clamp(12px,1.4vw,20px)}
-.pagehead .h1{font-size:clamp(40px,4.4vw,64px)}
-.pagehead .lead{margin-top:10px!important;max-width:none;font-size:clamp(16px,1.2vw,18px)}
 .plans{margin-top:22px}
 .note{background:var(--card);border-radius:12px;padding:10px 14px;display:block;width:max-content;max-width:100%;margin:18px auto 0;font-size:15px;text-align:center}
 .billing{width:max-content;max-width:100%;margin:0 auto;display:flex} /* keuze Niek: schakelaar en melding gecentreerd */
@@ -43,7 +39,7 @@
 </style>
 </head>
 <body>
-<header class="pagehead wrap"><h1 class="h1">Simple <span class="o">pricing.</span></h1><p class="lead" style="margin-top:12px">Pay with tokens. Buy them when you need them, or save with a plan. Prices include 21% VAT, except Studio.</p></header>
+<header class="pagehead compact wrap"><h1 class="h1">Pricing for <span class="o">everyone.</span></h1><p class="lead" style="margin-top:12px">Pay with tokens. Buy them when you need them, or save with a plan. Prices include 21% VAT, except Studio.</p></header>
 <main>
 <section class="band" style="padding-top:16px"><div class="wrap">
   <div class="billing" role="group" aria-label="Billing">
