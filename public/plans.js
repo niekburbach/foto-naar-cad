@@ -1,14 +1,15 @@
 // Verdienmodel (keuze Niek 3 december 2026): los kopen per €5, maand- en jaarabonnement.
 // Betalen werkt nog niet: knoppen tonen "Coming soon".
 // Korting is ten opzichte van los kopen (€0,25 per token, incl. btw).
+// Jaarlijks (keuze Niek 4 december 2026): Basis €5, Pro €10 en Studio €35 per maand (Studio excl. btw).
 const PAYG = 0.25;
 window.PLANS = [
   { n: 'Free', free: true, t: 3, f: ['3 tokens when you sign up', 'Vector and illustrations', 'Your own gallery'] },
-  { n: 'Basis', m: 6.99, y: 69.99, t: 35, f: ['35 tokens every month', 'All styles and 3D', 'DXF, SVG and PNG export'] },
-  { n: 'Pro', m: 12.99, y: 129.99, t: 80, f: ['80 tokens every month', 'All styles and 3D', 'Sell your own packs'], hot: true },
-  { n: 'Studio', m: 39.99, y: 399.99, t: 300, vat: false, f: ['300 tokens every month, shared', 'Up to 5 users', 'Shared gallery', 'Invoice in your company name'] },
+  { n: 'Basis', m: 6.99, y: 60, t: 35, f: ['35 tokens every month', 'All styles and 3D', 'DXF, SVG and PNG export'] },
+  { n: 'Pro', m: 12.99, y: 120, t: 80, f: ['80 tokens every month', 'All styles and 3D', 'Sell your own packs'], hot: true },
+  { n: 'Studio', m: 39.99, y: 420, t: 300, vat: false, f: ['300 tokens every month, shared', 'Up to 5 users', 'Shared gallery', 'Invoice in your company name'] },
 ];
-const eur = (v) => '€' + v.toFixed(2).replace('.', ',');
+const eur = (v) => '€' + (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')); // €5 in plaats van €5,00
 const off = (perMonthInclVat, t) => Math.round((1 - perMonthInclVat / t / PAYG) * 100);
 window.renderPlans = (el, home, mode = 'monthly') => {
   if (mode === 'payg') return window.renderPayg(el);
