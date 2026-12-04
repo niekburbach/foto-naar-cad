@@ -11,7 +11,21 @@ window.PLANS = [
 ];
 const eur = (v) => '€' + (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')); // €5 in plaats van €5,00
 const off = (perMonthInclVat, t) => Math.round((1 - perMonthInclVat / t / PAYG) * 100);
+// Homepage (keuze Niek): vier kaarten naast elkaar: Free, Pay as you go, Monthly, Yearly. Bedragen komen uit PLANS.
+window.renderHome = (el) => {
+  const pay = window.PLANS.filter((x) => !x.free), free = window.PLANS[0];
+  const best = (k) => Math.max(...pay.map((x) => off((k === 'y' ? x.y / 12 : x.m) * (x.vat === false ? 1.21 : 1), x.t)));
+  const row = (k) => `<ul>${pay.map((x) => `<li>${x.n}: ${eur(k === 'y' ? x.y / 12 : x.m)} / month${x.vat === false ? ' excl. VAT' : ''}, ${x.t} tokens</li>`).join('')}</ul>`;
+  const card = (cls, img, name, price, extra, body, btn, mode) => `<div class="card plan${cls}">${img ? `<img class="pic" src="/onboarding/plans/${img}.webp?v=2" alt="">` : '<div class="pic gap" aria-hidden="true"></div>'}<b>${name}</b><div class="price">${price}</div>${extra}${body}<a class="btn" href="/pricing?mode=${mode}">${btn}</a></div>`;
+  el.innerHTML = [
+    card('', '', 'Free', '€0 <small>once</small>', '', `<ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul>`, 'Start free', 'monthly'),
+    card('', 'payg', 'Pay as you go', '€5 <small>= 20 tokens</small>', '<div class="sub mute">Top up when you need it. No subscription.</div>', '<ul><li>€0,25 per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul>', 'Top up', 'payg'),
+    card(' hot', 'basis', 'Monthly', `<small>from</small> ${eur(Math.min(...pay.map((x) => x.m)))} <small>/ month</small>`, `<span class="save">up to ${best('m')}% off</span>`, row('m'), 'See monthly plans', 'monthly'),
+    card('', 'studio', 'Yearly', `<small>from</small> ${eur(Math.min(...pay.map((x) => x.y / 12)))} <small>/ month</small>`, `<span class="save">up to ${best('y')}% off</span>`, row('y'), 'See yearly plans', 'yearly'),
+  ].join('');
+};
 window.renderPlans = (el, home, mode = 'monthly') => {
+  if (home) return window.renderHome(el);
   if (mode === 'payg') return window.renderPayg(el);
   el.innerHTML = window.PLANS.map((x) => {
     let price, sub = '', save = '';

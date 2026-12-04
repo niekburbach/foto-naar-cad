@@ -58,7 +58,7 @@
 </div></section>
 </main>
 <script src="/site.js"></script>
-<script src="/plans.js?v=6"></script>
+<script src="/plans.js?v=7"></script>
 <script>
 const plansEl = document.getElementById('plans');
 const showPlans = (mode) => {
@@ -68,7 +68,7 @@ const showPlans = (mode) => {
   document.querySelectorAll('.billing button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
 };
 document.querySelectorAll('.billing button').forEach((b) => b.addEventListener('click', () => showPlans(b.dataset.mode)));
-showPlans('monthly');
+showPlans(['payg', 'monthly', 'yearly'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : 'monthly'); // van de homepage met een gekozen optie
 document.addEventListener('click', (e) => { const b = e.target.closest('.soon'); if (!b) return; e.preventDefault(); b.textContent = 'Coming soon'; document.getElementById('soonNote').animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], 300); });
 </script>
 </body>
