@@ -24,14 +24,14 @@ window.renderPlans = (el, home, mode = 'monthly') => {
       save = `${off(incl, x.t)}% off pay as you go`;
     }
     // beeld per abonnement (keuze Niek): huis, groot gebouw, hele stad; steeds verder uitgezoomd en meer mensen
-    const pic = x.img ? `<img class="pic" src="/onboarding/plans/${x.img}.webp" alt="">` : '';
+    const pic = x.img ? `<img class="pic" src="/onboarding/plans/${x.img}.webp?v=2" alt="">` : '';
     return `<div class="card plan${x.hot ? ' hot' : ''}">${pic}<b>${x.n}</b><div class="price">${price}</div>${sub ? `<div class="sub mute">${sub}</div>` : ''}${save ? `<span class="save">${save}</span>` : ''}<ul>${x.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">${x.free ? 'Start free' : 'Choose ' + x.n}</a></div>`;
   }).join('');
 };
 window.renderPayg = (el) => {
   const free = window.PLANS[0];
   el.innerHTML = `<div class="card plan"><b>${free.n}</b><div class="price">€0 <small>once</small></div><ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">Start free</a></div>
-  <div class="card plan hot topup"><img class="pic" src="/onboarding/plans/payg.webp" alt=""><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>20</span> tokens</small></div><div class="sub">In steps of €5. No subscription.</div>
+  <div class="card plan hot topup"><img class="pic" src="/onboarding/plans/payg.webp?v=2" alt=""><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>20</span> tokens</small></div><div class="sub">In steps of €5. No subscription.</div>
   <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><span data-amt2>€5</span><button type="button" data-step="1" aria-label="More">+</button></div>
   <ul><li>€0,25 per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing">Buy tokens</a></div>`;
   let n = 1;
