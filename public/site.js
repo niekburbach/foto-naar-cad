@@ -26,11 +26,12 @@
 @media(max-width:720px){.snav-links{display:none}.snav-menu{display:block}.snav-acct{margin-left:6px}
  .snav.open .snav-links{display:flex;flex-direction:column;position:absolute;top:100%;left:16px;right:16px;background:#fbf4e0;border:0;box-shadow:0 12px 30px -12px rgba(29,29,27,.35);border-radius:12px;padding:8px}}
 .sfoot{position:relative;font:15px/1.5 Outfit,system-ui,sans-serif;color:#1d1d1b;background:#3e6b3c url(/onboarding/header.webp) center 92%/cover no-repeat;min-height:420px;display:flex;align-items:center;justify-content:center}
-.sfoot-in{margin:40px auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:20px;width:min(1240px,100% - 2 * max(3vw,16px))}
+.sfoot-in{margin:40px auto;background:rgba(245,236,210,.95);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:20px;width:min(1240px,100% - 2 * max(3vw,16px))}
 .sfoot-in b{display:block;margin-bottom:6px;font-weight:600}
 .sfoot-in a{display:block;color:#1d1d1b;text-decoration:none;opacity:.8;font-size:14px}.sfoot-in a:hover{opacity:1;text-decoration:underline}
 .sfoot-in p{margin:0;font-size:14px;max-width:30em}
-@media(max-width:720px){.sfoot-in{grid-template-columns:1fr 1fr}}`;
+.sfoot-in .sfoot-copy{grid-column:1/-1;font-size:13px;opacity:.7;margin-top:4px}
+@media(max-width:720px){.sfoot-in{grid-template-columns:1fr 1fr}.sfoot-in>div:first-child{grid-column:1/-1}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.append(st);
   if (!document.querySelector('link[href*="Outfit"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap'; document.head.append(l); }
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
@@ -68,8 +69,10 @@
     const f = document.createElement('footer'); f.className = 'sfoot';
     f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
 <div><b>Make</b><a href="/vector?mode=vector">Vector / DXF</a><a href="/vector?mode=3d">3D model</a><a href="/vector?mode=gouache">Illustration</a></div>
-<div><b>Explore</b><a href="/gallery">Gallery</a><a href="/packs">Packs</a><a href="/pricing">Pricing</a></div>
-<div><b>Account</b><a href="/profile">Profile</a><a href="/profile#settings">Settings</a></div></div>`;
+<div><b>Explore</b><a href="/gallery">Gallery</a><a href="/packs">Packs</a><a href="/pricing">Pricing</a><a href="/about">About</a></div>
+<div><b>Help</b><a href="/help">Help &amp; FAQ</a><a href="/contact">Contact</a><a href="/profile">Profile</a><a href="/profile#settings">Settings</a></div>
+<div><b>Legal</b><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><a href="/cookies">Cookie policy</a><a href="/refunds">Refunds</a><a href="/contact#legal">Legal notice</a></div>
+<p class="sfoot-copy">© ${new Date().getFullYear()} Foto naar lijnen</p></div>`;
     document.body.append(f);
   }
 })();
