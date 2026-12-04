@@ -198,6 +198,7 @@ body.view3d .tools3d{display:flex!important}
 @media(prefers-reduced-motion:reduce){.exp{transition:none}}
 /* bibliotheek onder de vouw */
 .below{width:min(var(--page),100% - 2 * var(--gut));margin:0 auto;padding:0 0 60px}
+@media(min-width:761px){.below{padding-top:60px}} /* keuze Niek: 'Recent drawings' pas onder de vouw */
 .below .shelf{margin-top:28px}
 .gen[data-mode=style] ~ .below .shelf-app,.gen:not([data-mode=style]) ~ .below .shelf-style{display:none}
 /* mobiel: alles onder elkaar, balk blijft één rij */
@@ -343,6 +344,6 @@ body.view3d .tools3d{display:flex!important}
 <script type="module" src="app.js?v=19"></script>
 <script type="module" src="gouache.js?v=17"></script>
 <script type="module" src="generator.js?v=18"></script>
-<script type="module" src="tile3d.js?v=20"></script>
+<script type="module" src="tile3d.js?v=21"></script>
 </body>
 </html>

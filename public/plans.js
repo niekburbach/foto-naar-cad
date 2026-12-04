@@ -43,13 +43,23 @@ window.renderPlans = (el, home, mode = 'monthly') => {
     return `<div class="card plan${x.hot ? ' hot' : ''}">${pic}<b>${x.n}</b><div class="price">${price}</div>${sub ? `<div class="sub mute">${sub}</div>` : ''}${save ? `<span class="save">${save}</span>` : ''}<ul>${x.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">${x.free ? 'Start free' : 'Choose ' + x.n}</a></div>`;
   }).join('');
 };
+// Los kopen in stappen van €5 (keuze Niek 4 december 2026): elke stap van €5 geeft 2 tokens meer bonus dan de vorige,
+// dus €5 = 15, €10 = 32 (+17), €15 = 51 (+19), €20 = 72 (+21), €25 = 95 (+23), €30 = 120 (+25); daarna steeds +25.
+window.paygTokens = (n) => { let t = PACK; for (let k = 1; k < n; k++) t += Math.min(PACK + 2 * k, 25); return t; };
 window.renderPayg = (el) => {
-  const free = window.PLANS[0];
+  const free = window.PLANS[0], STEPS = 10, tok = window.paygTokens;
+  const per = (n) => '€' + ((n * 5) / tok(n)).toFixed(2).replace('.', ',');
+  const rows = Array.from({ length: STEPS }, (_, i) => i + 1).map((n) => {
+    const bonus = tok(n) - n * PACK;
+    return `<button type="button" class="prow" data-n="${n}" aria-pressed="${n === 1}"><i aria-hidden="true"></i><b>€${n * 5}</b><span class="ptok">${tok(n)} tokens</span>${bonus ? `<span class="save">+${bonus} free</span>` : ''}<span class="pper mute">${per(n)} per token</span></button>`;
+  }).join('');
   el.innerHTML = `<div class="card plan"><div class="pic gap" aria-hidden="true"></div><b>${free.n}</b><div class="price">€0 <small>once</small></div><ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">Start free</a></div>
-  <div class="card plan hot topup"><div class="picbox"><img class="pic" src="/onboarding/plans/payg.webp?v=2" alt=""><span class="tip">Student tip</span></div><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>15</span> tokens</small></div><div class="sub">In steps of €5. No subscription.</div>
-  <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><span data-amt2>€5</span><button type="button" data-step="1" aria-label="More">+</button></div>
-  <ul><li>€0,33 per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing">Buy tokens</a></div>`;
-  let n = 1;
-  const upd = () => { const a = '€' + n * 5; el.querySelector('[data-amt]').textContent = a; el.querySelector('[data-amt2]').textContent = a; el.querySelector('[data-tok]').textContent = n * PACK; };
-  el.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { n = Math.max(1, Math.min(40, n + +b.dataset.step)); upd(); }));
+  <div class="card plan hot topup"><div class="picbox"><img class="pic" src="/onboarding/plans/payg.webp?v=2" alt=""><span class="tip">Student tip</span></div><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>15</span> tokens</small></div><div class="sub">No subscription. More tokens per euro on bigger top-ups.</div>
+  <ul><li><span data-per>${per(1)}</span> per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing">Buy tokens</a></div>
+  <div class="card plist" role="group" aria-label="Choose an amount"><b class="plist-h">Choose an amount</b>${rows}</div>`;
+  const pick = (n) => {
+    el.querySelector('[data-amt]').textContent = '€' + n * 5; el.querySelector('[data-tok]').textContent = tok(n); el.querySelector('[data-per]').textContent = per(n);
+    el.querySelectorAll('.prow').forEach((r) => r.setAttribute('aria-pressed', +r.dataset.n === n));
+  };
+  el.querySelectorAll('.prow').forEach((r) => r.addEventListener('click', () => pick(+r.dataset.n)));
 };

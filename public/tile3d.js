@@ -4,6 +4,8 @@
 const cv = document.getElementById('tile3d');
 // zichtbaar deel van de hoek-*.webp beelden (gemeten): 5–95% van de breedte, 4,5–95,5% van de hoogte
 const SUBJ = { x0: 0.05, x1: 0.95, y0: 0.045, y1: 0.955 };
+// keuze Niek (4 dec): even hoog als de getekende scooters; alleen kleiner als het model anders buiten de tegel zou steken
+const FITW = 0.94;
 if (cv) {
   let started = false, visible = false, raf = 0, frame = null;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,8 +44,8 @@ if (cv) {
       function refit(w, h) {
         const tg = target() || { H: 0.73, W: 0.86, bottom: 0.92 }, asp = w / h;
         let d = R * 8, e = extents(d), k = 1;
-        for (let i = 0; i < 3; i++) { k = Math.min((2 * tg.H) / (e.top + e.bot), (tg.W * asp) / e.x); d /= k; e = extents(d); } // twee keer bijstellen: perspectief
-        k = Math.min((2 * tg.H) / (e.top + e.bot), (tg.W * asp) / e.x); d /= k; e = extents(d);
+        for (let i = 0; i < 3; i++) { k = Math.min((2 * tg.H) / (e.top + e.bot), (FITW * asp) / e.x); d /= k; e = extents(d); } // twee keer bijstellen: perspectief
+        k = Math.min((2 * tg.H) / (e.top + e.bot), (FITW * asp) / e.x); d /= k; e = extents(d);
         fit = { d, shift: 2 * tg.bottom - 1 - e.bot }; // naar beneden schuiven tot de onderkant gelijk ligt met de andere tegels
       }
       frame = (t = 0) => {
