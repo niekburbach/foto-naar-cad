@@ -33,6 +33,8 @@ p{margin:0 0 12px}
 .plan.hot{background:var(--g1);color:#f5ecd2;border-color:var(--g1)}
 .plan.hot .mute{color:#d9e2c4}
 .plan .pic{display:block;width:calc(100% + 56px);max-width:none;margin:-30px -28px 12px;aspect-ratio:4/3;object-fit:cover;border-radius:28px 28px 0 0;background:var(--card2)}
+.plan .pic.gap{background:none}
+@media(max-width:520px){.plan .pic.gap{display:none}}
 .plan .price{white-space:nowrap;font-size:clamp(38px,3.6vw,52px);font-weight:500;letter-spacing:-.04em;line-height:1}
 .plan .sub{font-size:15px;margin-top:-2px}
 .plan.hot .sub{color:#d9e2c4}
