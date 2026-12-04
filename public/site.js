@@ -101,3 +101,21 @@ window.libCode = () => {
 };
 // Voorkeur uit het profiel: standaard eenheid voor DXF-blokken in de vectortool.
 try { const u = localStorage.getItem('prefUnit'), el = document.getElementById('unit'); if (u && el && el.tagName === 'SELECT' && location.pathname.startsWith('/vector')) { el.value = u; el.dispatchEvent(new Event('change', { bubbles: true })); } } catch {}
+// Melding over opslag (keuze Niek): alleen noodzakelijke opslag, geen tracking, dus alleen uitleg + "Got it". Keuze onthouden in localStorage.
+(() => {
+  let seen = false; try { seen = !!localStorage.getItem('cookieNotice'); } catch {}
+  if (seen || document.body.dataset.foot === 'none') return;
+  const st = document.createElement('style');
+  st.textContent = `.scookie{position:fixed;left:max(3vw,16px);bottom:16px;z-index:60;max-width:420px;background:#efe3c2;color:#1d1d1b;border-radius:16px;padding:16px 18px;font:15px/1.45 Outfit,system-ui,sans-serif;box-shadow:0 14px 34px -14px rgba(29,29,27,.45);display:flex;flex-direction:column;gap:12px;animation:scookie .35s ease-out}
+.scookie p{margin:0}.scookie a{color:#3e6b3c}
+.scookie div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scookie button{border:0;border-radius:9px;padding:8px 18px;background:#fbf4e0;color:#1d1d1b;font:500 15px/1.2 Outfit,system-ui,sans-serif;cursor:pointer}
+.scookie button:hover{background:#fff}
+@keyframes scookie{from{opacity:0;transform:translateY(10px)}}
+@media(max-width:520px){.scookie{right:16px;max-width:none}}`;
+  document.head.append(st);
+  const box = document.createElement('div'); box.className = 'scookie'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Cookies');
+  box.innerHTML = '<p>We only use storage the site needs to work, like keeping you signed in and remembering your gallery. No ads, no tracking.</p><div><button type="button">Got it</button><a href="/cookies">Cookie policy</a></div>';
+  box.querySelector('button').onclick = () => { try { localStorage.setItem('cookieNotice', new Date().toISOString()); } catch {} box.remove(); };
+  document.body.append(box);
+})();
