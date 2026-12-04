@@ -3,6 +3,8 @@
 // schone lijntekening van maakt, en geeft die tekening als afbeelding terug.
 // De API-sleutel staat alleen hier op de server (secret WAVESPEED_API_KEY).
 
+import { handleAuth } from './auth.js';
+
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -44,6 +46,10 @@ const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtr
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/me' || url.pathname.startsWith('/auth/')) {
+      const res = await handleAuth(request, env, url);
+      if (res) return res;
+    }
     if (url.pathname === '/api/convert') {
       if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
       try {
