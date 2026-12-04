@@ -23,7 +23,9 @@
 .stepper{display:flex;align-items:center;gap:14px;margin-top:6px}
 .stepper button{width:42px;height:42px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:inherit;font-size:22px;cursor:pointer}
 .stepper span{font-size:20px;font-weight:500;min-width:52px;text-align:center}
-.note{background:var(--card);border-radius:12px;padding:10px 14px;display:inline-block;margin-top:18px;font-size:15px}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;display:block;width:max-content;max-width:100%;margin:18px auto 0;font-size:15px;text-align:center}
+.billing{width:max-content;max-width:100%;margin:0 auto;display:flex} /* keuze Niek: schakelaar en melding gecentreerd */
+@media(max-width:560px){.billing{width:auto}}
 </style>
 </head>
 <body>
