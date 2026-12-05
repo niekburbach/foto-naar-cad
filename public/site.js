@@ -63,16 +63,25 @@
     document.body.append(f);
   }
 })();
-// Mapjes (Gallery en Make): op de server bij de bibliotheekcode, dus ook op je andere apparaten.
+// Ingelogd staat de bibliotheek bij je account (cloud.js, Supabase); uitgelogd bij de bibliotheekcode (KV). Alle /api/lib-aanroepen
+// gaan via window.libFetch, dat zelf kiest. Lukt het laden van cloud.js niet, dan werkt alles zoals vroeger.
+window.cloudMod = import('/cloud.js').catch(() => null);
+window.libFetch = async (u, init) => { const m = await window.cloudMod; return m ? m.libFetch(u, init) : fetch(u, init); };
+window.libDbName = async () => { const m = await window.cloudMod; return m ? m.dbName() : 'foto-naar-cad'; };
+// Alleen ingelogd: een functie uit cloud.js aanroepen (anders null), bv. window.cloud('putGlb', key, blob).
+window.cloud = async (fn, ...a) => { const m = await window.cloudMod; await m?.ready; return m && m.user() ? m[fn](...a) : null; };
+// Instelling bewaren: in deze browser en, ingelogd, bij het account.
+window.savePref = (k, v) => { try { localStorage.setItem(k, v); } catch {} window.cloudMod.then((m) => m?.savePref(k, v)).catch(() => {}); };
+// Mapjes (Gallery en Make): op de server, dus ook op je andere apparaten.
 window.folders = {
   url: () => '/api/lib/folders?' + new URLSearchParams({ code: window.libCode() }),
   hdr: () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; },
-  async load() { const r = await fetch(this.url(), { headers: this.hdr() }); if (!r.ok) throw new Error('Folders could not be loaded (' + r.status + ').'); return (await r.json()).folders || []; },
+  async load() { const r = await window.libFetch(this.url(), { headers: this.hdr() }); if (!r.ok) throw new Error('Folders could not be loaded (' + r.status + ').'); return (await r.json()).folders || []; },
   async save(list) {
-    const r = await fetch(this.url(), { method: 'PUT', headers: { ...this.hdr(), 'Content-Type': 'application/json' }, body: JSON.stringify({ folders: list }) });
+    const r = await window.libFetch(this.url(), { method: 'PUT', headers: { ...this.hdr(), 'Content-Type': 'application/json' }, body: JSON.stringify({ folders: list }) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Saving folders failed (' + r.status + ').');
   },
-  newId: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  newId: () => window.cloudUser ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
 };
 // Oudere miniaturen van tekeningen hebben een lichtbeige achtergrond (#f1e9d2) ingebakken: die hier doorzichtig maken,
 // zodat alleen de achtergrond van de pagina te zien is. Wit binnen de figuur blijft.
@@ -100,7 +109,8 @@ window.libCode = () => {
   return c;
 };
 // Voorkeur uit het profiel: standaard eenheid voor DXF-blokken in de vectortool.
-try { const u = localStorage.getItem('prefUnit'), el = document.getElementById('unit'); if (u && el && el.tagName === 'SELECT' && location.pathname.startsWith('/vector')) { el.value = u; el.dispatchEvent(new Event('change', { bubbles: true })); } } catch {}
+{ const unit = () => { try { const u = localStorage.getItem('prefUnit'), el = document.getElementById('unit'); if (u && el && el.tagName === 'SELECT' && location.pathname.startsWith('/vector') && el.value !== u) { el.value = u; el.dispatchEvent(new Event('change', { bubbles: true })); } } catch {} };
+  unit(); addEventListener('cloud:prefs', unit); } // ingelogd: eenheid uit je profiel
 // Melding over opslag (keuze Niek): alleen noodzakelijke opslag, geen tracking, dus alleen uitleg + "Got it". Keuze onthouden in localStorage.
 (() => {
   let seen = false; try { seen = !!localStorage.getItem('cookieNotice'); } catch {}

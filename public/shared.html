@@ -32,10 +32,11 @@
   const $ = (id) => document.getElementById(id), t = new URLSearchParams(location.search).get('t') || '';
   const STYLE = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
   const styleOf = (m) => STYLE[m.mode] || 'Vector';
-  const blob = (m, kind) => '/api/shared/blob?' + new URLSearchParams({ t, ref: m.ref, kind });
+  const blob = (m, kind) => m[kind] || '/api/shared/blob?' + new URLSearchParams({ t, ref: m.ref, kind });
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   let items = [];
-  fetch('/api/shared?' + new URLSearchParams({ t })).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }).then((d) => {
+  // eerst een gedeelde map van een account (Supabase), anders een oude link uit de bibliotheek met code
+  window.cloudMod.then((m) => m?.sharedFolder(t)).catch(() => null).then((d) => d || fetch('/api/shared?' + new URLSearchParams({ t })).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; })).then((d) => {
     $('name').textContent = d.name; document.title = d.name + ' · Tracepaper Studio';
     items = d.items.sort((a, b) => b.date - a.date);
     $('status').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : 'Empty folder.';

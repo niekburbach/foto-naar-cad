@@ -339,11 +339,12 @@ async function rhinoExport(kind) {
 $('brhino').onchange = (e) => { const k = e.target.value; e.target.value = ''; if (k) rhinoExport(k); };
 // Export-stap van de generator: 3D-model downloaden als Rhino (.3dm), OBJ met textuur (.zip) of het originele GLB.
 // Is er van deze foto al een 3D-model (deze sessie, in deze browser of als link)? Dan toont de balk '3D' i.p.v. 'Different angle'.
-window.has3d = async () => !!(st.has3d || glbMem.get(st.glbKey) || st.glbUrl || (st.glbKey && (await getGlb(st.glbKey))));
+window.has3d = async () => !!(st.has3d || glbMem.get(st.glbKey) || st.glbUrl || (st.glbKey && ((await getGlb(st.glbKey)) || (await window.cloud('has3d', st.glbKey)))));
 // Hooks voor de generator: stand van het 3D-model als foto (voor de schilderstijlen), 3D-weergave verlaten, de huidige foto.
 window.snap3d = async () => whiteKeyPng(await v3d.snapshot(1536, false));
 window.leave3d = () => setView(st.ai ? 'cmp' : 'photo');
 window.appFile = () => st.file;
+window.appGlbKey = () => st.glbKey || ''; // illustraties van dezelfde foto horen bij hetzelfde object
 window.show3d = () => (st.has3d ? setView('3d') : make3d(null, true));
 // Export-stap: verwijzing naar de huidige tekening in de bibliotheek (voor mapjes), eerst uploaden als dat nog niet gebeurd is.
 window.currentRef = async () => {
@@ -401,6 +402,10 @@ async function make3d(own, onlyKnown) {
   try {
     // eerst kijken of dit model er al is (geheugen of deze browser): dan niet nog eens betalen, meteen tonen
     let glb = own || glbMem.get(st.glbKey) || (await getGlb(st.glbKey));
+    if (!glb && st.glbKey) { // ingelogd: het 3D-model staat bij je account (ook als het op een ander apparaat gemaakt is)
+      bar(5, 'Loading 3D model…'); glb = await window.cloud('getGlb', st.glbKey).catch(() => null);
+      if (glb) putGlb(st.glbKey, glb, true);
+    }
     if (!glb) {
       const known = (await store('readonly', (s) => s.getAll()).catch(() => [])).find((i) => objKey(i) === st.glbKey && i.glbUrl);
       if (known) { st.glbUrl = known.glbUrl; glb = await download(known.glbUrl, (f) => bar(5 + 90 * f, 'Loading 3D model… ' + Math.round(f * 100) + '%')); putGlb(st.glbKey, glb); }
@@ -459,7 +464,7 @@ $('b3d').onclick = () => make3d();
 // Perspectief-slider: helemaal links isometrie, naar rechts steeds meer groothoek (onthouden in deze browser).
 // Het getal is de brandpuntsafstand op kleinbeeld (36x24 mm), zoals bij een fotocamera.
 function showPersp() { const f = v3d.fovNow(); $('perspR').value = v3d.getPersp(); const mm = f ? 12 / Math.tan((f * Math.PI) / 360) : 0; $('perspOut').textContent = !f ? 'iso' : mm > 999 ? '>999 mm' : Math.round(mm) + ' mm'; }
-$('perspR').oninput = () => { v3d.setPersp($('perspR').value); try { localStorage.setItem('persp', String(v3d.getPersp())); } catch { /* niet erg */ } showPersp(); };
+$('perspR').oninput = () => { v3d.setPersp($('perspR').value); window.savePref('persp', String(v3d.getPersp())); showPersp(); };
 { let p = null; try { p = localStorage.getItem('persp'); if (p == null && localStorage.getItem('iso')) p = '0'; } catch { /* niet erg */ } if (p != null && p !== '') v3d.setPersp(+p); showPersp(); }
 // Eigen 3D-model gebruiken (link of .glb-bestand), bijvoorbeeld een model dat al in WaveSpeed staat: kost niets.
 $('bglb').onclick = async () => {
@@ -483,9 +488,10 @@ refresh();
 
 /* ---------- recente tekeningen: alleen in deze browser (IndexedDB), geen nieuwe AI-kosten bij terugzetten ---------- */
 const MAX_OBJECTS = 200; // objecten (foto's) in deze browser; de bibliotheek op de server is de vaste bewaarplek
-function db() {
+async function db() {
+  const name = await window.libDbName(); // ingelogd: per account een eigen kopie
   return new Promise((ok, bad) => {
-    const r = indexedDB.open('foto-naar-cad', 3);
+    const r = indexedDB.open(name, 3);
     r.onupgradeneeded = () => { const d = r.result; for (const n of ['glb', 'obj3d']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true }); };
     r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => bad(r.error);
     r.onblocked = () => { msg('Another tab of this site is holding the storage. Close the other tabs of this site and reload this page.'); };
@@ -500,7 +506,8 @@ async function store(mode, fn, name = 'recent') {
 }
 // 3D-modellen per foto bewaren, zodat een tweede kijkhoek niet opnieuw 20 cent kost (alleen de laatste 6).
 async function getGlb(key) { try { return (await store('readonly', (s) => s.get(key), 'glb')) || null; } catch { return null; } }
-async function putGlb(key, blob) {
+async function putGlb(key, blob, fromCloud) {
+  if (!fromCloud) window.cloud('putGlb', key, blob, st.file?.name || '').catch((e) => msg('The 3D model is shown, but saving it to your account failed: ' + e.message, true));
   try {
     await store('readwrite', (s) => s.put(blob, key), 'glb');
     const keys = await store('readonly', (s) => s.getAllKeys(), 'glb');
@@ -565,6 +572,7 @@ async function renderRecent() {
     del.onclick = async () => {
       if (!confirm('Delete this photo with all views (and the 3D model)?')) return;
       for (const it of g.items) libDelete(it);
+      window.cloud('deleteObject', g.key).catch(() => {});
       try { await store('readwrite', (s) => { for (const it of g.items) s.delete(it.id); }); await store('readwrite', (s) => s.delete(g.key), 'obj3d'); await store('readwrite', (s) => s.delete(g.key), 'glb'); } catch { /* niets */ }
       renderRecent();
     };
@@ -587,7 +595,7 @@ async function renderRecent() {
 }
 // 3D-object als plaatje bij het object bewaren (voor de kaart onderaan)
 async function save3dThumb(key) {
-  try { if (await store('readonly', (s) => s.get(key), 'obj3d')) return; const t = await v3d.thumb(240); if (t) await store('readwrite', (s) => s.put(t, key), 'obj3d'); renderRecent(); } catch { /* niets */ }
+  try { if (await store('readonly', (s) => s.get(key), 'obj3d')) return; const t = await v3d.thumb(240); if (t) { await store('readwrite', (s) => s.put(t, key), 'obj3d'); window.cloud('putGlbThumb', key, t).catch(() => {}); } renderRecent(); } catch { /* niets */ }
 }
 async function restore(it) {
   try {
@@ -605,7 +613,7 @@ async function restore(it) {
 }
 $('wis').onclick = async () => {
   if (!confirm('Clear all drawings, also from your library (and the 3D models in this browser)?')) return;
-  try { for (const it of await store('readonly', (s) => s.getAll())) libDelete(it); await store('readwrite', (s) => s.clear()); await store('readwrite', (s) => s.clear(), 'obj3d'); await store('readwrite', (s) => s.clear(), 'glb'); } catch { /* niets */ }
+  try { for (const it of await store('readonly', (s) => s.getAll())) { libDelete(it); window.cloud('deleteObject', objKey(it)).catch(() => {}); } await store('readwrite', (s) => s.clear()); await store('readwrite', (s) => s.clear(), 'obj3d'); await store('readwrite', (s) => s.clear(), 'glb'); } catch { /* niets */ }
   renderRecent();
 };
 renderRecent();
@@ -633,12 +641,12 @@ async function libUp(it, sid = it.sid || newSid()) {
   const fd = new FormData();
   fd.append('meta', JSON.stringify({ date: it.date, name: it.name, mode: it.mode, rect: it.rect, from3d: it.from3d, iso: !!it.iso, glbKey: it.glbKey, glbUrl: it.glbUrl || '' }));
   fd.append('a', it.ai, 'a.png'); fd.append('p', await smallPhoto(it.photo), 'p.jpg'); fd.append('t', it.thumb, 't.png');
-  const r = await fetch(libUrl('/api/lib/item', { id: sid }), { method: 'PUT', body: fd, headers: libHdr() });
+  const r = await window.libFetch(libUrl('/api/lib/item', { id: sid }), { method: 'PUT', body: fd, headers: libHdr() });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Saving to the library failed (' + r.status + ').');
   await store('readwrite', (s) => s.put({ ...it, sid }));
   return sid;
 }
-function libDelete(it) { if (it.sid) fetch(libUrl('/api/lib/item', { id: it.sid }), { method: 'DELETE', headers: libHdr() }).catch(() => {}); }
+function libDelete(it) { if (it.sid) window.libFetch(libUrl('/api/lib/item', { id: it.sid }), { method: 'DELETE', headers: libHdr() }).catch(() => {}); }
 let syncing = null;
 function syncLibrary() { return (syncing ||= doSync().finally(() => { syncing = null; })); }
 async function doSync() {
@@ -647,12 +655,20 @@ async function doSync() {
     // 1. wat alleen in deze browser staat (ook alles van de afgelopen dagen) naar de bibliotheek
     for (const it of await store('readonly', (s) => s.getAll())) if (!it.sid) { try { await libUp(it); up++; } catch (e) { problem = e.message; break; } }
     // 2. wat in de bibliotheek staat maar hier nog niet (bijvoorbeeld van een ander apparaat) ophalen
-    const r = await fetch(libUrl('/api/lib'), { headers: libHdr() });
+    const r = await window.libFetch(libUrl('/api/lib'), { headers: libHdr() });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Library not reachable.');
     const { items } = await r.json(); total = items.length;
+    if (window.cloudUser) { // ingelogd: het account is de bron, dus wat daar weg is, gaat hier ook weg
+      const live = new Set(items.map((m) => m.sid)), gone = (await store('readonly', (s) => s.getAll())).filter((i) => i.sid && !live.has(i.sid));
+      if (gone.length) { await store('readwrite', (s) => { for (const i of gone) s.delete(i.id); }); down++; }
+      const thumbs = new Set(await store('readonly', (s) => s.getAllKeys(), 'obj3d'));
+      for (const key of (await window.cloud('objects3d').catch(() => null)) || []) if (!thumbs.has(key)) {
+        const t = await window.cloud('getGlbThumb', key).catch(() => null); if (t) { await store('readwrite', (s) => s.put(t, key), 'obj3d'); down++; }
+      }
+    }
     const have = new Set((await store('readonly', (s) => s.getAll())).map((i) => i.sid));
     for (const m of items) if (!have.has(m.sid)) {
-      const get = async (k) => { const q = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind: k }), { headers: libHdr() }); if (!q.ok) throw new Error('ophalen mislukt'); return q.blob(); };
+      const get = async (k) => { const q = await window.libFetch(libUrl('/api/lib/blob', { id: m.sid, kind: k }), { headers: libHdr() }); if (!q.ok) throw new Error('ophalen mislukt'); return q.blob(); };
       try { const [ai, photo, t] = await Promise.all([get('a'), get('p'), get('t')]); await store('readwrite', (s) => s.add({ date: m.date, name: m.name, mode: m.mode, rect: m.rect, from3d: m.from3d, iso: !!m.iso, glbKey: m.glbKey || undefined, glbUrl: m.glbUrl || '', sid: m.sid, ai, photo, thumb: t })); down++; } catch { /* volgende keer opnieuw */ }
     }
   } catch (e) { problem = e.message; }
@@ -660,6 +676,8 @@ async function doSync() {
   $('libLine').textContent = problem ? 'Library: ' + problem : 'Saved in your library: ' + total + ' drawing' + (total === 1 ? '' : 's') + (up ? ' (' + up + ' just added)' : '') + '.';
 }
 $('libCode').textContent = libCode();
+addEventListener('cloud:change', () => syncLibrary().catch(() => {})); // ander apparaat heeft iets veranderd
+addEventListener('cloud:prefs', () => { const p = localStorage.getItem('persp'); if (p != null && p !== '') { v3d.setPersp(+p); showPersp(); } });
 $('libOther').onclick = () => {
   const c = (prompt('Enter the library code from your other device (shown at the bottom of the page there):', '') || '').trim().toLowerCase();
   if (!c) return;

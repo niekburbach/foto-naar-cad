@@ -80,11 +80,11 @@ function fit(img, max) { // canvas met de afbeelding, langste zijde hoogstens ma
 async function saveLib(blob, date = Date.now()) {
   const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), fd = new FormData();
   lastSid = id;
-  fd.append('meta', JSON.stringify({ date, name, mode: made }));
+  fd.append('meta', JSON.stringify({ date, name, mode: made, glbKey: window.appGlbKey?.() || '' }));
   fd.append('a', blob, 'a.png');
   fd.append('p', await toBlob(fit(src, 2048), 'image/webp', 0.9), 'p.webp'); // WebP houdt doorzichtigheid
   fd.append('t', await toBlob(fit(ai, 320), 'image/webp', 0.85), 't.webp');
-  const r = await fetch(libUrl('/api/lib/item', { id }), { method: 'PUT', body: fd });
+  const r = await window.libFetch(libUrl('/api/lib/item', { id }), { method: 'PUT', body: fd });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'error ' + r.status);
   renderLib();
 }
@@ -92,7 +92,7 @@ const STYLE_NAME = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial',
 const styleName = (m) => STYLE_NAME[m] || m;
 async function renderLib() {
   try {
-    const r = await fetch(libUrl('/api/lib'));
+    const r = await window.libFetch(libUrl('/api/lib'));
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'error ' + r.status);
     const items = (await r.json()).items.sort((a, b) => b.date - a.date);
     $('libLine').textContent = items.length ? items.length + ' illustration' + (items.length === 1 ? '' : 's') + ' saved.' : 'Nothing saved yet. Every AI illustration is saved here automatically.';
@@ -100,7 +100,7 @@ async function renderLib() {
     for (const m of items) {
       const el = document.createElement('div'); el.className = 'card';
       el.innerHTML = '<button type="button" class="open"><img alt=""></button><div class="meta"><b></b><span></span></div><div class="acts"><button type="button" class="link dl">Download</button><button type="button" class="link del">Delete</button></div>';
-      const img = el.querySelector('img'); img.loading = 'lazy'; img.alt = m.name; img.src = libUrl('/api/lib/blob', { id: m.sid, kind: 't' });
+      const img = el.querySelector('img'); img.loading = 'lazy'; img.alt = m.name; img.src = m.thumbUrl || libUrl('/api/lib/blob', { id: m.sid, kind: 't' });
       el.querySelector('.open').setAttribute('aria-label', 'Open ' + m.name);
       el.querySelector('b').textContent = styleName(m.mode); // geen bestandsnaam (keuze Niek)
       el.querySelector('span').textContent = new Date(m.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -108,7 +108,7 @@ async function renderLib() {
       el.querySelector('.dl').onclick = async () => { try { saveFile(await libBlob(m, 'a'), m.name + '_' + m.mode + '.png'); } catch (e) { say(e.message, true); } };
       el.querySelector('.del').onclick = async () => {
         if (!confirm('Delete "' + m.name + '" (' + styleName(m.mode) + ')? This cannot be undone.')) return;
-        await fetch(libUrl('/api/lib/item', { id: m.sid }), { method: 'DELETE' }).catch(() => {});
+        await window.libFetch(libUrl('/api/lib/item', { id: m.sid }), { method: 'DELETE' }).catch(() => {});
         renderLib();
       };
       $('lib').append(el);
@@ -116,7 +116,7 @@ async function renderLib() {
   } catch (e) { $('libLine').textContent = 'Could not load saved illustrations: ' + e.message; }
 }
 async function libBlob(m, kind) {
-  const r = await fetch(libUrl('/api/lib/blob', { id: m.sid, kind }));
+  const r = await window.libFetch(libUrl('/api/lib/blob', { id: m.sid, kind }));
   if (!r.ok) throw new Error('Fetching failed (' + r.status + ').');
   return r.blob();
 }
@@ -132,6 +132,7 @@ async function openLib(m) {
   } catch (e) { say(e.message, true); } finally { $('busy').hidden = true; }
 }
 renderLib();
+addEventListener("cloud:change", () => renderLib()); // ander apparaat: nieuwe of verwijderde illustraties
 
 // ---------- voorbeeld ----------
 // Vergelijk: links van de schuif de foto, rechts de gouache, allebei in hetzelfde vak (de maat van de gouache).

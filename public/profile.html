@@ -19,25 +19,26 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
 <body>
-<header class="pagehead wrap"><h1 class="h1" id="hi">Welcome.</h1><p class="lead" style="margin-top:12px">Accounts with e-mail login are coming soon. For now your work is kept with your library code.</p></header>
+<header class="pagehead wrap"><h1 class="h1" id="hi">Welcome.</h1><p class="lead" style="margin-top:12px" id="lead">Log in to keep your work on all your devices. Until then it is kept with your library code.</p>
+<p style="margin-top:20px" id="loginRow"><button class="btn" type="button" id="login">Log in</button></p></header>
 <main class="band wrap prof" style="padding-top:20px">
   <section class="card">
     <div class="av" id="av">?</div>
     <h3 style="margin-top:14px">Your profile</h3>
     <form id="nameForm" class="set" style="margin-top:10px">
       <div><label for="name">Name</label><input id="name" maxlength="40" autocomplete="name" placeholder="Your name" style="width:100%"></div>
-      <div><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="you@studio.com" style="width:100%" disabled><p class="mute" style="font-size:13px;margin:4px 0 0">Login with e-mail opens soon.</p></div>
+      <div id="emailRow" hidden><label for="email">E-mail</label><input id="email" type="email" readonly style="width:100%"></div>
       <div class="row"><button class="btn" type="submit">Save</button><span class="ok" id="saved" role="status"></span></div>
     </form>
-    <p style="margin:18px 0 0"><a class="btn ghost" href="/gallery">Open my gallery</a></p>
+    <p style="margin:18px 0 0;display:flex;gap:10px;flex-wrap:wrap"><a class="btn ghost" href="/gallery">Open my gallery</a><button class="btn ghost plain" type="button" id="signout" hidden>Sign out</button></p>
   </section>
   <section class="card set" id="settings">
     <h3>Settings</h3>
-    <div><label>Library code</label><div class="row"><code id="code"></code><button class="pill" type="button" id="copy">Copy</button><button class="pill" type="button" id="other">Use another code</button></div>
+    <div id="libSet"><label>Library code</label><div class="row"><code id="code"></code><button class="pill" type="button" id="copy">Copy</button><button class="pill" type="button" id="other">Use another code</button></div>
       <p class="mute" style="font-size:14px;margin:6px 0 0">Enter this code on another device to see the same gallery. Keep it private: anyone with the code can see and delete your work.</p>
       <form id="otherForm" class="row" hidden style="margin-top:8px"><input id="otherCode" placeholder="Paste a code" style="flex:1;min-width:200px" autocomplete="off"><button class="btn plain" type="submit">Use</button><span class="mute" id="otherMsg" style="font-size:14px"></span></form></div>
     <div><label for="unit">Default unit for DXF blocks</label><select id="unit"><option>mm</option><option>cm</option><option>m</option></select></div>
-    <div><label>Tokens</label><p style="margin:0">Free plan · token counting starts when payments open. <a href="/pricing" style="color:var(--g1)">See plans</a></p></div>
+    <div><label>Tokens</label><p style="margin:0" id="tokens">Free plan · token counting starts when payments open. <a href="/pricing" style="color:var(--g1)">See plans</a></p></div>
   </section>
 </main>
 <script src="/site.js"></script>
@@ -45,10 +46,23 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
 {
   const $ = (id) => document.getElementById(id);
   const get = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const show = () => { const n = get('profileName'); $('name').value = n; $('av').textContent = n ? n.trim()[0].toUpperCase() : '?'; $('hi').innerHTML = n ? 'Hi, <span class="g"></span>' : 'Welcome.'; if (n) $('hi').querySelector('span').textContent = n + '.'; };
+  const show = () => { const n = get('profileName'); $('name').value = n; if (!$('av').querySelector('img')) $('av').textContent = n ? n.trim()[0].toUpperCase() : '?'; $('hi').innerHTML = n ? 'Hi, <span class="g"></span>' : 'Welcome.'; if (n) $('hi').querySelector('span').textContent = n + '.'; $('unit').value = get('prefUnit') || 'mm'; };
   $('code').textContent = libCode(); show();
-  $('unit').value = get('prefUnit') || 'mm'; $('unit').onchange = () => set('prefUnit', $('unit').value);
-  $('nameForm').onsubmit = (e) => { e.preventDefault(); set('profileName', $('name').value.trim()); show(); $('saved').textContent = 'Saved'; setTimeout(() => location.reload(), 600); };
+  $('unit').onchange = () => window.savePref('prefUnit', $('unit').value);
+  $('nameForm').onsubmit = (e) => { e.preventDefault(); window.savePref('profileName', $('name').value.trim()); show(); $('saved').textContent = 'Saved'; setTimeout(() => { $('saved').textContent = ''; }, 1500); };
+  $('login').onclick = () => import('/login.js').then((m) => m.openLogin());
+  addEventListener('cloud:prefs', show); // naam of eenheid gewijzigd (ook op een ander apparaat)
+  // Ingelogd: account tonen (naam, e-mail, foto, tokens) en de bibliotheekcode verbergen, want je werk staat bij je account.
+  window.cloudMod.then(async (m) => {
+    const acc = await m?.account(); if (!acc) return;
+    $('lead').textContent = 'Your work is saved to your account and looks the same on every device.';
+    $('loginRow').hidden = true; $('libSet').hidden = true; $('emailRow').hidden = false; $('email').value = acc.email; $('signout').hidden = false;
+    $('signout').onclick = () => m.signOut();
+    if (acc.picture) { const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = acc.picture; img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit'; $('av').replaceChildren(img); }
+    const p = await m.profile();
+    if (p) $('tokens').innerHTML = '<b>' + p.tokens + '</b> token' + (p.tokens === 1 ? '' : 's') + ' · <a href="/pricing" style="color:var(--g1)">See plans</a>';
+    show();
+  }).catch(() => {});
   $('copy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); }).catch(() => {});
   $('other').onclick = () => { $('otherForm').hidden = false; $('otherCode').focus(); };
   $('otherForm').onsubmit = (e) => { e.preventDefault(); const c = $('otherCode').value.trim().toLowerCase(); if (!/^[a-z0-9]{24,48}$/.test(c)) { $('otherMsg').textContent = 'That is not a valid code.'; return; } set('libcode', c); $('code').textContent = c; $('otherMsg').textContent = 'Done. Your gallery now uses this code.'; };

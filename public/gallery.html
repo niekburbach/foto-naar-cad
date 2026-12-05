@@ -110,7 +110,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   const ref = (m) => m._k + ':' + m.sid;
   let shares = {}, items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const thumb = (m) => url('/api/lib/blob', { id: m.sid, kind: 't' }, m._k);
+  const thumb = (m) => m.thumbUrl || url('/api/lib/blob', { id: m.sid, kind: 't' }, m._k);
   const inFolder = (f) => items.filter((m) => f.items.includes(ref(m)));
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   async function saveFolders() { try { await window.folders.save(folders); } catch (e) { $('status').textContent = e.message; } }
@@ -200,13 +200,13 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
       if (a === 'ren') { closeMenu(); return renameForm(el, f); }
       if (a === 'share' || a === 'copy') {
         try {
-          if (!sh) { const r = await fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'POST', headers: hdr() }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); shares[f.id] = j.token; }
+          if (!sh) { const r = await window.libFetch('/api/lib/share' + libq({ folder: f.id }), { method: 'POST', headers: hdr() }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); shares[f.id] = j.token; }
           const link = location.origin + '/shared?t=' + shares[f.id];
           await navigator.clipboard?.writeText(link).catch(() => {}); closeMenu(); draw(); toast('Link copied. Anyone with it can view and download.');
         } catch (err) { closeMenu(); toast('Sharing failed: ' + err.message); }
         return;
       }
-      if (a === 'unshare') { await fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; closeMenu(); draw(); return toast('Link stopped working.'); }
+      if (a === 'unshare') { await window.libFetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; closeMenu(); draw(); return toast('Link stopped working.'); }
       if (a === 'zip') { closeMenu(); return downloadAll(f.name, list); }
       if (a === 'dup') { folders.push({ id: window.folders.newId(), name: (f.name + ' copy').slice(0, 60), items: [...f.items] }); closeMenu(); draw(); saveFolders(); return toast('Folder duplicated.'); }
       if (a === 'pin') { f.pin = !f.pin; closeMenu(); draw(); return saveFolders(); }
@@ -215,13 +215,13 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
         const to = folders.find((x) => x.id === b.dataset.to);
         if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Move ' + f.items.length + ' into ' + to.name + '? Click again'; return; }
         to.items = [...new Set([...to.items, ...f.items])]; folders = folders.filter((x) => x !== f);
-        if (shares[f.id]) { fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
+        if (shares[f.id]) { window.libFetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
         closeMenu(); draw(); saveFolders(); return toast('Combined into ' + to.name + '.');
       }
       if (a === 'del') {
         if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete folder? Click again'; return; }
         folders = folders.filter((x) => x !== f); closeMenu(); draw(); saveFolders(); // alleen het mapje; de tekeningen blijven in Recent
-        if (shares[f.id]) { fetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
+        if (shares[f.id]) { window.libFetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; }
         return toast('Folder deleted. Drawings stay in All.');
       }
     };
@@ -235,7 +235,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     try {
       const { zip } = await import('/zip.js'), used = {}, files = [];
       for (const m of list) {
-        const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: 'a' }, m._k), { headers: hdr() }); if (!r.ok) continue;
+        const r = await window.libFetch(url('/api/lib/blob', { id: m.sid, kind: 'a' }, m._k), { headers: hdr() }); if (!r.ok) continue;
         const base = styleOf(m).toLowerCase() + (m.from3d ? '-3d' : ''), n = (used[base] = (used[base] || 0) + 1);
         files.push([base + '-' + n + '.png', new Uint8Array(await r.arrayBuffer())]);
       }
@@ -244,7 +244,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     } catch (e) { toast('Download failed: ' + e.message); }
   }
   $('filters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; draw(); };
-  async function blobUrl(m, k) { const r = await fetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
+  async function blobUrl(m, k) { const r = await window.libFetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
   function chips() {
     $('dFolders').innerHTML = folders.length ? folders.map((f) => `<button class="pill" type="button" data-f="${f.id}" aria-pressed="${f.items.includes(ref(cur))}">${esc(f.name)}</button>`).join('') : '<span class="mute" style="font-size:14px">No folders yet.</span>';
   }
@@ -268,16 +268,18 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   $('dlg').addEventListener('close', () => { urls.forEach(URL.revokeObjectURL); urls = []; });
   $('dDel').onclick = async () => {
     if ($('dDel').dataset.sure !== '1') { $('dDel').dataset.sure = '1'; $('dDel').textContent = 'Click again to delete'; setTimeout(() => { $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; }, 3000); return; }
-    await fetch(url('/api/lib/item', { id: cur.sid }, cur._k), { method: 'DELETE', headers: hdr() }).catch(() => {});
+    await window.libFetch(url('/api/lib/item', { id: cur.sid }, cur._k), { method: 'DELETE', headers: hdr() }).catch(() => {});
     const r = ref(cur); let changed = false; for (const f of folders) if (f.items.includes(r)) { f.items = f.items.filter((x) => x !== r); changed = true; }
     if (changed) saveFolders();
     items = items.filter((m) => m !== cur); $('dlg').close(); $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; draw();
   };
-  const list = (k) => fetch(url('/api/lib', {}, k), { headers: hdr() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (d.items || []).map((m) => ({ ...m, _k: k })));
-  const loadShares = () => fetch('/api/lib/shares?' + new URLSearchParams({ code: libCode() }), { headers: hdr() }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => []), loadShares()])
-    .then(([a, b, f, s]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; shares = s || {}; draw(); })
+  const list = (k) => window.libFetch(url('/api/lib', {}, k), { headers: hdr() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (d.items || []).map((m) => ({ ...m, _k: k })));
+  const loadShares = () => window.libFetch('/api/lib/shares?' + new URLSearchParams({ code: libCode() }), { headers: hdr() }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const load = () => Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => []), loadShares()])
+    .then(([a, b, f, s]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; shares = s || {}; if (!adding) draw(); })
     .catch(() => { $('status').textContent = 'Gallery not reachable. Try again later.'; $('empty').hidden = false; });
+  load();
+  addEventListener('cloud:change', () => { if (fmenu.hidden) load(); }); // ingelogd: wijzigingen van een ander apparaat
 }
 </script>
 </body>
