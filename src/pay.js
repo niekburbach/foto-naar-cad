@@ -7,6 +7,8 @@ import { getUser } from './auth.js';
 // Zelfde bedragen als public/plans.js (test/pay.test.mjs controleert dat). Centen; Studio is excl. btw.
 export const PLANS = { Basis: { m: 499, y: 4788, t: 25 }, Pro: { m: 999, y: 9588, t: 60 }, Studio: { m: 3999, y: 38388, t: 300, excl: true } };
 export const paygTokens = (n) => { let t = 15; for (let k = 1; k < n; k++) t += Math.min(15 + 2 * k, 25); return t; };
+// Eigen bedrag: hele euro's, tarief van de €5-stap eronder, naar beneden afgerond (€12 = 38 tokens). Zelfde als public/plans.js.
+export const paygFor = (e) => { const n = Math.floor(e / 5); return Math.floor((e * paygTokens(n)) / (5 * n)); };
 const TAX_CODE = 'txcd_10000000'; // elektronisch geleverde diensten
 
 const err = (status, message) => Object.assign(new Error(message), { status });
@@ -56,9 +58,9 @@ async function checkout(request, env, url) {
   };
   let tokens;
   if (b.payg) {
-    const n = +b.payg; if (!Number.isInteger(n) || n < 1 || n > 10) throw err(400, 'Unknown amount.');
-    tokens = paygTokens(n);
-    Object.assign(p, { mode: 'payment', 'line_items[0][price_data][unit_amount]': n * 500, 'line_items[0][price_data][tax_behavior]': 'inclusive', 'line_items[0][price_data][product_data][name]': tokens + ' tokens' });
+    const e = +b.payg; if (!Number.isInteger(e) || e < 5 || e > 500) throw err(400, 'Choose an amount from €5 to €500.');
+    tokens = paygFor(e);
+    Object.assign(p, { mode: 'payment', 'line_items[0][price_data][unit_amount]': e * 100, 'line_items[0][price_data][tax_behavior]': 'inclusive', 'line_items[0][price_data][product_data][name]': tokens + ' tokens' });
   } else {
     const plan = PLANS[b.plan]; if (!plan || !Object.hasOwn(PLANS, b.plan)) throw err(400, 'Unknown plan.');
     tokens = plan.t;

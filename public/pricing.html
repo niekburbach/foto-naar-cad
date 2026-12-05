@@ -20,18 +20,22 @@
 @media(max-width:560px){.billing{display:flex;flex-wrap:nowrap}.billing button{flex:1;flex-direction:column;justify-content:center;gap:4px;padding:9px 6px;font-size:15px}.billing .tag{font-size:11px;padding:2px 5px}}
 .plans.payg .plist{grid-column:span 2} /* keuze Niek: prijslijst in stappen van €5 naast de groene kaart */
 @media(max-width:520px){.plans.payg .plist{grid-column:auto}}
-.plist{display:flex;flex-direction:column;gap:2px;padding:24px 22px;border-radius:28px}
+.plist{display:flex;flex-direction:column;gap:2px;padding:24px 22px;border-radius:28px;background:var(--g1);color:#f5ecd2;border-color:var(--g1)} /* keuze Niek: groen zoals de Top up-kaart */
+.plist .mute{color:#d9e2c4}
 .plist-h{font-size:20px;font-weight:500;letter-spacing:-.02em;margin:0 0 8px 12px}
-.prow{display:grid;grid-template-columns:22px 70px 1fr auto auto;align-items:center;gap:14px;width:100%;border:0;border-radius:14px;background:none;padding:10px 12px;font:400 16px/1.2 Outfit,system-ui,sans-serif;color:var(--ink);cursor:pointer;text-align:left}
-.prow:hover{background:#fff}
-.prow[aria-pressed=true]{background:var(--card2)}
-.prow i{width:20px;height:20px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
-.prow[aria-pressed=true] i{background:var(--ink)}
-.prow[aria-pressed=true] i::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--bg)}
+.prow{display:grid;grid-template-columns:22px 70px 1fr auto auto;align-items:center;gap:14px;width:100%;border:0;border-radius:14px;background:none;padding:10px 12px;font:400 16px/1.2 Outfit,system-ui,sans-serif;color:inherit;cursor:pointer;text-align:left}
+.prow:hover{background:rgba(245,236,210,.12)}
+.prow[aria-pressed=true]{background:rgba(245,236,210,.2)}
+.prow i{width:20px;height:20px;border-radius:50%;background:rgba(245,236,210,.25);display:grid;place-items:center}
+.prow[aria-pressed=true] i{background:#f5ecd2}
+.prow[aria-pressed=true] i::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--g1)}
 .prow b{font-size:18px;font-weight:600}
 .prow .save{font-size:13px;font-weight:500;background:var(--or);color:#1d1d1b;border-radius:7px;padding:3px 8px;white-space:nowrap}
 .prow .pper{font-size:14px;white-space:nowrap;grid-column:5}
-@media(max-width:560px){.prow{grid-template-columns:20px 52px 1fr auto;gap:10px}.prow .pper{display:none}}
+.pcust{cursor:default;margin-top:6px}
+.pcust input{width:84px;font:inherit;color:var(--ink);background:#f5ecd2;border:0;border-radius:8px;padding:6px 8px}
+.pcust input:focus{outline:2px solid #f5ecd2;outline-offset:2px}
+@media(max-width:560px){.prow{grid-template-columns:20px 52px 1fr auto;gap:10px}.prow .pper{display:none}.pcust .pper{display:block;grid-column:4}}
 .plans{margin-top:22px}
 .note{background:var(--card);border-radius:12px;padding:10px 14px;display:block;width:max-content;max-width:100%;margin:18px auto 0;font-size:15px;text-align:center}
 .billing{width:max-content;max-width:100%;margin:0 auto;display:flex} /* keuze Niek: schakelaar en melding gecentreerd */
@@ -69,7 +73,7 @@
 </div></section>
 </main>
 <script src="/site.js"></script>
-<script src="/plans.js?v=16"></script>
+<script src="/plans.js?v=17"></script>
 <script type="module">
 import { supabase } from '/auth-client.js';
 const plansEl = document.getElementById('plans'), note = document.getElementById('soonNote');
@@ -93,7 +97,7 @@ plansEl.addEventListener('click', async (e) => {
   e.preventDefault();
   if (!(await token())) return import('/login.js').then((m) => m.openLogin(true));
   if (b.hasAttribute('data-free')) return (location.href = '/make');
-  const body = b.hasAttribute('data-payg') ? { payg: +(plansEl.querySelector('.prow[aria-pressed=true]')?.dataset.n || 1) } : { plan: b.dataset.plan, yearly: b.dataset.yearly === 'true' };
+  const body = b.hasAttribute('data-payg') ? { payg: +b.dataset.payg } : { plan: b.dataset.plan, yearly: b.dataset.yearly === 'true' };
   const label = b.textContent; b.textContent = 'One moment…';
   try { location.href = (await api('/api/pay/checkout', body)).url; } catch (x) { say(x.message); b.textContent = label; }
 });

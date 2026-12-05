@@ -46,20 +46,32 @@ window.renderPlans = (el, home, mode = 'monthly') => {
 // Los kopen in stappen van €5 (keuze Niek 4 december 2026): elke stap van €5 geeft 2 tokens meer bonus dan de vorige,
 // dus €5 = 15, €10 = 32 (+17), €15 = 51 (+19), €20 = 72 (+21), €25 = 95 (+23), €30 = 120 (+25); daarna steeds +25.
 window.paygTokens = (n) => { let t = PACK; for (let k = 1; k < n; k++) t += Math.min(PACK + 2 * k, 25); return t; };
+// Eigen bedrag (keuze Niek 5 december 2026): hele euro's van €5 tot €500, tegen het tarief van de €5-stap eronder, naar beneden afgerond.
+// €12 = 12 x (32 tokens / €10) = 38 tokens. Zelfde formule in src/pay.js.
+window.paygFor = (e) => { const n = Math.floor(e / 5); return Math.floor((e * window.paygTokens(n)) / (5 * n)); };
 window.renderPayg = (el) => {
-  const free = window.PLANS[0], STEPS = 10, tok = window.paygTokens;
-  const per = (n) => '€' + ((n * 5) / tok(n)).toFixed(2).replace('.', ',');
-  const rows = Array.from({ length: STEPS }, (_, i) => i + 1).map((n) => {
-    const bonus = tok(n) - n * PACK;
-    return `<button type="button" class="prow" data-n="${n}" aria-pressed="${n === 1}"><i aria-hidden="true"></i><b>€${n * 5}</b><span class="ptok">${tok(n)} tokens</span>${bonus ? `<span class="save">+${bonus} free</span>` : ''}<span class="pper mute">${per(n)} per token</span></button>`;
+  const free = window.PLANS[0], STEPS = 10, tok = window.paygFor;
+  const per = (e) => '€' + (e / tok(e)).toFixed(2).replace('.', ',');
+  const rows = Array.from({ length: STEPS }, (_, i) => (i + 1) * 5).map((e) => {
+    const bonus = tok(e) - (e / 5) * PACK;
+    return `<button type="button" class="prow" data-e="${e}" aria-pressed="${e === 5}"><i aria-hidden="true"></i><b>€${e}</b><span class="ptok">${tok(e)} tokens</span>${bonus ? `<span class="save">+${bonus} free</span>` : ''}<span class="pper mute">${per(e)} per token</span></button>`;
   }).join('');
   el.innerHTML = `<div class="card plan"><div class="pic gap" aria-hidden="true"></div><b>${free.n}</b><div class="price">€0 <small>once</small></div><ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing" data-free>Start free</a></div>
   <div class="card plan hot topup"><div class="picbox"><img class="pic" src="/onboarding/plans/payg.webp?v=2" alt=""><span class="tip">Student tip</span></div><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>15</span> tokens</small></div><div class="sub">No subscription. More tokens per euro on bigger top-ups.</div>
-  <ul><li><span data-per>${per(1)}</span> per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing" data-payg>Buy tokens</a></div>
-  <div class="card plist" role="group" aria-label="Choose an amount"><b class="plist-h">Choose an amount</b>${rows}</div>`;
-  const pick = (n) => {
-    el.querySelector('[data-amt]').textContent = '€' + n * 5; el.querySelector('[data-tok]').textContent = tok(n); el.querySelector('[data-per]').textContent = per(n);
-    el.querySelectorAll('.prow').forEach((r) => r.setAttribute('aria-pressed', +r.dataset.n === n));
+  <ul><li><span data-per>${per(5)}</span> per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing" data-payg="5">Buy tokens</a></div>
+  <div class="card plist" role="group" aria-label="Choose an amount"><b class="plist-h">Choose an amount</b>${rows}
+  <div class="prow pcust" aria-pressed="false"><i aria-hidden="true"></i><b>Custom</b><label class="ptok">€ <input type="number" inputmode="numeric" min="5" max="500" step="1" placeholder="12" aria-label="Your own amount in euros, 5 to 500"></label><span class="pper mute" data-ctok>Any amount from €5</span></div></div>`;
+  const buy = el.querySelector('[data-payg]'), inp = el.querySelector('.pcust input'), ctok = el.querySelector('[data-ctok]');
+  const pick = (e, row) => {
+    el.querySelector('[data-amt]').textContent = '€' + e; el.querySelector('[data-tok]').textContent = tok(e); el.querySelector('[data-per]').textContent = per(e);
+    buy.dataset.payg = e;
+    el.querySelectorAll('.prow').forEach((r) => r.setAttribute('aria-pressed', r === row));
   };
-  el.querySelectorAll('.prow').forEach((r) => r.addEventListener('click', () => pick(+r.dataset.n)));
+  el.querySelectorAll('button.prow').forEach((r) => r.addEventListener('click', () => pick(+r.dataset.e, r)));
+  const custom = () => {
+    const e = Math.floor(+inp.value);
+    if (!(e >= 5 && e <= 500)) { ctok.textContent = 'Any amount from €5 to €500'; return; }
+    ctok.textContent = tok(e) + ' tokens'; pick(e, inp.closest('.prow'));
+  };
+  inp.addEventListener('input', custom); inp.addEventListener('focus', custom);
 };
