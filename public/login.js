@@ -44,7 +44,8 @@ const LOGO = {
   azure: '<svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><path fill="#F25022" d="M0 0h10v10H0z"/><path fill="#7FBA00" d="M11 0h10v10H11z"/><path fill="#00A4EF" d="M0 11h10v10H0z"/><path fill="#FFB900" d="M11 11h10v10H11z"/></svg>',
   facebook: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>',
 };
-const NAME = { google: 'Google', azure: 'Microsoft', facebook: 'Facebook' };
+// Microsoft staat even uit (keuze Niek); terugzetten: azure: 'Microsoft' weer toevoegen.
+const NAME = { google: 'Google', facebook: 'Facebook' };
 
 // Supabase-fouten in gewone taal.
 export function friendly(e) {
