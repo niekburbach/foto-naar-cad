@@ -38,7 +38,7 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
       <p class="mute" style="font-size:14px;margin:6px 0 0">Enter this code on another device to see the same gallery. Keep it private: anyone with the code can see and delete your work.</p>
       <form id="otherForm" class="row" hidden style="margin-top:8px"><input id="otherCode" placeholder="Paste a code" style="flex:1;min-width:200px" autocomplete="off"><button class="btn plain" type="submit">Use</button><span class="mute" id="otherMsg" style="font-size:14px"></span></form></div>
     <div><label for="unit">Default unit for DXF blocks</label><select id="unit"><option>mm</option><option>cm</option><option>m</option></select></div>
-    <div><label>Tokens</label><p style="margin:0" id="tokens">Free plan · token counting starts when payments open. <a href="/pricing" style="color:var(--g1)">See plans</a></p></div>
+    <div><label>Tokens</label><p style="margin:0" id="tokens">Log in to see your tokens. <a href="/pricing" style="color:var(--g1)">See plans</a></p></div>
   </section>
 </main>
 <script src="/site.js"></script>
@@ -60,7 +60,14 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
     $('signout').onclick = () => m.signOut();
     if (acc.picture) { const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = acc.picture; img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit'; $('av').replaceChildren(img); }
     const p = await m.profile();
-    if (p) $('tokens').innerHTML = '<b>' + p.tokens + '</b> token' + (p.tokens === 1 ? '' : 's') + ' · <a href="/pricing" style="color:var(--g1)">See plans</a>';
+    if (p) $('tokens').innerHTML = '<b>' + p.tokens + '</b> token' + (p.tokens === 1 ? '' : 's') + ' · <a href="/pricing" style="color:var(--g1)">Buy tokens</a> · <a href="#" id="manage" style="color:var(--g1)">Manage plan</a>';
+    // Abonnement opzeggen of betaalwijze wijzigen: het klantportaal van Stripe.
+    $('manage')?.addEventListener('click', async (e) => {
+      e.preventDefault(); const { supabase } = await import('/auth-client.js');
+      const t = (await supabase.auth.getSession()).data.session?.access_token;
+      const r = await fetch('/api/pay/portal', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }), j = await r.json().catch(() => ({}));
+      if (j.url) location.href = j.url; else e.target.textContent = j.error || 'Something went wrong.';
+    });
     show();
   }).catch(() => {});
   $('copy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); }).catch(() => {});

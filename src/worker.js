@@ -4,6 +4,7 @@
 // De API-sleutel staat alleen hier op de server (secret WAVESPEED_API_KEY).
 
 import { me } from './auth.js';
+import { pay, payCron } from './pay.js';
 
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -53,10 +54,18 @@ export default {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return res;
   },
+  scheduled: (e, env, ctx) => ctx.waitUntil(payCron(env)), // [triggers] in wrangler.toml
 };
 async function route(request, env, url) {
   {
     if (url.pathname === '/api/me') return me(request, env);
+    if (url.pathname.startsWith('/api/pay/')) {
+      try {
+        return await pay(request, env, url);
+      } catch (e) {
+        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+      }
+    }
     if (url.pathname === '/api/convert') {
       if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
       try {

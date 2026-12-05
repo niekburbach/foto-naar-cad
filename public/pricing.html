@@ -49,7 +49,7 @@
     <button type="button" data-mode="yearly" aria-pressed="false">Yearly <span class="tag">up to 61% off</span></button>
   </div>
   <div class="plans" id="plans"></div>
-  <p class="note" id="soonNote">Payments are coming soon. Until then you can keep using the site as it is.</p>
+  <p class="note" id="soonNote" role="status">Pay with iDEAL, card, Apple Pay, Google Pay and more. Cancel a plan any time.</p>
 </div></section>
 <section class="band tint"><div class="wrap">
   <h2 class="h2">What a token buys</h2>
@@ -63,24 +63,48 @@
 <section class="band"><div class="wrap faq">
   <h2 class="h2">Questions</h2>
   <details open><summary>What is the difference between pay as you go and a plan?</summary><p class="mute">Pay as you go: top up in steps of €5 whenever (€5 = 15 tokens, and every bigger step adds more free tokens, up to 220 tokens for €50) you have a deadline, no subscription. A plan gives you tokens every month at a lower price per token. With yearly billing you pay once for the whole year and still get your tokens every month, at the biggest discount. Unused plan tokens roll over for one month.</p></details>
-  <details><summary>When can I buy a plan?</summary><p class="mute">Payments are coming soon. Until then the site works as it does now.</p></details>
+  <details><summary>How do I cancel a plan?</summary><p class="mute">Any time, on your profile page under "Manage plan". You keep your tokens until the end of the period you paid for.</p></details>
   <details><summary>Does a failed result cost a token?</summary><p class="mute">No. Only a finished drawing, illustration or 3D model costs tokens.</p></details>
   <details><summary>Which files do I get?</summary><p class="mute">Vector: DXF (filled or lines), SVG and transparent PNG. Illustrations: transparent PNG. 3D: GLB, Rhino (.3dm) and OBJ.</p></details>
 </div></section>
 </main>
 <script src="/site.js"></script>
-<script src="/plans.js?v=15"></script>
-<script>
-const plansEl = document.getElementById('plans');
+<script src="/plans.js?v=16"></script>
+<script type="module">
+import { supabase } from '/auth-client.js';
+const plansEl = document.getElementById('plans'), note = document.getElementById('soonNote');
+const say = (t) => { note.textContent = t; note.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], 300); };
 const showPlans = (mode) => {
   plansEl.classList.toggle('payg', mode === 'payg');
   renderPlans(plansEl, false, mode);
-  plansEl.querySelectorAll('.btn').forEach((b) => { b.removeAttribute('href'); b.setAttribute('role', 'button'); b.classList.add('soon'); });
   document.querySelectorAll('.billing button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
 };
 document.querySelectorAll('.billing button').forEach((b) => b.addEventListener('click', () => showPlans(b.dataset.mode)));
-showPlans(['payg', 'monthly', 'yearly'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : 'monthly'); // van de homepage met een gekozen optie
-document.addEventListener('click', (e) => { const b = e.target.closest('.soon'); if (!b) return; e.preventDefault(); b.textContent = 'Coming soon'; document.getElementById('soonNote').animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], 300); });
+const q = new URLSearchParams(location.search);
+showPlans(['payg', 'monthly', 'yearly'].includes(q.get('mode')) ? q.get('mode') : 'monthly'); // van de homepage met een gekozen optie
+const token = async () => (await supabase.auth.getSession()).data.session?.access_token;
+const api = async (path, body) => {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j;
+};
+// Kopen: eerst inloggen (tokens horen bij je account), dan door naar Stripe.
+plansEl.addEventListener('click', async (e) => {
+  const b = e.target.closest('.btn'); if (!b) return;
+  e.preventDefault();
+  if (!(await token())) return import('/login.js').then((m) => m.openLogin(true));
+  if (b.hasAttribute('data-free')) return (location.href = '/make');
+  const body = b.hasAttribute('data-payg') ? { payg: +(plansEl.querySelector('.prow[aria-pressed=true]')?.dataset.n || 1) } : { plan: b.dataset.plan, yearly: b.dataset.yearly === 'true' };
+  const label = b.textContent; b.textContent = 'One moment…';
+  try { location.href = (await api('/api/pay/checkout', body)).url; } catch (x) { say(x.message); b.textContent = label; }
+});
+// Terug van Stripe: betaling bevestigen en tokens tonen.
+if (q.get('paid')) {
+  history.replaceState(null, '', '/pricing');
+  say('Checking your payment…');
+  api('/api/pay/confirm?id=' + encodeURIComponent(q.get('paid')))
+    .then((r) => say(r.status === 'paid' ? `Thank you! ${r.tokens} tokens were added to your account${r.subscription ? ', and again every month' : ''}.` : 'Thank you! Your payment is still being processed. Your tokens appear as soon as it is confirmed.'))
+    .catch((x) => say(x.message));
+}
 </script>
 </body>
 </html>

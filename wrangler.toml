@@ -23,3 +23,7 @@ SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3oGyyAin9k1gz88HF6cq5w_U3-lHCNx"
 [[kv_namespaces]]
 binding = "LIB"
 id = "7c7cb5f52518471fba3c449d54893157"
+
+# Betalen (src/pay.js): elke dag de maandtokens van abonnementen uitdelen.
+[triggers]
+crons = ["17 4 * * *"]

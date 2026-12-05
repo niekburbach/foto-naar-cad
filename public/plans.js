@@ -1,5 +1,5 @@
 // Verdienmodel (keuze Niek 3 december 2026): los kopen per €5, maand- en jaarabonnement.
-// Betalen werkt nog niet: knoppen tonen "Coming soon".
+// Betalen via Stripe Checkout (src/pay.js); de knoppen hebben data-plan/data-payg/data-free, pricing.html handelt ze af.
 // Korting is ten opzichte van los kopen (€5 voor 15 tokens, dus €0,33 per token, incl. btw; keuze Niek 4 december 2026).
 // Maandelijks (keuze Niek 4 december 2026): Basis €4,99 voor 25 tokens, Pro €9,99 voor 60 tokens, Studio ongewijzigd.
 // Jaarlijks (keuze Niek): Basis €3,99, Pro €7,99 en Studio €31,99 (excl. btw) per maand; per jaar 12 keer dat bedrag.
@@ -40,7 +40,7 @@ window.renderPlans = (el, home, mode = 'monthly') => {
     }
     // beeld per abonnement (keuze Niek): huis, groot gebouw, hele stad; steeds verder uitgezoomd en meer mensen
     const pic = x.img ? `<img class="pic" src="/onboarding/plans/${x.img}.webp?v=2" alt="">` : '<div class="pic gap" aria-hidden="true"></div>'; // Free: lege ruimte, zodat de tekst gelijk staat met de andere kaarten
-    return `<div class="card plan${x.hot ? ' hot' : ''}">${pic}<b>${x.n}</b><div class="price">${price}</div>${sub ? `<div class="sub mute">${sub}</div>` : ''}${save ? `<span class="save">${save}</span>` : ''}<ul>${x.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">${x.free ? 'Start free' : 'Choose ' + x.n}</a></div>`;
+    return `<div class="card plan${x.hot ? ' hot' : ''}">${pic}<b>${x.n}</b><div class="price">${price}</div>${sub ? `<div class="sub mute">${sub}</div>` : ''}${save ? `<span class="save">${save}</span>` : ''}<ul>${x.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing"${x.free ? ' data-free' : ` data-plan="${x.n}" data-yearly="${mode === 'yearly'}"`}>${x.free ? 'Start free' : 'Choose ' + x.n}</a></div>`;
   }).join('');
 };
 // Los kopen in stappen van €5 (keuze Niek 4 december 2026): elke stap van €5 geeft 2 tokens meer bonus dan de vorige,
@@ -53,9 +53,9 @@ window.renderPayg = (el) => {
     const bonus = tok(n) - n * PACK;
     return `<button type="button" class="prow" data-n="${n}" aria-pressed="${n === 1}"><i aria-hidden="true"></i><b>€${n * 5}</b><span class="ptok">${tok(n)} tokens</span>${bonus ? `<span class="save">+${bonus} free</span>` : ''}<span class="pper mute">${per(n)} per token</span></button>`;
   }).join('');
-  el.innerHTML = `<div class="card plan"><div class="pic gap" aria-hidden="true"></div><b>${free.n}</b><div class="price">€0 <small>once</small></div><ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing">Start free</a></div>
+  el.innerHTML = `<div class="card plan"><div class="pic gap" aria-hidden="true"></div><b>${free.n}</b><div class="price">€0 <small>once</small></div><ul>${free.f.map((f) => `<li>${f}</li>`).join('')}</ul><a class="btn" href="/pricing" data-free>Start free</a></div>
   <div class="card plan hot topup"><div class="picbox"><img class="pic" src="/onboarding/plans/payg.webp?v=2" alt=""><span class="tip">Student tip</span></div><b>Top up</b><div class="price"><span data-amt>€5</span> <small>= <span data-tok>15</span> tokens</small></div><div class="sub">No subscription. More tokens per euro on bigger top-ups.</div>
-  <ul><li><span data-per>${per(1)}</span> per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing">Buy tokens</a></div>
+  <ul><li><span data-per>${per(1)}</span> per token</li><li>Tokens stay valid for 12 months</li><li>All styles and 3D</li></ul><a class="btn" href="/pricing" data-payg>Buy tokens</a></div>
   <div class="card plist" role="group" aria-label="Choose an amount"><b class="plist-h">Choose an amount</b>${rows}</div>`;
   const pick = (n) => {
     el.querySelector('[data-amt]').textContent = '€' + n * 5; el.querySelector('[data-tok]').textContent = tok(n); el.querySelector('[data-per]').textContent = per(n);
