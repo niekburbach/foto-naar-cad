@@ -339,7 +339,7 @@ body.view3d .tools3d{display:flex!important}
     <div class="lib" id="g-lib"></div>
   </section>
 </div>
-<script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){if(/ResizeObserver/.test(e.message))return;show("Error while loading: "+(e.message||(e.target&&e.target.src)||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
+<script>/* show startup errors */(function(){function show(t){var m=document.getElementById("msg");if(m){m.textContent=t;m.className="bad";}}window.addEventListener("error",function(e){var t=e.target;if(t&&t!==window){if(t.tagName!=="SCRIPT"){console.warn("Not loaded:",t.tagName,t.src||t.href||t.currentSrc||"");return;}show("Error while loading: "+(t.src||"a script")+". Please send us this text.");return;}if(/ResizeObserver/.test(e.message||""))return;show("Error while loading: "+(e.message||"unknown")+". Please send us this text.");},true);window.addEventListener("unhandledrejection",function(e){show("Error: "+((e.reason&&e.reason.message)||e.reason||"unknown")+". Please send us this text.");});})();</script>
 <script src="/site.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="app.js?v=19"></script>
