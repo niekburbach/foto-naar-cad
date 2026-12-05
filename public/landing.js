@@ -207,7 +207,8 @@ function frame() {
   // header-afbeelding: cover, onderkant uitgelijnd
   const IA = 2400 / 1350; let iw, ih; if (W / H > IA) { iw = W; ih = W / IA; } else { ih = H; iw = H * IA; }
   const ix = (W - iw) / 2, iy = H - ih;
-  const lift = ease(seg(p, 0.06, 0.16));
+  // keuze Niek: de brommer begint direct bij de eerste scrolltik te bewegen (snelle start, zachte landing)
+  const lift = 1 - (1 - seg(p, 0, 0.14)) ** 3;
   const hero = $('hero'); hero.style.opacity = 1 - seg(p, 0.08, 0.17); hero.style.transform = `scale(${1 + lift * 0.06})`; hero.style.transformOrigin = '75% 90%';
   const hs = $('hspot'); hs.style.opacity = hero.style.opacity; document.querySelector('.h-title').style.opacity = hero.style.opacity; // lichte vlek ligt over de brommer heen
 
