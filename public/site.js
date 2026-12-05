@@ -8,7 +8,7 @@
 .snav.fade::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% + 34px);z-index:-1;pointer-events:none;background:linear-gradient(#f5ecd2 55%,rgba(245,236,210,0));backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 .snav a{color:#1d1d1b;text-decoration:none}
 .snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
-.snav-logo i{width:30px;height:30px;display:grid;place-items:center}.snav-logo i svg{display:block}
+.snav-logo i{width:30px;height:30px;border-radius:7px;background:#fbf4e0;display:grid;place-items:center;overflow:hidden}.snav-logo i svg{display:block}
 .snav-links{display:flex;gap:6px}
 .snav-links a,.snav-login{border:0;border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
 .snav-links a:not([aria-current]):hover{background:#fff}
@@ -41,7 +41,7 @@
   const nav = document.createElement('nav');
   nav.className = 'snav ' + (document.body.dataset.nav || '');
   nav.setAttribute('aria-label', 'Hoofdmenu');
-  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="30" height="30" viewBox="12.5 12.5 75 75" aria-hidden="true"><path d="M300 -10Q255 -10 217.5 9.5Q180 29 157.0 66.5Q134 104 134 159V377H19V480H134V680H244V480H417V377H244V160Q244 126 263.5 109.5Q283 93 308 93Q330 93 346.0 100.5Q362 108 375 122L441 55Q414 22 382.0 6.0Q350 -10 300 -10Z" fill="#3e6b3c" transform="translate(46.5 52.5) scale(0.09565217391304348 -0.09565217391304348) translate(-230.0 -335.0)"/><path d="M300 -10Q255 -10 217.5 9.5Q180 29 157.0 66.5Q134 104 134 159V377H19V480H134V680H244V480H417V377H244V160Q244 126 263.5 109.5Q283 93 308 93Q330 93 346.0 100.5Q362 108 375 122L441 55Q414 22 382.0 6.0Q350 -10 300 -10Z" fill="none" stroke="#e8853a" stroke-width="27.181818181818183" stroke-linejoin="round" transform="translate(53.5 47.5) scale(0.09565217391304348 -0.09565217391304348) translate(-230.0 -335.0)"/></svg></i>Tracepaper Studio</a>
+  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><path d="M300 -10Q255 -10 217.5 9.5Q180 29 157.0 66.5Q134 104 134 159V377H19V480H134V680H244V480H417V377H244V160Q244 126 263.5 109.5Q283 93 308 93Q330 93 346.0 100.5Q362 108 375 122L441 55Q414 22 382.0 6.0Q350 -10 300 -10Z" fill="#3e6b3c" transform="translate(46.5 52.5) scale(0.09565217391304348 -0.09565217391304348) translate(-230.0 -335.0)"/><path d="M300 -10Q255 -10 217.5 9.5Q180 29 157.0 66.5Q134 104 134 159V377H19V480H134V680H244V480H417V377H244V160Q244 126 263.5 109.5Q283 93 308 93Q330 93 346.0 100.5Q362 108 375 122L441 55Q414 22 382.0 6.0Q350 -10 300 -10Z" fill="none" stroke="#e8853a" stroke-width="27.181818181818183" stroke-linejoin="round" transform="translate(53.5 47.5) scale(0.09565217391304348 -0.09565217391304348) translate(-230.0 -335.0)"/></svg></i>Tracepaper Studio</a>
 <div class="snav-links">${links.map(([t, h]) => `<a href="${h}"${cur(h) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>
 <button class="snav-menu" type="button" aria-expanded="false">Menu</button>
 <div class="snav-acct"><button class="snav-login" type="button">Log in</button></div>`;
