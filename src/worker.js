@@ -43,9 +43,19 @@ const RATIOS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
 // Cutout: Seedream twee keer proberen voordat Muse invalt (Muse kan geen doorzichtige achtergrond maken).
 const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'seedream', 'muse'], omtrekdetail: ['seedream', 'seedream', 'muse'] };
 
+// Nog niet openbaar (keuze Niek): elke reactie krijgt noindex en robots.txt verbiedt alles. Bij livegang beide weghalen
+// (deze header hier en public/robots.txt). www stuurt door naar het kale domein.
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.hostname === 'www.tracepaperstudio.com') return Response.redirect('https://tracepaperstudio.com' + url.pathname + url.search, 301);
+    const r = await route(request, env, url), res = new Response(r.body, r); // kopie: headers van assets zijn niet aan te passen
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return res;
+  },
+};
+async function route(request, env, url) {
+  {
     if (url.pathname === '/api/me') return me(request, env);
     if (url.pathname === '/api/convert') {
       if (request.method !== 'POST') return json({ error: 'Gebruik POST.' }, 405);
@@ -94,8 +104,8 @@ export default {
     }
     if (url.pathname === '/api/config') return json({ needsCode: Boolean(env.ACCESS_CODE) });
     return env.ASSETS.fetch(request);
-  },
-};
+  }
+}
 
 async function convert(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');

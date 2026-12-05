@@ -24,7 +24,7 @@ De DXF wordt gemaakt met @tarikjabiri/dxf (MIT-licentie) en de 3D-weergave met t
 4. Ga na het deployen naar Settings, dan Variables and Secrets, en voeg toe:
    - `WAVESPEED_API_KEY` (type Secret): je WaveSpeed-sleutel
    - `ACCESS_CODE` (type Secret, optioneel): een code die bezoekers moeten invullen. Zolang er nog geen betalen is, voorkomt dit dat vreemden je tegoed opmaken.
-5. De site staat dan op `https://foto-naar-cad.<jouw-naam>.workers.dev`.
+5. De site staat dan op `https://tracepaperstudio.com` (eigen domein in wrangler.toml; workers.dev staat uit).
 
 Of met de terminal: `npm install`, dan `npx wrangler secret put WAVESPEED_API_KEY`, dan `npx wrangler deploy`.
 

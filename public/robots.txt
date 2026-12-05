@@ -1,0 +1,3 @@
+# Nog niet openbaar: niets indexeren. Bij livegang weghalen (en de X-Robots-Tag in src/worker.js).
+User-agent: *
+Disallow: /

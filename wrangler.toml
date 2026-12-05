@@ -1,11 +1,18 @@
 name = "foto-naar-cad"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
+# Eigen domein (keuze Niek); het oude workers.dev-adres staat uit.
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "tracepaperstudio.com", custom_domain = true },
+  { pattern = "www.tracepaperstudio.com", custom_domain = true },
+]
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = true # alles via de Worker: www-doorsturen en noindex-header
 not_found_handling = "404-page"
 
 # Supabase Auth: openbare waarden (de publishable key mag in de browser staan).
