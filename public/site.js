@@ -8,7 +8,7 @@
 .snav.fade::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% + 34px);z-index:-1;pointer-events:none;background:linear-gradient(#f5ecd2 55%,rgba(245,236,210,0));backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 .snav a{color:#1d1d1b;text-decoration:none}
 .snav-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;letter-spacing:-.02em;margin-right:12px;white-space:nowrap}
-.snav-logo i{width:26px;height:26px;border-radius:6px;background:#3e6b3c;display:grid;place-items:center;overflow:hidden}.snav-logo i svg{display:block}
+.snav-logo i{width:30px;height:30px;display:grid;place-items:center}.snav-logo i svg{display:block}
 .snav-links{display:flex;gap:6px}
 .snav-links a,.snav-login{border:0;border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
 .snav-links a:not([aria-current]):hover{background:#fff}
@@ -41,7 +41,7 @@
   const nav = document.createElement('nav');
   nav.className = 'snav ' + (document.body.dataset.nav || '');
   nav.setAttribute('aria-label', 'Hoofdmenu');
-  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 74 C30 40 70 60 76 26" fill="none" stroke="#f5ecd2" stroke-width="7" stroke-linecap="round"/><g stroke="#f5ecd2" stroke-width="3"><line x1="24" y1="74" x2="30" y2="40"/><line x1="76" y1="26" x2="70" y2="60"/></g><circle cx="30" cy="40" r="5.5" fill="#e8853a"/><circle cx="70" cy="60" r="5.5" fill="#e8853a"/><rect x="16" y="66" width="16" height="16" rx="3.5" fill="#fbf4e0"/><rect x="68" y="18" width="16" height="16" rx="3.5" fill="#fbf4e0"/></svg></i>Foto naar lijnen</a>
+  nav.innerHTML = `<a class="snav-logo" href="/"><i><svg width="30" height="30" viewBox="12.5 12.5 75 75" aria-hidden="true"><path d="M300 -10Q255 -10 217.5 9.5Q180 29 157.0 66.5Q134 104 134 159V377H19V480H134V680H244V480H417V377H244V160Q244 126 263.5 109.5Q283 93 308 93Q330 93 346.0 100.5Q362 108 375 122L441 55Q414 22 382.0 6.0Q350 -10 300 -10Z" fill="#3e6b3c" transform="translate(46.5 52.5) scale(0.09565217391304348 -0.09565217391304348) translate(-230.0 -335.0)"/><path d="M300 -10Q255 -10 217.5 9.5Q180 29 157.0 66.5Q134 104 134 159V377H19V480H134V680H244V480H417V377H244V160Q244 126 263.5 109.5Q283 93 308 93Q330 93 346.0 100.5Q362 108 375 122L441 55Q414 22 382.0 6.0Q350 -10 300 -10Z" fill="none" stroke="#e8853a" stroke-width="27.181818181818183" stroke-linejoin="round" transform="translate(53.5 47.5) scale(0.09565217391304348 -0.09565217391304348) translate(-230.0 -335.0)"/></svg></i>Tracepaper Studio</a>
 <div class="snav-links">${links.map(([t, h]) => `<a href="${h}"${cur(h) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div>
 <button class="snav-menu" type="button" aria-expanded="false">Menu</button>
 <div class="snav-acct"><button class="snav-login" type="button">Log in</button></div>`;
@@ -54,12 +54,12 @@
   { const upd = () => { const sc = document.getElementById('scroll'); nav.classList.toggle('fade', scrollY > (sc ? sc.offsetTop + sc.offsetHeight - innerHeight : 4)); }; addEventListener('scroll', upd, { passive: true }); upd(); }
   if (document.body.dataset.foot !== 'none') {
     const f = document.createElement('footer'); f.className = 'sfoot';
-    f.innerHTML = `<div class="sfoot-in"><div><b>Foto naar lijnen</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
+    f.innerHTML = `<div class="sfoot-in"><div><b>Tracepaper Studio</b><p>One photo becomes a CAD drawing, an illustration in five styles or a 3D model. Made for architects and designers.</p></div>
 <div><b>Make</b><a href="/vector?mode=vector">Vector / DXF</a><a href="/vector?mode=3d">3D model</a><a href="/vector?mode=gouache">Illustration</a></div>
 <div><b>Explore</b><a href="/gallery">Gallery</a><a href="/packs">Packs</a><a href="/pricing">Pricing</a><a href="/about">About</a></div>
 <div><b>Help</b><a href="/help">Help &amp; FAQ</a><a href="/contact">Contact</a><a href="/profile">Profile</a><a href="/profile#settings">Settings</a></div>
 <div><b>Legal</b><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><a href="/cookies">Cookie policy</a><a href="/refunds">Refunds</a><a href="/contact#legal">Legal notice</a></div>
-<p class="sfoot-copy">© ${new Date().getFullYear()} Foto naar lijnen</p></div>`;
+<p class="sfoot-copy">© ${new Date().getFullYear()} Tracepaper Studio</p></div>`;
     document.body.append(f);
   }
 })();
