@@ -68,6 +68,10 @@
 <div><b>Legal</b><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><a href="/cookies">Cookie policy</a><a href="/refunds">Refunds</a><a href="/contact#legal">Legal notice</a></div>
 <p class="sfoot-copy">© ${new Date().getFullYear()} Tracepaper Studio</p></div>`;
     document.body.append(f);
+    // keuze Niek: footer (beeld + menu) altijd tegen de onderkant van het scherm, ook op korte pagina's (geen lege strook eronder)
+    const pin = () => { const mt = parseFloat(f.style.marginTop) || 0, top = f.getBoundingClientRect().top + scrollY - mt;
+      const want = Math.max(0, Math.floor(innerHeight - top - f.offsetHeight)); if (want !== mt) f.style.marginTop = want + 'px'; };
+    addEventListener('resize', pin); addEventListener('load', pin); new ResizeObserver(pin).observe(document.body); pin();
   }
 })();
 // Ingelogd staat de bibliotheek bij je account (cloud.js, Supabase); uitgelogd bij de bibliotheekcode (KV). Alle /api/lib-aanroepen
