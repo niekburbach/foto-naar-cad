@@ -156,7 +156,7 @@
 <script>
 {
   const S = [['vector','Vector','Villa Savoye'],['gouache','Gouache','Rietveld Schröder House'],['retro','Retro','Atomium'],['editorial','Editorial','Pantheon'],['aquarel','Watercolour','Sagrada Família']];
-  document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="w" src="/onboarding/wandel-${k}.webp" alt="Man walking his dog under a tree, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
+  document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="w" src="/onboarding/wandel-${k}.webp?v=2" alt="Man walking his dog under a tree, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
   window.renderPlans?.(document.getElementById('plans'), true);
   // logobalk: schuift mee met scrollen (niet op een klok)
   const L = [['rhino','Rhino'],['illustrator','Illustrator'],['photoshop','Photoshop'],['autocad','AutoCAD'],['revit','Revit'],['sketchup','SketchUp'],['blender','Blender'],['indesign','InDesign'],['vectorworks','Vectorworks'],['3dsmax','3ds Max']];
