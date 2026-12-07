@@ -22,6 +22,7 @@ export async function gate() {
 export function handled(j) {
   if (j?.code === 'login') { show('login'); return true; }
   if (j?.code === 'tokens') { show('tokens', j); return true; }
+  if (j?.code === 'limit') { show('limit', j); return true; }
   return false;
 }
 
@@ -49,7 +50,13 @@ function show(kind, j = {}) {
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
   const tok = (n) => n + (n === 1 ? ' token' : ' tokens');
-  dlg.innerHTML = kind === 'login'
+  dlg.innerHTML = kind === 'limit'
+    ? `<div class="tg-in"><button class="tg-x" type="button" aria-label="Close">×</button>
+<h2 id="tg-t">Limit reached</h2>
+<p></p>
+<a class="tg-go" href="/pricing">Buy tokens</a>
+<button class="tg-alt" type="button" data-a="close">OK</button></div>`
+    : kind === 'login'
     ? `<div class="tg-in"><button class="tg-x" type="button" aria-label="Close">×</button>
 <h2 id="tg-t">Create a free account</h2>
 <p>You need an account to make this. It is free and you get 3 tokens to start. A drawing or illustration costs 1 token, a 3D model 5.</p>
@@ -60,6 +67,7 @@ function show(kind, j = {}) {
 <p>This costs ${tok(+j.need || 1)} and you have ${tok(+j.have || 0)}. Top up from €5, or pick a plan.</p>
 <a class="tg-go" href="/pricing">Buy tokens</a>
 <button class="tg-alt" type="button" data-a="close">Not now</button></div>`;
+  if (kind === 'limit') dlg.querySelector('p').textContent = j.error || 'Please try again later.';
   dlg.querySelector('.tg-x').onclick = () => dlg.close();
   dlg.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
     dlg.close();

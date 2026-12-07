@@ -92,7 +92,7 @@ function prepare(im) {
 async function convert() {
   if (!st.file) return;
   if (st.needsCode && !$('code').value) return msg('Enter the access code.', true);
-  const tk = await import('/tokens.js').catch(() => null); // tokens: eerst een account (pop-up), de server schrijft af
+  const tk = await import('/tokens.js?v=2').catch(() => null); // tokens: eerst een account (pop-up), de server schrijft af
   if (tk && !(await tk.gate())) return;
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
@@ -440,7 +440,7 @@ async function make3d(own, onlyKnown) {
     if (!glb && onlyKnown) { msg('There is no 3D model for this photo yet. Choose the 3D model tile and click "Make 3D" (5 tokens).'); return; }
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
-      const tk = await import('/tokens.js').catch(() => null); // 5 tokens: eerst een account (pop-up)
+      const tk = await import('/tokens.js?v=2').catch(() => null); // 5 tokens: eerst een account (pop-up)
       if (tk && !(await tk.gate())) return;
       bar(2, 'Cutting out the subject… (±30 s)');
       const fd = new FormData(); fd.append('photo', st.file, st.file.name);

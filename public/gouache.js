@@ -37,7 +37,7 @@ function hasAlpha(img) { let n = 0; for (let i = 3; i < img.data.length; i += 4)
 // ---------- schilderen met AI (server, ±3 cent) ----------
 $('ai').onclick = async () => {
   if (!src) return;
-  const tk = await import('/tokens.js').catch(() => null); // 1 token: eerst een account (pop-up), de server schrijft af
+  const tk = await import('/tokens.js?v=2').catch(() => null); // 1 token: eerst een account (pop-up), de server schrijft af
   if (tk && !(await tk.gate())) return;
   $('ai').disabled = true; say('Painting with AI… this takes ±20–40 seconds.'); $('busy').hidden = false;
   try {
