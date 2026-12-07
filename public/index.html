@@ -68,8 +68,9 @@
 @media(max-width:760px){.arch{grid-template-columns:1fr}}
 .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:24px}
 .strip a{position:relative;display:block;border-radius:12px;overflow:hidden;aspect-ratio:3/4;color:var(--ink);text-decoration:none}
-.strip a img.e{width:100%;height:100%;object-fit:cover}
-.strip a img.c{position:absolute;left:5%;width:90%;bottom:4%}
+.strip a{background:var(--beige-dark)}
+.strip a img.w{width:100%;height:100%;object-fit:contain;transition:transform .3s}
+.strip a:hover img.w{transform:scale(1.03)}
 .strip a span{position:absolute;left:8px;top:8px;background:var(--card);border-radius:7px;padding:2px 9px;font-size:13px}
 @media(max-width:760px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -136,7 +137,7 @@
 <section class="band">
   <div class="wrap">
     <h2 class="h2">One photo, five worlds</h2>
-    <p class="lead">The same scooter rider, made with this site. Open a style to make your own.</p>
+    <p class="lead">The same walk, made with this site. Open a style to make your own.</p>
     <div class="strip" id="strip"></div>
   </div>
 </section>
@@ -155,7 +156,7 @@
 <script>
 {
   const S = [['vector','Vector','Villa Savoye'],['gouache','Gouache','Rietveld Schröder House'],['retro','Retro','Atomium'],['editorial','Editorial','Pantheon'],['aquarel','Watercolour','Sagrada Família']];
-  document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="e" src="/onboarding/env-${k}.webp" alt="" loading="lazy"><img class="c" src="/onboarding/brommer-${k}.webp" alt="Scooter rider, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
+  document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="w" src="/onboarding/wandel-${k}.webp" alt="Man walking his dog under a tree, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
   window.renderPlans?.(document.getElementById('plans'), true);
   // logobalk: schuift mee met scrollen (niet op een klok)
   const L = [['rhino','Rhino'],['illustrator','Illustrator'],['photoshop','Photoshop'],['autocad','AutoCAD'],['revit','Revit'],['sketchup','SketchUp'],['blender','Blender'],['indesign','InDesign'],['vectorworks','Vectorworks'],['3dsmax','3ds Max']];
