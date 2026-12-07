@@ -34,8 +34,6 @@ const PROMPTS = build(KEEP), PROMPTS3D = build(KEEP3D);
 const MODELS = {
   // "3D maken": van de foto een echt 3D-model (GLB), dat je in de browser vrij draait.
   trellis: { path: 'wavespeed-ai/trellis-2/image-to-3d', body: (prompt, imgs, o = {}) => ({ image: imgs[0], resolution: '1024', texture_size: 2048, remove_background: !o.cut }) },
-  // Eerst het onderwerp los van de foto knippen (±0,4 cent): anders bouwt TRELLIS de straat/vloer mee als plaat onder het model.
-  rembg: { path: 'wavespeed-ai/image-background-remover', body: (prompt, imgs) => ({ image: imgs[0] }) },
   muse: { path: 'meta/muse-image/edit', body: (prompt, imgs) => ({ prompt, images: imgs, output_format: 'png' }) },
   // Cutout: doorzichtige achtergrond, dan weet de browser precies wat onderwerp is (ook gaten).
   seedream: { path: 'bytedance/seedream-v5.5/edit', body: (prompt, imgs, o) => ({ prompt, images: imgs, resolution: '1.5k', output_format: 'png', ...(o.ratio && { aspect_ratio: o.ratio }), background: o.cutout ? 'transparent' : 'opaque' }) },
@@ -159,14 +157,15 @@ async function convert(request, env) {
   throw err(502, 'The AI service returned no drawing (' + last + '). Please try again.');
 }
 
-// Gouache of retro met AI: eerst het onderwerp uitknippen (image-background-remover, ±0,4 cent), anders schildert Seedream de achtergrond mee;
-// dan één Seedream-opdracht (±3 cent) met de uitsnede + vast stijlvoorbeeld en een vaste prompt voor een consistente uitkomst.
+// Illustratie met AI in één Seedream-opdracht (±3 cent): foto + vast stijlvoorbeeld, alleen het hoofdonderwerp schilderen,
+// met echte doorzichtige achtergrond (background 'transparent'). Geen aparte uitknipstap meer (keuze Niek, 7 dec).
 // Per stijl een vast stijlvoorbeeld (public/stijl/) en een vaste prompt; alleen het stijlstuk verschilt.
+const SUBJECT_ONLY = 'Use only the main subject of @image 1 (the person, animal or object in focus, with everything they wear or hold) and leave out everything else: the whole background, ground, floor, water, other objects, signs and balloons. ';
 const STYLES = {
-  gouache: { ref: '/stijl/gouache-ref.png', prompt: 'Repaint @image 1 in exactly the painting style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: flat opaque matte gouache colour blocks with dry paper grain, no outlines, almost no shading, form given only by very thin delicate lines in a slightly darker or lighter tint of the same colour. People: eyes as tiny dots, no eyebrows, nose and ears slightly pink. Muted earthy palette, charcoal instead of black. Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
-  retro: { ref: '/stijl/retro-ref.png', prompt: 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: a 1950s hand-coloured vintage photograph / retro magazine print, realistic photographic proportions, soft diffuse daylight, gently faded and slightly warm colours (rust brown, olive and bottle green, cream, burgundy, dusty blue), soft film grain and a subtle printed paper texture, slightly soft focus, painterly hand-tinted colour fills, no harsh contrast. Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
-  editorial: { ref: '/stijl/editorial-ref.png', prompt: 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: a realistic contemporary editorial photo cut-out with a soft hand-retouched, slightly painterly look, a fine grainy paper / stipple texture over everything, soft even overcast daylight, low contrast, gently washed-out and desaturated earthy colours (olive, sage, khaki, moss green, rust, terracotta, brown, cream, off-white), soft matte surfaces, realistic proportions. Keep the original colours of every part of the subject (only slightly softened to fit the style). Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
-  aquarel: { ref: '/stijl/aquarel-ref.png', prompt: 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: loose realistic watercolour painting, wet-in-wet washes with soft bleeding edges, visible brush strokes and pigment granulation, white paper showing through in the highlights, soft natural daylight, fresh light palette, edges fading softly. Keep the original colours of every part of the subject (only slightly softened to fit the style). Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
+  gouache: { ref: '/stijl/gouache-ref.png', prompt: SUBJECT_ONLY + 'Repaint @image 1 in exactly the painting style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: flat opaque matte gouache colour blocks with dry paper grain, no outlines, almost no shading, form given only by very thin delicate lines in a slightly darker or lighter tint of the same colour. People: eyes as tiny dots, no eyebrows, nose and ears slightly pink. Muted earthy palette, charcoal instead of black. Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
+  retro: { ref: '/stijl/retro-ref.png', prompt: SUBJECT_ONLY + 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: a 1950s hand-coloured vintage photograph / retro magazine print, realistic photographic proportions, soft diffuse daylight, gently faded and slightly warm colours (rust brown, olive and bottle green, cream, burgundy, dusty blue), soft film grain and a subtle printed paper texture, slightly soft focus, painterly hand-tinted colour fills, no harsh contrast. Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
+  editorial: { ref: '/stijl/editorial-ref.png', prompt: SUBJECT_ONLY + 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: a realistic contemporary editorial photo cut-out with a soft hand-retouched, slightly painterly look, a fine grainy paper / stipple texture over everything, soft even overcast daylight, low contrast, gently washed-out and desaturated earthy colours (olive, sage, khaki, moss green, rust, terracotta, brown, cream, off-white), soft matte surfaces, realistic proportions. Keep the original colours of every part of the subject (only slightly softened to fit the style). Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
+  aquarel: { ref: '/stijl/aquarel-ref.png', prompt: SUBJECT_ONLY + 'Repaint @image 1 in exactly the style of @image 2. Keep the exact same subject from @image 1: same view, same pose, same silhouette, same proportions, every part and detail in the same position, size and shape, nothing added or removed. Style from @image 2: loose realistic watercolour painting, wet-in-wet washes with soft bleeding edges, visible brush strokes and pigment granulation, white paper showing through in the highlights, soft natural daylight, fresh light palette, edges fading softly. Keep the original colours of every part of the subject (only slightly softened to fit the style). Do not copy any people, objects, watermark or text from @image 2. Transparent background: only the subject, no ground, no shadow, no reflection.' },
 };
 async function gouache(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');
@@ -177,16 +176,27 @@ async function gouache(request, env) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
-  let photo = await upload(file, auth);
-  // Al doorzichtig (cut=0 van de pagina, bv. een stand van het 3D-model)? Dan niet nog eens uitknippen.
-  if (form.get('cut') !== '0') { photo = await isolate(photo, auth); try { photo = (await run(MODELS.rembg, '', [photo], auth, {})) || photo; } catch { /* uitknippen mislukt: dan de gewone foto */ } }
+  const photo = await upload(file, auth);
   const style = STYLES[form.get('style')] || STYLES.gouache;
-  const images = [photo, new URL(style.ref, request.url).href];
+  const images = [photo, await refUrl(style.ref, request, env, auth)];
   let out;
   try { out = await run(MODELS.seedream, style.prompt, images, auth, { cutout: true }); } catch (e) { throw err(502, 'Painting failed (' + (e.message || 'unknown') + '). Please try again.'); }
   const img = await fetch(out);
   if (!img.ok) throw err(502, 'The result could not be fetched. Please try again.');
   return new Response(img.body, { headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/png', 'Cache-Control': 'no-store' } });
+}
+
+// Het stijlvoorbeeld moet een directe, openbare afbeeldings-URL zijn. tracepaperstudio.com zit achter Cloudflare Access,
+// dus WaveSpeed kreeg een inlogpagina i.p.v. de PNG ("link is a web page"). Daarom het bestand zelf uploaden naar WaveSpeed
+// en die link 6 dagen bewaren in KV (WaveSpeed bewaart uploads 7 dagen).
+async function refUrl(path, request, env, auth) {
+  const key = 'ref:' + path, cached = await env.LIB.get(key);
+  if (cached) return cached;
+  const a = await env.ASSETS.fetch(new Request(new URL(path, request.url)));
+  if (!a.ok) throw err(500, 'Style example missing.');
+  const u = await upload(new File([await a.arrayBuffer()], path.split('/').pop(), { type: 'image/png' }), auth);
+  await env.LIB.put(key, u, { expirationTtl: 6 * 86400 });
+  return u;
 }
 
 async function upload(f, auth) {
@@ -198,13 +208,13 @@ async function upload(f, auth) {
   return u;
 }
 
-// Eerst alleen het hoofdonderwerp overhouden (voor 3D en de schilderstijlen): rembg alleen hield ook ballonnen en
-// borden achter de persoon over (Niek, 3 dec). Seedream, anders Muse; lukt geen van beide, dan de gewone foto.
+// Voor 3D: Seedream knipt het hoofdonderwerp uit met een echte doorzichtige achtergrond (geen aparte background-remover meer,
+// keuze Niek 7 dec). Twee pogingen; lukt het niet, dan de gewone foto en knipt TRELLIS zelf.
 async function isolate(url, auth) {
-  for (const key of ['seedream', 'muse']) { try { const u = await run(MODELS[key], ISOLATE, [url], auth, {}); if (u) return u; } catch { /* volgende */ } }
-  return url;
+  for (let i = 0; i < 2; i++) { try { const u = await run(MODELS.seedream, ISOLATE, [url], auth, { cutout: true }); if (u) return u; } catch { /* nog een keer */ } }
+  return null;
 }
-const ISOLATE = 'Keep only the main subject (the person, animal or object in focus, with everything they wear or hold) exactly as in the photo: same pose, proportions, colours, lighting and position in the frame. Remove everything else, including balloons, signs, other objects and the whole background, and place the subject on a plain pure white background. Keep it photographic: do not redraw, restyle or add anything.';
+const ISOLATE = 'Keep only the main subject (the person, animal or object in focus, with everything they wear or hold) exactly as in the photo: same pose, proportions, colours, lighting and position in the frame. Remove everything else, including balloons, signs, other objects, the ground, floor, water and the whole background. Transparent background: only the subject, no ground, no shadow, no reflection. Keep it photographic: do not redraw, restyle or add anything.';
 // "3D maken": originele foto -> TRELLIS.2 (ongeveer 20 cent, ±1 minuut). Geeft meteen een opdracht-id terug.
 async function make3d(request, env) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet (WAVESPEED_API_KEY is missing on the server).');
@@ -216,9 +226,8 @@ async function make3d(request, env) {
   if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   let url = await upload(file, auth), cut = false;
-  url = await isolate(url, auth);
-  // Achtergrond (ook vloer, straat en schaduw) eerst weghalen; lukt dat niet, dan de gewone foto (TRELLIS knipt dan zelf).
-  try { const u = await run(MODELS.rembg, '', [url], auth, {}); if (u) { url = u; cut = true; } } catch { /* gewone foto gebruiken */ }
+  const iso = await isolate(url, auth);
+  if (iso) { url = iso; cut = true; }
   // Niet wachten: de browser vraagt elke paar seconden de status op (zo loopt de verbinding nooit te lang).
   const res = await fetch(`${API}/${MODELS.trellis.path}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(MODELS.trellis.body('', [url], { cut })) });
   const id = (await res.json().catch(() => ({})))?.data?.id;

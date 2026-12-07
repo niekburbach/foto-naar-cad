@@ -37,7 +37,7 @@ function hasAlpha(img) { let n = 0; for (let i = 3; i < img.data.length; i += 4)
 // ---------- schilderen met AI (server, ±3 cent) ----------
 $('ai').onclick = async () => {
   if (!src) return;
-  $('ai').disabled = true; say(src.alpha ? 'Painting with AI… this takes ±20–40 seconds.' : 'Cutting out and painting with AI… this takes ±30–50 seconds.'); $('busy').hidden = false;
+  $('ai').disabled = true; say('Painting with AI… this takes ±20–40 seconds.'); $('busy').hidden = false;
   try {
     // Foto op max. 2048 px; doorzichtige foto als PNG, anders JPG (kleiner).
     const s = Math.min(1, 2048 / Math.max(src.width, src.height)), c = document.createElement('canvas');
