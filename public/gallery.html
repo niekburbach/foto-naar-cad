@@ -73,9 +73,15 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
 .chips .pill[aria-pressed=true]::before{content:'✓ '}
 .del{align-self:flex-start;margin-top:auto;border:0;background:none;padding:6px 0;color:#b3261e;font:500 14px Outfit,system-ui,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #close{position:absolute;right:14px;top:14px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(251,244,224,.92);box-shadow:0 6px 16px -8px rgba(29,29,27,.45);font-size:20px;line-height:1;cursor:pointer;color:var(--ink)}
+.dl .pic .v3{position:absolute;inset:0;border-radius:18px;overflow:hidden;cursor:grab}
+.dl .pic .v3[hidden],.dl .pic img[hidden],.fbox[hidden],.k[hidden]{display:none}
+.it .no3,.fold .cov .no3{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;background:var(--card2);color:var(--mute);font-size:28px;font-weight:600}
+.fold .cov .no3{aspect-ratio:auto;height:100%;border-radius:8px}
+.fold .lock{position:absolute;left:8px;top:8px;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
 @media(max-width:700px){.dl{grid-template-columns:1fr}.dl .side{padding:6px 18px 18px}}
 </style>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <header class="pagehead compact wrap">
@@ -94,7 +100,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   <p class="mute" id="status" style="margin-top:18px">Loading…</p>
 </main>
 <div class="fmenu" id="fmenu" role="menu" hidden></div><div class="toast" id="toast" role="status" hidden></div>
-<dialog id="dlg" aria-labelledby="dName"><button class="x" id="close" type="button" aria-label="Close">×</button><div class="dl"><div class="pic"><img id="big" alt=""></div><div class="side"><h3 id="dName"></h3><p class="meta" id="dMeta"></p><a class="k dark" id="dDown" download>Download PNG</a><button class="k" id="dCmp" type="button">Show photo</button><a class="k go" id="dOpen">Open in Make</a><div class="fbox"><p>Folders</p><div class="chips" id="dFolders"></div></div><button class="del" id="dDel" type="button">Delete</button></div></div></dialog>
+<dialog id="dlg" aria-labelledby="dName"><button class="x" id="close" type="button" aria-label="Close">×</button><div class="dl"><div class="pic"><img id="big" alt=""><div class="v3" id="v3" hidden></div></div><div class="side"><h3 id="dName"></h3><p class="meta" id="dMeta"></p><a class="k dark" id="dDown" download>Download PNG</a><button class="k" id="dCmp" type="button">Show photo</button><a class="k go" id="dOpen">Open in Make</a><div class="fbox" id="fbox"><p>Folders</p><div class="chips" id="dFolders"></div></div><button class="del" id="dDel" type="button">Delete</button></div></div></dialog>
 <script src="/site.js"></script>
 <script>
 {
@@ -108,17 +114,20 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   const url = (path, q = {}, k = 'd') => path + '?' + new URLSearchParams({ code: codeOf(k), ...q });
   const hdr = () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; };
   const ref = (m) => m._k + ':' + m.sid;
-  let shares = {}, items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
+  let models = [], shares = {}, items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const thumb = (m) => m.thumbUrl || url('/api/lib/blob', { id: m.sid, kind: 't' }, m._k);
   const inFolder = (f) => items.filter((m) => f.items.includes(ref(m)));
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   async function saveFolders() { try { await window.folders.save(folders); } catch (e) { $('status').textContent = e.message; } }
 
+  // 3D-model (vaste map '3D models') heeft een key; tekeningen en illustraties een sid
+  const pic = (m) => (m.key !== undefined ? m.thumbUrl : thumb(m));
+  const picHtml = (m, lazy) => (pic(m) ? `<img${lazy ? ' loading="lazy"' : ''} alt="" src="${esc(pic(m))}">` : '<div class="no3">3D</div>');
   function tile(f, list) {
     const el = document.createElement('div'); el.className = 'fold';
-    const cov = list.slice(0, 4).map((m) => `<img alt="" src="${thumb(m)}">`).join('');
-    el.innerHTML = `<button class="open" type="button"><div class="cov${list.length === 1 ? ' one' : ''}">${cov}</div><div class="nm"><b>${esc(f.name)}</b><em>${list.length} item${list.length === 1 ? '' : 's'}</em></div></button>`;
+    const cov = list.slice(0, 4).map((m) => picHtml(m)).join(''), word = f.id === 'models' ? 'model' : 'item';
+    el.innerHTML = `<button class="open" type="button"><div class="cov${list.length === 1 ? ' one' : ''}">${cov}</div><div class="nm"><b>${esc(f.name)}</b><em>${list.length} ${word}${list.length === 1 ? '' : 's'}</em></div></button>`;
     el.querySelector('.open').onclick = () => { open = f.id; filter = 'all'; draw(); };
     el.querySelectorAll('.cov img').forEach(window.keyBeige);
     if (f.pin) el.insertAdjacentHTML('beforeend', '<i class="pinned">Pinned</i>');
@@ -139,13 +148,29 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   function drawOverview() {
     const box = $('folders'); box.innerHTML = '';
     box.append(tile({ id: 'recent', name: 'All' }, items));
+    box.append(tile({ id: 'models', name: '3D models' }, models)); // vaste map, net als All: niet te verwijderen of hernoemen
     for (const f of [...folders].sort((a, b) => !!b.pin - !!a.pin)) box.append(tile(f, inFolder(f))); // vastgezet direct na Recent
     const add = document.createElement('div'); add.className = 'fold add';
     if (adding) nameForm(add, '', (n) => { folders.push({ id: window.folders.newId(), name: n, items: [] }); adding = false; draw(); saveFolders(); });
     else { add.innerHTML = '<button class="open" type="button" aria-label="New folder"><span class="plus">+</span><span>New folder</span></button>'; add.querySelector('.open').onclick = () => { adding = true; draw(); }; }
     box.append(add);
   }
+  function drawModels() {
+    $('fTitle').textContent = '3D models'; $('filters').innerHTML = ''; $('grid').innerHTML = '';
+    for (const m of models) {
+      const b = document.createElement('button'); b.className = 'it'; b.type = 'button';
+      b.innerHTML = picHtml(m, true) + '<span><b>3D model</b><em></em></span>';
+      b.querySelector('em').textContent = m.date ? fmt(m.date) : '';
+      b.querySelector('img')?.addEventListener('error', function () { this.outerHTML = '<div class="no3">3D</div>'; });
+      b.setAttribute('aria-label', '3D model' + (m.date ? ', ' + fmt(m.date) : ''));
+      b.onclick = () => showModel(m); $('grid').append(b);
+    }
+    $('fEmpty').textContent = 'No 3D models yet. Every 3D model you make in Make is saved here automatically.';
+    $('fEmpty').hidden = models.length > 0;
+  }
   function drawInside() {
+    if (open === 'models') return drawModels();
+    $('fEmpty').textContent = 'Empty folder. Add drawings from Export in Make.';
     const f = open === 'recent' ? { name: 'All' } : folders.find((x) => x.id === open);
     if (!f) { open = null; return draw(); }
     const all = open === 'recent' ? items : inFolder(f);
@@ -169,7 +194,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   function draw() {
     $('overview').hidden = open !== null; $('inside').hidden = open === null;
     if (open === null) drawOverview(); else drawInside();
-    $('empty').hidden = items.length > 0 || open !== null;
+    $('empty').hidden = items.length > 0 || models.length > 0 || open !== null;
     $('status').textContent = ''; // het aantal staat al bij het mapje All
   }
   $('back').onclick = () => { open = null; draw(); };
@@ -183,7 +208,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   function menuFor(f, list, el, btn) {
     menuBtn = btn; btn.setAttribute('aria-expanded', 'true');
     const recent = f.id === 'recent', sh = shares[f.id];
-    const opts = [
+    const opts = f.id === 'models' ? [['zip', 'Download all (.zip)']] : [
       !recent && ['ren', 'Rename'],
       sh ? ['copy', 'Copy share link'] : ['share', 'Share (view-only link)'],
       sh && ['unshare', 'Stop sharing'],
@@ -207,7 +232,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
         return;
       }
       if (a === 'unshare') { await window.libFetch('/api/lib/share' + libq({ folder: f.id }), { method: 'DELETE', headers: hdr() }).catch(() => {}); delete shares[f.id]; closeMenu(); draw(); return toast('Link stopped working.'); }
-      if (a === 'zip') { closeMenu(); return downloadAll(f.name, list); }
+      if (a === 'zip') { closeMenu(); return f.id === 'models' ? downloadModels(list) : downloadAll(f.name, list); }
       if (a === 'dup') { folders.push({ id: window.folders.newId(), name: (f.name + ' copy').slice(0, 60), items: [...f.items] }); closeMenu(); draw(); saveFolders(); return toast('Folder duplicated.'); }
       if (a === 'pin') { f.pin = !f.pin; closeMenu(); draw(); return saveFolders(); }
       if (a === 'comb') return showMenu('<p class="lbl">Move everything into…</p>' + folders.filter((x) => x !== f).map((x) => `<button type="button" role="menuitem" data-to="${x.id}">${esc(x.name)}</button>`).join(''), btn);
@@ -243,6 +268,54 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
       toast('Downloaded ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '.');
     } catch (e) { toast('Download failed: ' + e.message); }
   }
+  // ---- 3D-modellen: ingelogd bij het account, uitgelogd uit deze browser (IndexedDB van Make) ----
+  function localDb(fn) {
+    return new Promise(async (done) => {
+      const r = indexedDB.open(await window.libDbName());
+      r.onerror = r.onblocked = () => done(null);
+      r.onsuccess = () => { const d = r.result; try { fn(d, (v) => { d.close(); done(v); }); } catch { d.close(); done(null); } };
+    });
+  }
+  const localModels = () => localDb((d, done) => {
+    const need = ['glb', 'obj3d', 'recent'];
+    if (!need.every((n) => d.objectStoreNames.contains(n))) return done([]);
+    const t = d.transaction(need, 'readonly'), g = t.objectStore('glb').getAllKeys(), tk = t.objectStore('obj3d').getAllKeys(), tv = t.objectStore('obj3d').getAll(), rc = t.objectStore('recent').getAll();
+    t.onerror = t.onabort = () => done([]);
+    t.oncomplete = () => {
+      const th = new Map(tk.result.map((k, i) => [k, tv.result[i]])), when = new Map();
+      for (const it of rc.result) if (it.glbKey) when.set(it.glbKey, Math.max(when.get(it.glbKey) || 0, it.date || 0));
+      done(g.result.map((k) => ({ key: k, name: String(k).split('|')[0], date: when.get(k) || 0, thumbUrl: th.get(k) ? URL.createObjectURL(th.get(k)) : '', local: true })).sort((a, b) => b.date - a.date));
+    };
+  }).then((v) => v || []);
+  const localGlb = (key) => localDb((d, done) => { if (!d.objectStoreNames.contains('glb')) return done(null); const q = d.transaction('glb').objectStore('glb').get(key); q.onsuccess = () => done(q.result || null); q.onerror = () => done(null); });
+  const localDel = (key) => localDb((d, done) => { const ns = ['glb', 'obj3d'].filter((n) => d.objectStoreNames.contains(n)); if (!ns.length) return done(); const t = d.transaction(ns, 'readwrite'); ns.forEach((n) => t.objectStore(n).delete(key)); t.oncomplete = t.onerror = t.onabort = () => done(); });
+  async function loadModels() { const c = await window.cloud('models3d').catch(() => null); return c || (window.cloudUser ? [] : localModels()); }
+  async function glbOf(m) { const b = m.local ? await localGlb(m.key) : (await localGlb(m.key)) || (await window.cloud('getGlb', m.key)); if (!b) throw new Error('3D model not found.'); return b instanceof Blob ? b : new Blob([b], { type: 'model/gltf-binary' }); }
+  const glbName = (m, n) => '3d-model' + (n ? '-' + n : '') + '.glb';
+  async function downloadModels(list) {
+    if (!list.length) return toast('No 3D models yet.');
+    toast('Preparing ' + list.length + ' 3D model' + (list.length === 1 ? '' : 's') + '…');
+    try {
+      const { zip } = await import('/zip.js'), files = [];
+      for (const [i, m] of list.entries()) { try { files.push([glbName(m, i + 1), new Uint8Array(await (await glbOf(m)).arrayBuffer())]); } catch {} }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = '3D models.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Downloaded ' + files.length + ' 3D model' + (files.length === 1 ? '' : 's') + '.');
+    } catch (e) { toast('Download failed: ' + e.message); }
+  }
+  let v3d = null;
+  function mode3d(on) { $('v3').hidden = !on; $('big').hidden = on; $('dCmp').hidden = on; $('fbox').hidden = on; }
+  async function showModel(m) {
+    cur = m; mode3d(true); $('dName').textContent = '3D model'; $('dMeta').textContent = (m.date ? fmt(m.date) + ' · ' : '') + 'drag to turn';
+    $('dDown').textContent = 'Download 3D model (.glb)'; $('dDown').removeAttribute('href');
+    $('dOpen').href = '/vector?obj=' + encodeURIComponent(m.key);
+    $('dlg').showModal();
+    try {
+      const glb = await glbOf(m); if (cur !== m) return;
+      const u = URL.createObjectURL(glb); urls.push(u); $('dDown').href = u; $('dDown').download = glbName(m);
+      v3d ||= await import('/view3d.js');
+      if (!(await v3d.show($('v3'), glb))) $('dMeta').textContent = 'Your browser cannot show 3D (no WebGL). You can still download it.';
+    } catch (e) { if (cur === m) $('dMeta').textContent = e.message; }
+  }
   $('filters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; draw(); };
   async function blobUrl(m, k) { const r = await window.libFetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
   function chips() {
@@ -253,7 +326,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     f.items = f.items.includes(r) ? f.items.filter((x) => x !== r) : [...f.items, r]; chips(); draw(); saveFolders();
   };
   async function show(m) {
-    cur = m; $('dName').textContent = styleOf(m); if (m.from3d) $('dName').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>'); $('dMeta').textContent = fmt(m.date);
+    cur = m; mode3d(false); $('dDown').textContent = 'Download PNG'; $('dName').textContent = styleOf(m); if (m.from3d) $('dName').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>'); $('dMeta').textContent = fmt(m.date);
     $('big').removeAttribute('data-keyed'); $('big').src = thumb(m); window.keyBeige($('big')); $('dCmp').textContent = 'Show photo'; $('dCmp').dataset.on = '';
     $('dOpen').href = '/vector?mode=' + (STYLE[m.mode] ? m.mode : 'vector');
     chips(); $('dlg').showModal();
@@ -268,6 +341,10 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   $('dlg').addEventListener('close', () => { urls.forEach(URL.revokeObjectURL); urls = []; });
   $('dDel').onclick = async () => {
     if ($('dDel').dataset.sure !== '1') { $('dDel').dataset.sure = '1'; $('dDel').textContent = 'Click again to delete'; setTimeout(() => { $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; }, 3000); return; }
+    if (cur.key !== undefined) { // 3D-model: alleen het model weg, de tekeningen van die foto blijven
+      const m = cur; await localDel(m.key); if (!m.local) await window.cloud('delGlb', m.key).catch((e) => toast('Deleting failed: ' + e.message));
+      models = models.filter((x) => x !== m); $('dlg').close(); $('dDel').dataset.sure = ''; $('dDel').textContent = 'Delete'; return draw();
+    }
     await window.libFetch(url('/api/lib/item', { id: cur.sid }, cur._k), { method: 'DELETE', headers: hdr() }).catch(() => {});
     const r = ref(cur); let changed = false; for (const f of folders) if (f.items.includes(r)) { f.items = f.items.filter((x) => x !== r); changed = true; }
     if (changed) saveFolders();
@@ -275,8 +352,8 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   };
   const list = (k) => window.libFetch(url('/api/lib', {}, k), { headers: hdr() }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => (d.items || []).map((m) => ({ ...m, _k: k })));
   const loadShares = () => window.libFetch('/api/lib/shares?' + new URLSearchParams({ code: libCode() }), { headers: hdr() }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  const load = () => Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => []), loadShares()])
-    .then(([a, b, f, s]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; shares = s || {}; if (!adding) draw(); })
+  const load = () => Promise.all([list('d'), list('g').catch(() => []), window.folders.load().catch(() => []), loadShares(), loadModels().catch(() => [])])
+    .then(([a, b, f, s, ms]) => { items = [...a, ...b].sort((x, y) => y.date - x.date); folders = f; shares = s || {}; models = ms; if (!adding) draw(); })
     .catch(() => { $('status').textContent = 'Gallery not reachable. Try again later.'; $('empty').hidden = false; });
   load();
   addEventListener('cloud:change', () => { if (fmenu.hidden) load(); }); // ingelogd: wijzigingen van een ander apparaat

@@ -28,6 +28,8 @@ export async function getGlb(key) { const c = await need(), o = await c.getObjec
 export async function getGlbThumb(key) { const c = await need(), o = await c.getObject(key); return o?.glb_thumb_path ? c.download(o.glb_thumb_path) : null; }
 export async function has3d(key) { const c = await need(); return !!(await c.getObject(key))?.glb_path; }
 export async function deleteObject(key) { const c = await need(); await c.delObject(await c.getObject(key)); }
+export async function models3d() { return (await need()).models3d(); }
+export async function delGlb(key) { return (await need()).delGlb(key); }
 export async function objects3d() { await need(); const { data } = await sb.from('objects').select('glb_key').not('glb_thumb_path', 'is', null); return (data || []).map((o) => o.glb_key); }
 
 // ---------- profiel: naam, eenheid, perspectief en akkoord met de voorwaarden bij het account ----------

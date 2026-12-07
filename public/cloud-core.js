@@ -120,6 +120,20 @@ export function makeCore(sb, uid) {
     await upload(path, blob);
     ok(await sb.from('objects').update({ glb_thumb_path: path }).eq('id', o.id));
   }
+  // Alle 3D-modellen van het account (vaste map '3D models' in de Gallery), nieuwste eerst
+  async function models3d() {
+    const rows = ok(await sb.from('objects').select('id,glb_key,name,glb_thumb_path,created_at').not('glb_path', 'is', null).order('created_at', { ascending: false }));
+    const withT = rows.filter((r) => r.glb_thumb_path);
+    const urls = withT.length ? ok(await files().createSignedUrls(withT.map((r) => r.glb_thumb_path), 3600)) : [];
+    const th = new Map(withT.map((r, i) => [r.id, urls[i]?.signedUrl || '']));
+    return rows.map((r) => ({ key: r.glb_key, name: r.name || '', date: Date.parse(r.created_at) || 0, thumbUrl: th.get(r.id) || '' }));
+  }
+  // Alleen het 3D-model weghalen (de tekeningen van die foto blijven)
+  async function delGlb(glbKey) {
+    const o = await getObject(glbKey); if (!o) return;
+    await remove([o.glb_path, o.glb_thumb_path]);
+    ok(await sb.from('objects').update({ glb_path: null, glb_thumb_path: null }).eq('id', o.id));
+  }
   const download = async (path) => (path ? ok(await files().download(path)) : null);
 
   // Vertaalt een /api/lib-aanroep (zelfde adressen en antwoorden als de Worker) naar Supabase.
@@ -147,5 +161,5 @@ export function makeCore(sb, uid) {
       return json({ error: 'Unknown address.' }, 404);
     } catch (e) { return json({ error: e.message || 'Something went wrong.' }, 500); }
   }
-  return { handle, putItem, delItem, list, getFolders, saveFolders, mergeFolders, getObject, delObject, putGlb, putGlbThumb, download };
+  return { handle, putItem, delItem, list, getFolders, saveFolders, mergeFolders, getObject, delObject, putGlb, putGlbThumb, download, models3d, delGlb };
 }

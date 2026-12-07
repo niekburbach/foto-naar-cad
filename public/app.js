@@ -711,4 +711,12 @@ $('libCopy').onclick = () => navigator.clipboard?.writeText(libCode()).then(() =
 // Fouten tonen in de statusregel.
 window.addEventListener('error', (e) => /ResizeObserver/.test(e.message) || msg('Error: ' + (e.message || 'unknown') + '. Please send us this text.', true));
 window.addEventListener('unhandledrejection', (e) => msg('Error: ' + (e.reason?.message || e.reason || 'unknown') + '. Please send us this text.', true));
-syncLibrary().catch(() => {});
+const sync0 = syncLibrary().catch(() => {});
+// Gallery > 3D models > "Open in Make": /vector?obj=<sleutel> zet die foto terug en toont meteen het 3D-model
+const wantObj = new URLSearchParams(location.search).get('obj');
+if (wantObj) (async () => {
+  const find = async () => groupsOf(await store('readonly', (s) => s.getAll()).catch(() => [])).find((g) => g.key === wantObj);
+  const g = (await find()) || (await sync0, await find());
+  if (!g) return msg('This 3D model has no drawing on this device yet, so it cannot be opened here. You can still view and download it in the Gallery.');
+  await restore(g.items[0]); if (st.file) await make3d(null, true);
+})();
