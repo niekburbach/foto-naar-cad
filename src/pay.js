@@ -74,8 +74,10 @@ async function checkout(request, env, url) {
   // Bestaande klant hergebruiken, zodat "Manage plan" alle abonnementen vindt.
   const c = u.email && (await stripe(env, 'customers?limit=1&email=' + encodeURIComponent(u.email))).data[0];
   if (c) p.customer = c.id; else if (u.email) p.customer_email = u.email;
+  // Het account staat sinds de onboarding standaard op Managed Payments; expliciet uitzetten, anders alleen kaart + Bancontact.
   if (env.STRIPE_MANAGED === '1') p['managed_payments[enabled]'] = true;
   else {
+    p['managed_payments[enabled]'] = false;
     Object.assign(p, { 'automatic_tax[enabled]': true, 'tax_id_collection[enabled]': true, billing_address_collection: 'auto' });
     if (c) Object.assign(p, { 'customer_update[address]': 'auto', 'customer_update[name]': 'auto' }); // nodig voor tax_id_collection met een bestaande klant
     if (p.mode === 'payment') Object.assign(p, { customer_creation: c ? undefined : 'always', 'invoice_creation[enabled]': true });
