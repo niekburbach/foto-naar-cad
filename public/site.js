@@ -24,6 +24,8 @@
 .snav-me b,.snav-me img{width:28px;height:28px;border-radius:50%;background:#e8853a;color:#fff;display:grid;place-items:center;font-weight:600;object-fit:cover}
 .snav-pop{position:absolute;right:0;top:calc(100% + 8px);min-width:220px;background:#fbf4e0;border-radius:12px;padding:8px;box-shadow:0 12px 30px -12px rgba(29,29,27,.35);display:flex;flex-direction:column;gap:4px}
 .snav-pop[hidden]{display:none}
+.snav-links a,.snav-login,.snav-tok,.snav-me{height:36px;box-sizing:border-box;display:flex;align-items:center}
+.snav-menu{height:36px;box-sizing:border-box}
 .snav-pop span{padding:6px 10px;font-size:14px;color:#6b6553;overflow-wrap:anywhere}
 .snav-pop button,.snav-pop a{border:0;border-radius:9px;padding:8px 10px;background:#fbf4e0;font:inherit;color:#1d1d1b;text-align:left;cursor:pointer}
 .snav-menu{display:none;margin-left:auto;border:0;border-radius:9px;background:rgba(251,244,224,.92);padding:7px 12px;font:inherit;cursor:pointer}
