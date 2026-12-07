@@ -4,17 +4,18 @@
 // Maandelijks (keuze Niek 4 december 2026): Basis €4,99 voor 25 tokens, Pro €9,99 voor 60 tokens, Studio ongewijzigd.
 // Jaarlijks (keuze Niek): Basis €3,99, Pro €7,99 en Studio €31,99 (excl. btw) per maand; per jaar 12 keer dat bedrag.
 const PAYG = 5 / 15, PACK = 15; // los kopen: €5 per 15 tokens
+// Studio (teams) is verborgen (keuze Niek 7 december 2026): teamfuncties bestaan nog niet. Terugzetten: hidden: true weghalen bij Studio hieronder én STUDIO_OPEN in src/pay.js op true.
 window.PLANS = [
   { n: 'Free', free: true, t: 3, f: ['3 tokens when you sign up', 'Vector and illustrations', 'Your own gallery'] },
   { n: 'Basis', img: 'basis', m: 4.99, y: 47.88, t: 25, f: ['25 tokens every month', 'All styles and 3D', 'DXF, SVG and PNG export'] },
   { n: 'Pro', img: 'pro', m: 9.99, y: 95.88, t: 60, f: ['60 tokens every month', 'All styles and 3D', 'Sell your own packs'], hot: true },
-  { n: 'Studio', img: 'studio', m: 39.99, y: 383.88, t: 300, vat: false, f: ['300 tokens every month, shared', 'Up to 5 users', 'Shared gallery', 'Invoice in your company name'] },
+  { n: 'Studio', hidden: true, img: 'studio', m: 39.99, y: 383.88, t: 300, vat: false, f: ['300 tokens every month, shared', 'Up to 5 users', 'Shared gallery', 'Invoice in your company name'] },
 ];
 const eur = (v) => '€' + (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')); // €5 in plaats van €5,00
 const off = (perMonthInclVat, t) => Math.round((1 - perMonthInclVat / t / PAYG) * 100);
 // Homepage (keuze Niek): vier kaarten naast elkaar: Free, Pay as you go, Monthly, Yearly. Bedragen komen uit PLANS.
 window.renderHome = (el) => {
-  const pay = window.PLANS.filter((x) => !x.free), free = window.PLANS[0];
+  const pay = window.PLANS.filter((x) => !x.free && !x.hidden), free = window.PLANS[0];
   const best = (k) => Math.max(...pay.map((x) => off((k === 'y' ? x.y / 12 : x.m) * (x.vat === false ? 1.21 : 1), x.t)));
   const row = (k) => `<ul>${pay.map((x) => `<li>${x.n}: ${eur(k === 'y' ? x.y / 12 : x.m)} / month${x.vat === false ? ' excl. VAT' : ''}, ${x.t} tokens</li>`).join('')}</ul>`;
   const card = (cls, img, name, price, extra, body, btn, mode, tip) => `<div class="card plan${cls}">${img ? `<div class="picbox"><img class="pic" src="/onboarding/plans/${img}.webp?v=2" alt="">${tip ? `<span class="tip">${tip}</span>` : ''}</div>` : '<div class="pic gap" aria-hidden="true"></div>'}<b>${name}</b><div class="price">${price}</div>${extra}${body}<a class="btn" href="/pricing?mode=${mode}">${btn}</a></div>`;
@@ -28,7 +29,9 @@ window.renderHome = (el) => {
 window.renderPlans = (el, home, mode = 'monthly') => {
   if (home) return window.renderHome(el);
   if (mode === 'payg') return window.renderPayg(el);
-  el.innerHTML = window.PLANS.map((x) => {
+  const shown = window.PLANS.filter((x) => !x.hidden);
+  el.style.setProperty('--cols', shown.length);
+  el.innerHTML = shown.map((x) => {
     let price, sub = '', save = '';
     if (x.free) price = `€0 <small>once</small>`;
     else {

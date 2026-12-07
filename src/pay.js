@@ -5,6 +5,8 @@
 import { getUser } from './auth.js';
 
 // Zelfde bedragen als public/plans.js (test/pay.test.mjs controleert dat). Centen; Studio is excl. btw.
+// Studio (teams) is verborgen tot teamfuncties bestaan (keuze Niek 7 december 2026); zet op true om het weer te verkopen.
+export const STUDIO_OPEN = false;
 export const PLANS = { Basis: { m: 499, y: 4788, t: 25 }, Pro: { m: 999, y: 9588, t: 60 }, Studio: { m: 3999, y: 38388, t: 300, excl: true } };
 export const paygTokens = (n) => { let t = 15; for (let k = 1; k < n; k++) t += Math.min(15 + 2 * k, 25); return t; };
 // Eigen bedrag: hele euro's, tarief van de €5-stap eronder, naar beneden afgerond (€12 = 38 tokens). Zelfde als public/plans.js.
@@ -62,7 +64,7 @@ async function checkout(request, env, url) {
     tokens = paygFor(e);
     Object.assign(p, { mode: 'payment', 'line_items[0][price_data][unit_amount]': e * 100, 'line_items[0][price_data][tax_behavior]': 'inclusive', 'line_items[0][price_data][product_data][name]': tokens + ' tokens' });
   } else {
-    const plan = PLANS[b.plan]; if (!plan || !Object.hasOwn(PLANS, b.plan)) throw err(400, 'Unknown plan.');
+    const plan = PLANS[b.plan]; if (!plan || !Object.hasOwn(PLANS, b.plan) || (b.plan === 'Studio' && !STUDIO_OPEN)) throw err(400, 'Unknown plan.');
     tokens = plan.t;
     Object.assign(p, {
       mode: 'subscription', 'line_items[0][price_data][unit_amount]': b.yearly ? plan.y : plan.m, 'line_items[0][price_data][recurring][interval]': b.yearly ? 'year' : 'month',
