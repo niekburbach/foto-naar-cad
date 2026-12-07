@@ -37,6 +37,8 @@ function hasAlpha(img) { let n = 0; for (let i = 3; i < img.data.length; i += 4)
 // ---------- schilderen met AI (server, ±3 cent) ----------
 $('ai').onclick = async () => {
   if (!src) return;
+  const tk = await import('/tokens.js').catch(() => null); // 1 token: eerst een account (pop-up), de server schrijft af
+  if (tk && !(await tk.gate())) return;
   $('ai').disabled = true; say('Painting with AI… this takes ±20–40 seconds.'); $('busy').hidden = false;
   try {
     // Foto op max. 2048 px; doorzichtige foto als PNG, anders JPG (kleiner).
@@ -45,8 +47,9 @@ $('ai').onclick = async () => {
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     const photo = await new Promise((r) => (src.alpha ? c.toBlob(r, 'image/png') : c.toBlob(r, 'image/jpeg', 0.93)));
     const fd = new FormData(); fd.append('photo', photo, src.alpha ? 'foto.png' : 'foto.jpg'); fd.append('cut', src.alpha ? '0' : '1'); fd.append('style', style);
-    const r = await fetch('/api/gouache', { method: 'POST', body: fd });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Something went wrong (' + r.status + ').');
+    const r = await fetch('/api/gouache', { method: 'POST', body: fd, headers: tk ? await tk.authHeaders() : {} });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (tk?.handled(j)) { say(''); return; } throw new Error(j.error || 'Something went wrong (' + r.status + ').'); }
+    tk?.spent();
     const blob = await r.blob(), o = await showResult(blob, style);
     const size = ' (' + o.width + ' × ' + o.height + ' px).';
     say('Done! Download the transparent PNG' + size);

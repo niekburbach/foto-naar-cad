@@ -5,6 +5,7 @@
 
 import { me } from './auth.js';
 import { pay, payCron } from './pay.js';
+import { charge, refund } from './tokens.js';
 
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -54,6 +55,8 @@ export default {
   },
   scheduled: (e, env, ctx) => ctx.waitUntil(payCron(env)), // [triggers] in wrangler.toml
 };
+// Foutantwoord; code 'login' of 'tokens' laat de site de juiste pop-up tonen.
+const fail = (e) => json({ error: e.message || 'Er ging iets mis.', ...(e.code && { code: e.code, need: e.need, have: e.have }) }, e.status || 500);
 async function route(request, env, url) {
   {
     if (url.pathname === '/api/me') return me(request, env);
@@ -61,7 +64,7 @@ async function route(request, env, url) {
       try {
         return await pay(request, env, url);
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname === '/api/convert') {
@@ -69,28 +72,28 @@ async function route(request, env, url) {
       try {
         return await convert(request, env);
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname.startsWith('/api/shared')) {
       try {
         return await shared(env, url);
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname.startsWith('/api/lib')) {
       try {
         return await lib(request, env, url);
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname === '/api/3d/status') {
       try {
         return await status3d(request, env, url.searchParams.get('id') || '');
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname === '/api/3d') {
@@ -98,7 +101,7 @@ async function route(request, env, url) {
       try {
         return await make3d(request, env);
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname === '/api/gouache') {
@@ -106,7 +109,7 @@ async function route(request, env, url) {
       try {
         return await gouache(request, env);
       } catch (e) {
-        return json({ error: e.message || 'Er ging iets mis.' }, e.status || 500);
+        return fail(e);
       }
     }
     if (url.pathname === '/api/config') return json({ needsCode: Boolean(env.ACCESS_CODE) });
@@ -125,6 +128,13 @@ async function convert(request, env) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
   const from3d = form.get('route') === '3d'; // afbeelding van het gedraaide 3D-model
+  // Tokens: tekening 1, weergave van het 3D-model 1 (de eerste na een nieuw 3D-model is gratis).
+  const paid = await charge(request, env, from3d ? 'view' : 'drawing', { freeView: from3d });
+  try {
+    return await convertPaid(form, file, mode, ratio, from3d, env);
+  } catch (e) { await refund(env, paid); throw e; }
+}
+async function convertPaid(form, file, mode, ratio, from3d, env) {
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
 
   // 1. Afbeelding uploaden naar WaveSpeed (blijft daar 7 dagen staan).
@@ -175,6 +185,12 @@ async function gouache(request, env) {
   if (!file || typeof file === 'string') throw err(400, 'No photo received.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
+  const paid = await charge(request, env, 'illustration'); // 1 token
+  try {
+    return await gouachePaid(request, env, form, file);
+  } catch (e) { await refund(env, paid); throw e; }
+}
+async function gouachePaid(request, env, form, file) {
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   const photo = await upload(file, auth);
   const style = STYLES[form.get('style')] || STYLES.gouache;
@@ -224,6 +240,16 @@ async function make3d(request, env) {
   if (!file || typeof file === 'string') throw err(400, 'No photo received.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
   if (file.size > MAX_BYTES) throw err(413, 'The photo is larger than 20 MB.');
+  const paid = await charge(request, env, '3d'); // 5 tokens, met één gratis weergave
+  let id;
+  try {
+    id = await start3d(file, env);
+  } catch (e) { await refund(env, paid); throw e; }
+  // Mislukt TRELLIS later, dan zet status3d de tokens terug; daarvoor de ref een dag bewaren.
+  if (env.LIB && paid.ref) await env.LIB.put('job3d:' + id, paid.ref, { expirationTtl: 86400 }).catch(() => {});
+  return json({ id });
+}
+async function start3d(file, env) {
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
   let url = await upload(file, auth), cut = false;
   const iso = await isolate(url, auth);
@@ -232,7 +258,7 @@ async function make3d(request, env) {
   const res = await fetch(`${API}/${MODELS.trellis.path}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(MODELS.trellis.body('', [url], { cut })) });
   const id = (await res.json().catch(() => ({})))?.data?.id;
   if (!res.ok || !id) throw err(502, 'Making the 3D model could not start (' + res.status + '). Please try again.');
-  return json({ id });
+  return id;
 }
 async function status3d(request, env, id) {
   if (!env.WAVESPEED_API_KEY) throw err(503, 'The AI connection is not switched on yet.');
@@ -243,7 +269,11 @@ async function status3d(request, env, id) {
   if (!r.ok || !d) throw err(502, 'The status of the 3D model could not be checked.');
   const o = d.outputs?.[0], glb = typeof o === 'string' ? o : o?.url;
   if (d.status === 'completed' && glb) return json({ status: 'completed', glb });
-  if (['failed', 'cancelled', 'timeout', 'deleted'].includes(d.status)) return json({ status: 'failed', error: d.error || d.status });
+  if (['failed', 'cancelled', 'timeout', 'deleted'].includes(d.status)) {
+    const ref = env.LIB && (await env.LIB.get('job3d:' + id));
+    if (ref) { await refund(env, { ref }); await env.LIB.delete('job3d:' + id); }
+    return json({ status: 'failed', error: d.error || d.status, refunded: !!ref });
+  }
   return json({ status: d.status || 'processing' });
 }
 

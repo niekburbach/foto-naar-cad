@@ -92,6 +92,8 @@ function prepare(im) {
 async function convert() {
   if (!st.file) return;
   if (st.needsCode && !$('code').value) return msg('Enter the access code.', true);
+  const tk = await import('/tokens.js').catch(() => null); // tokens: eerst een account (pop-up), de server schrijft af
+  if (tk && !(await tk.gate())) return;
   $('go').disabled = true; $('busy').hidden = false; msg('');
   try {
     // In de 3D-weergave: de huidige stand van het model als afbeelding met doorzichtige achtergrond (ook de gaten
@@ -105,8 +107,10 @@ async function convert() {
     } else {
       photoBlob = await prepare(st.photo); fd.append('photo', photoBlob, photoBlob.type === 'image/png' ? 'foto.png' : 'foto.jpg'); fd.append('mode', st.mode); fd.append('ratio', st.ratio);
     }
-    const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: { 'x-access-code': $('code').value || '' } });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Converting failed (' + r.status + ').'); }
+    const head = { 'x-access-code': $('code').value || '' };
+    const r = await fetch('/api/convert', { method: 'POST', body: fd, headers: tk ? await tk.authHeaders(head) : head });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (tk?.handled(j)) return; throw new Error(j.error || 'Converting failed (' + r.status + ').'); }
+    tk?.spent();
     st.resultMode = st.mode;
     const xe = decodeURIComponent(r.headers.get('X-Errors') || ''), viaMuse = r.headers.get('X-Model') === 'muse'; if (xe) console.warn('AI-dienst:', xe);
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
@@ -436,11 +440,15 @@ async function make3d(own, onlyKnown) {
     if (!glb && onlyKnown) { msg('There is no 3D model for this photo yet. Choose the 3D model tile and click "Make 3D" (5 tokens).'); return; }
     if (!glb) {
       const code = { 'x-access-code': $('code').value || '' }, t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000);
+      const tk = await import('/tokens.js').catch(() => null); // 5 tokens: eerst een account (pop-up)
+      if (tk && !(await tk.gate())) return;
       bar(2, 'Cutting out the subject… (±30 s)');
       const fd = new FormData(); fd.append('photo', st.file, st.file.name);
-      const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: code });
+      const r = await fetch('/api/3d', { method: 'POST', body: fd, headers: tk ? await tk.authHeaders(code) : code });
       const j = await r.json().catch(() => ({}));
+      if (!r.ok && tk?.handled(j)) return;
       if (!r.ok || !j.id) throw new Error(j.error || 'Making the 3D model failed (' + r.status + ').');
+      tk?.spent();
       // TRELLIS geeft geen echte voortgang: geschatte curve naar ±90% in ruim een minuut
       timer = setInterval(() => bar(5 + 85 * (1 - Math.exp(-secs() / 35)), 'Making 3D model… ' + secs() + ' s'), 250);
       let url = '';
@@ -450,7 +458,7 @@ async function make3d(own, onlyKnown) {
         const s2 = await q.json().catch(() => ({}));
         if (!q.ok) throw new Error(s2.error || 'Checking the status failed (' + q.status + ').');
         if (s2.status === 'completed') { url = s2.glb; st.glbUrl = url; break; }
-        if (s2.status === 'failed') throw new Error('Making the 3D model failed (' + (s2.error || 'unknown error') + '). Please try again.');
+        if (s2.status === 'failed') { if (s2.refunded) tk?.spent(); throw new Error('Making the 3D model failed (' + (s2.error || 'unknown error') + '). ' + (s2.refunded ? 'Your tokens were put back. ' : '') + 'Please try again.'); }
         if (secs() > 600) throw new Error('The 3D model is taking too long. Please try again later.');
       }
       clearInterval(timer); timer = 0;
