@@ -2,7 +2,7 @@
 // Draait op de generatorpagina (vector.html) naast app.js: eigen elementen hebben het voorvoegsel 'g-'; de foto (#file) is gedeeld.
 const $ = (id) => document.getElementById(id === 'file' || id === 'fileLbl' ? id : 'g-' + id);
 const PREVIEW = 900;
-let src = null; // canvas met de originele foto (max. 4000 px)
+let src = null, cmpSrc = null; // src: canvas met de originele foto (max. 4000 px); cmpSrc: src op de omtrek van het resultaat gelegd
 let name = 'foto', style = 'gouache', made = 'gouache', view = 'g', ai = null, aiBlob = null, split = 0.5; // ai: canvas met het gouache-resultaat
 
 // ---------- foto laden ----------
@@ -57,7 +57,7 @@ async function showResult(blob, st) {
   const bmp = await createImageBitmap(blob), o = document.createElement('canvas');
   o.width = bmp.width; o.height = bmp.height;
   o.getContext('2d').drawImage(bmp, 0, 0);
-  ai = o; aiBlob = blob; made = st; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
+  ai = o; aiBlob = blob; made = st; cmpSrc = src.alpha ? alignTo(src, o) : src; split = 0.5; $('views').querySelector('[data-v=cmp]').disabled = false;
   $('dl').disabled = false; setView('cmp'); draw(); dispatchEvent(new Event('gen:result'));
   return o;
 }
@@ -134,6 +134,24 @@ async function openLib(m) {
 renderLib();
 addEventListener("cloud:change", () => renderLib()); // ander apparaat: nieuwe of verwijderde illustraties
 
+// Doorzichtige bron (bv. een stand van het 3D-model): de AI schildert het onderwerp niet altijd even groot en op dezelfde
+// plek. Voor de vergelijk-schuif de bron zo schalen en schuiven dat de omtrek precies over die van het resultaat valt.
+function alphaBox(im) {
+  const k = Math.min(1, 512 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1, clear = 0;
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { if (d[(y * w + i) * 4 + 3] > 32) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; } else clear++; }
+  if (x1 < 0 || clear < w * h * 0.02) return null;
+  return [x0 / k, y0 / k, (x1 + 1) / k, (y1 + 1) / k];
+}
+function alignTo(from, to) {
+  const a = alphaBox(to), b = alphaBox(from); if (!a || !b) return from;
+  const s = Math.sqrt(((a[2] - a[0]) * (a[3] - a[1])) / ((b[2] - b[0]) * (b[3] - b[1])));
+  const c = document.createElement('canvas'); c.width = to.width; c.height = to.height;
+  c.getContext('2d').drawImage(from, (a[0] + a[2]) / 2 - s * (b[0] + b[2]) / 2, (a[1] + a[3]) / 2 - s * (b[1] + b[3]) / 2, from.width * s, from.height * s);
+  return c;
+}
+
 // ---------- voorbeeld ----------
 // Vergelijk: links van de schuif de foto, rechts de gouache, allebei in hetzelfde vak (de maat van de gouache).
 function draw() {
@@ -144,7 +162,7 @@ function draw() {
   const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
   if (cmp) {
     const x = Math.round(cv.width * split);
-    g.save(); g.beginPath(); g.rect(0, 0, x, cv.height); g.clip(); g.drawImage(src, 0, 0, cv.width, cv.height); g.restore();
+    g.save(); g.beginPath(); g.rect(0, 0, x, cv.height); g.clip(); g.drawImage(cmpSrc || src, 0, 0, cv.width, cv.height); g.restore();
     g.drawImage(ai, x / s, 0, ai.width - x / s, ai.height, x, 0, cv.width - x, cv.height);
   } else g.drawImage(base, 0, 0, cv.width, cv.height);
   stage.classList.toggle('cmpv', !!cmp); $('cmp').hidden = !cmp;

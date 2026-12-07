@@ -110,13 +110,35 @@ async function convert() {
     st.resultMode = st.mode;
     const xe = decodeURIComponent(r.headers.get('X-Errors') || ''), viaMuse = r.headers.get('X-Model') === 'muse'; if (xe) console.warn('AI-dienst:', xe);
     const aiBlob = await fillCutout(await r.blob(), st.mode); st.ai = await loadImage(aiBlob);
-    st.from3d = from3d; st.iso = from3d && v3d.isIso();
+    st.from3d = from3d; st.iso = from3d && v3d.isIso(); if (from3d) st.prepared = await alignTo(st.prepared, st.ai);
     analyse(); vectorizeNow(); st.split = 0.5; setView('cmp'); $('tools3d').hidden = false; dispatchEvent(new Event('gen:result'));
     if (st.res.paths.length) { msg('Done' + (from3d ? ' (from the 3D model)' : '') + '. Check the lines and download the block.' + (viaMuse && st.mode.startsWith('omtrek') ? ' Note: Seedream failed (' + xe + '), so the backup model was used; it cannot make the background transparent. Please try again.' : '')); saveRecent(photoBlob, aiBlob); }
     else msg(st.resultMode.startsWith('omtrek') ? 'No subject was found in the AI drawing. Try another photo.' : 'The AI drawing produced no lines. Raise "Detail".', true);
   } catch (e) { msg(e.message, true); }
   finally { $('go').disabled = false; $('busy').hidden = true; $('busyTxt').textContent = 'Drawing… (±30 s)'; }
 }
+// 3D-weergave en AI-tekening op elkaar leggen: de AI tekent het onderwerp niet altijd even groot en op dezelfde plek
+// als in de 3D-weergave (Niek, 7 dec: model leek te klein). Daarom de weergave zo schalen en schuiven dat de omtrek
+// (doorzichtige rand) precies over die van de tekening valt. Alleen als beide een doorzichtige achtergrond hebben.
+function alphaBox(im) {
+  const k = Math.min(1, 512 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1, clear = 0;
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { if (d[(y * w + i) * 4 + 3] > 32) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; } else clear++; }
+  if (x1 < 0 || clear < w * h * 0.02) return null; // geen (echte) doorzichtige achtergrond
+  return [x0 / k, y0 / k, (x1 + 1) / k, (y1 + 1) / k];
+}
+async function alignTo(src, ai) {
+  try {
+    const a = alphaBox(ai), b = alphaBox(src); if (!a || !b) return src;
+    const s = Math.sqrt(((a[2] - a[0]) * (a[3] - a[1])) / ((b[2] - b[0]) * (b[3] - b[1]))); // gelijke oppervlakte van het kader
+    const c = document.createElement('canvas'); c.width = ai.width; c.height = ai.height;
+    const dx = (a[0] + a[2]) / 2 - s * (b[0] + b[2]) / 2, dy = (a[1] + a[3]) / 2 - s * (b[1] + b[3]) / 2; // middelpunten gelijk
+    c.getContext('2d').drawImage(src, dx, dy, src.width * s, src.height * s);
+    return await loadImage(await new Promise((ok) => c.toBlob(ok, 'image/png')));
+  } catch { return src; }
+}
+
 // De AI-tekening wordt precies zo gebruikt als hij binnenkomt: doorzichtig blijft doorzichtig (ook gaten tussen arm en
 // lijf). Vroeger vulde de site ingesloten doorzichtige vlakken wit; dat vulde echte gaten op. Nu uit.
 async function fillCutout(blob) { return blob; }
@@ -602,7 +624,7 @@ async function restore(it) {
     st.activeId = it.id; st.objKey = objKey(it); renderRecent();
     const [ph, ai] = await Promise.all([loadImage(it.photo), loadImage(it.ai)]);
     st.file = new File([it.photo], it.name, { type: it.photo.type || 'image/jpeg' });
-    st.photo = st.prepared = it.from3d ? await clearWhite(ph) : ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false; st.glbUrl = it.glbUrl || '';
+    st.photo = st.prepared = it.from3d ? await alignTo(await clearWhite(ph), ai) : ph; st.ai = ai; st.resultMode = it.mode; st.rect = it.rect || [0, 0, 1, 1]; st.from3d = !!it.from3d; st.glbKey = objKey(it); st.has3d = false; st.glbUrl = it.glbUrl || '';
     $('fileLbl').textContent = it.name; $('bname').value = blockName(it.name);
     pickMode();
     $('empty').hidden = true; $('views').hidden = false; $('go').disabled = false;
