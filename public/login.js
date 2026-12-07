@@ -29,8 +29,6 @@ const css = `
 .lg-terms input:checked+.lg-box::after{content:'';width:10px;height:6px;margin-top:-3px;border:solid #f5ecd2;border-width:0 0 2px 2px;transform:rotate(-45deg)}
 .lg-terms:has(input:focus-visible),.lg-terms.flash{background:#efe3c2}
 .lg-terms a{color:#1d1d1b;text-decoration:underline}
-.lg.locked [data-p],.lg.locked .lg-submit{opacity:.45;cursor:not-allowed}
-.lg.locked [data-p]:hover,.lg.locked .lg-submit:hover{background:#fbf4e0}
 .lg-msg{margin:0;font-size:14px;padding:8px 10px;border-radius:10px;background:#efe3c2}
 .lg-msg.err{color:#9a3a12}
 .lg-submit{font-weight:600!important}
@@ -108,11 +106,12 @@ ${Object.keys(NAME).map((p) => `<button type="button" data-p="${p}">${LOGO[p]}Co
   const agree = $('.lg-agree'), terms = $('.lg-terms');
   agree.checked = !!accepted();
   const lock = () => dlg.classList.toggle('locked', !agree.checked);
-  agree.onchange = () => { try { if (agree.checked) localStorage.setItem(TERMS, new Date().toISOString()); else localStorage.removeItem(TERMS); } catch {} lock(); };
+  agree.onchange = () => { try { if (agree.checked) localStorage.setItem(TERMS, new Date().toISOString()); else localStorage.removeItem(TERMS); } catch {} lock(); if (agree.checked && msg.textContent.startsWith('Please agree')) say(''); };
   lock();
   const blocked = () => {
     if (agree.checked) return false;
     terms.classList.remove('flash'); void terms.offsetWidth; terms.classList.add('flash'); setTimeout(() => terms.classList.remove('flash'), 1200);
+    say('Please agree to the Terms of Service and Privacy Policy first', true);
     agree.focus(); return true;
   };
   for (const b of dlg.querySelectorAll('[data-p]')) b.onclick = async () => {
