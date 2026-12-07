@@ -13,7 +13,11 @@
 .snav-links a,.snav-login{border:0;border-radius:9px;padding:7px 16px;background:rgba(251,244,224,.92);white-space:nowrap;transition:border-color .15s,background .15s}
 .snav-links a:not([aria-current]):hover{background:#fff}
 .snav-links a[aria-current=page]{background:#1d1d1b;color:#f5ecd2;border-color:#1d1d1b}
-.snav-acct{margin-left:auto;position:relative}
+.snav-acct{margin-left:auto;position:relative;display:flex;align-items:center;gap:8px}
+.snav-tok{display:flex;align-items:center;gap:6px;border-radius:9px;padding:7px 14px;background:rgba(251,244,224,.92);white-space:nowrap;font-variant-numeric:tabular-nums;transition:background .15s}
+.snav-tok:hover{background:#fff}
+.snav-tok i{width:16px;height:16px;border-radius:50%;background:#e8853a;color:#fff;display:grid;place-items:center;font:700 10px/1 Outfit,system-ui,sans-serif;font-style:normal}
+@media(max-width:720px){.snav-tok em{display:none}}
 .snav-login{display:flex;align-items:center;gap:8px;font:inherit;cursor:pointer;background:#1d1d1b!important;color:#f5ecd2!important}
 .snav-me:hover,.snav-pop button:hover,.snav-pop a:hover{background:#fff!important}
 .snav-me{display:flex;align-items:center;gap:8px;border:0;border-radius:9px;padding:4px 12px 4px 4px;background:rgba(251,244,224,.92);font:inherit;color:inherit;cursor:pointer}

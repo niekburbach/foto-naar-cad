@@ -167,7 +167,7 @@ export function mountAccount(acct) {
     }
     const md = u.user_metadata || {}, pic = md.avatar_url || md.picture || '';
     const first = (md.full_name || md.name || u.email || 'Account').trim().split(/[\s@]+/)[0];
-    acct.innerHTML = `<button class="snav-me" type="button" aria-haspopup="true" aria-expanded="false">${pic ? '<img alt="" referrerpolicy="no-referrer">' : '<b></b>'}<span></span></button>
+    acct.innerHTML = `<a class="snav-tok" href="/pricing" title="Your tokens. Click to buy more." aria-label="Your tokens"><i aria-hidden="true">T</i><b>…</b><em> tokens</em></a><button class="snav-me" type="button" aria-haspopup="true" aria-expanded="false">${pic ? '<img alt="" referrerpolicy="no-referrer">' : '<b></b>'}<span></span></button>
 <div class="snav-pop" hidden><span></span><a href="/profile">Profile</a><button type="button">Sign out</button></div>`;
     if (pic) acct.querySelector('img').src = pic; else acct.querySelector('b').textContent = first[0].toUpperCase();
     acct.querySelector('.snav-me span').textContent = first;
@@ -175,7 +175,20 @@ export function mountAccount(acct) {
     const me = acct.querySelector('.snav-me'), pop = acct.querySelector('.snav-pop');
     me.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; me.setAttribute('aria-expanded', String(!pop.hidden)); };
     pop.querySelector('button').onclick = () => supabase.auth.signOut();
+    showTokens(u.id);
   };
+  // Tokenteller links naast de profielfoto; ververst als het profiel verandert (ook vanaf een ander apparaat)
+  let tokUid = null;
+  const showTokens = async (id) => {
+    tokUid = id;
+    const { data } = await supabase.from('profiles').select('tokens,unlimited').eq('id', id).maybeSingle();
+    const el = acct.querySelector('.snav-tok'); if (!el || tokUid !== id) return;
+    const n = data?.tokens ?? 0, inf = !!data?.unlimited;
+    el.querySelector('b').textContent = inf ? '∞' : n; el.querySelector('em').textContent = inf ? ' unlimited' : n === 1 ? ' token' : ' tokens';
+    el.setAttribute('aria-label', inf ? 'Unlimited tokens' : n + (n === 1 ? ' token' : ' tokens') + '. Buy more');
+  };
+  addEventListener('cloud:prefs', () => { if (tokUid) showTokens(tokUid); });
+  addEventListener('tokens:changed', () => { if (tokUid) showTokens(tokUid); });
   document.addEventListener('click', (e) => {
     const pop = acct.querySelector('.snav-pop');
     if (pop && !acct.contains(e.target)) { pop.hidden = true; acct.querySelector('.snav-me').setAttribute('aria-expanded', 'false'); }

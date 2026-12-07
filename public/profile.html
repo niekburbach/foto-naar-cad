@@ -39,6 +39,7 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
       <form id="otherForm" class="row" hidden style="margin-top:8px"><input id="otherCode" placeholder="Paste a code" style="flex:1;min-width:200px" autocomplete="off"><button class="btn plain" type="submit">Use</button><span class="mute" id="otherMsg" style="font-size:14px"></span></form></div>
     <div><label for="unit">Default unit for DXF blocks</label><select id="unit"><option>mm</option><option>cm</option><option>m</option></select></div>
     <div><label>Tokens</label><p style="margin:0" id="tokens">Log in to see your tokens. <a href="/pricing" style="color:var(--g1)">See plans</a></p></div>
+    <div id="redeemRow" hidden><label for="redeem">Have a code?</label><form id="redeemForm" class="row"><input id="redeem" placeholder="XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px;text-transform:uppercase" autocomplete="off" spellcheck="false"><button class="btn plain" type="submit">Redeem</button><span class="mute" id="redeemMsg" style="font-size:14px"></span></form></div>
   </section>
 </main>
 <script src="/site.js"></script>
@@ -60,7 +61,18 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
     $('signout').onclick = () => m.signOut();
     if (acc.picture) { const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = acc.picture; img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit'; $('av').replaceChildren(img); }
     const p = await m.profile();
-    if (p) $('tokens').innerHTML = '<b>' + p.tokens + '</b> token' + (p.tokens === 1 ? '' : 's') + ' · <a href="/pricing" style="color:var(--g1)">Buy tokens</a> · <a href="#" id="manage" style="color:var(--g1)">Manage plan</a>';
+    $('redeemRow').hidden = false;
+    $('redeemForm').onsubmit = async (e) => {
+      e.preventDefault(); const c = $('redeem').value.trim(); if (!c) return;
+      $('redeemMsg').textContent = 'Checking…';
+      const { supabase } = await import('/auth-client.js');
+      const { data, error } = await supabase.rpc('redeem_code', { p_code: c });
+      if (error || !data?.ok) { $('redeemMsg').textContent = data?.error || error?.message || 'Something went wrong.'; return; }
+      $('redeem').value = ''; $('redeemMsg').textContent = 'Done. You now have unlimited tokens.';
+      $('tokens').innerHTML = '<b>Unlimited</b> tokens'; dispatchEvent(new Event('tokens:changed'));
+    };
+    if (p?.unlimited) $('tokens').innerHTML = '<b>Unlimited</b> tokens';
+    else if (p) $('tokens').innerHTML = '<b>' + p.tokens + '</b> token' + (p.tokens === 1 ? '' : 's') + ' · <a href="/pricing" style="color:var(--g1)">Buy tokens</a> · <a href="#" id="manage" style="color:var(--g1)">Manage plan</a>';
     // Abonnement opzeggen of betaalwijze wijzigen: het klantportaal van Stripe.
     $('manage')?.addEventListener('click', async (e) => {
       e.preventDefault(); const { supabase } = await import('/auth-client.js');
