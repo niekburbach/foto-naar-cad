@@ -9,19 +9,49 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>Sell your pack · Tracepaper Studio</title>
 <style>
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px}
-@media(max-width:860px){.grid2{grid-template-columns:1fr}}
-.stats{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 14px}
-.stats b{display:block;font-size:30px;font-weight:500;letter-spacing:-.03em}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px;align-items:stretch;background:var(--card);border-radius:28px;padding:28px;margin-top:24px}
+@media(max-width:900px){.band{grid-template-columns:1fr}}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;align-content:center}
+@media(max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats b{display:block;font-size:clamp(30px,3vw,42px);font-weight:500;letter-spacing:-.035em;line-height:1.05}
+.stats b.g{color:var(--g1)}
 .stats span{font-size:14px;color:var(--mute)}
-.mine{display:grid;gap:10px;margin-top:14px}
-.prow{display:flex;align-items:center;gap:14px;background:var(--card2);border-radius:12px;padding:10px 12px}
-.prow img{width:56px;height:56px;object-fit:contain;background:var(--bg);border-radius:8px}
-.prow .t{flex:1}
-.prow .t b{display:block;font-weight:500}
-.st{display:inline-block;border-radius:7px;padding:1px 8px;font-size:13px;background:var(--bg);color:var(--mute)}
-.st.live{background:var(--g1);color:#f5ecd2}.st.review{background:var(--or);color:var(--ink)}
-.ed{margin-top:18px;padding:24px}
+.po{background:var(--card2);border-radius:20px;padding:20px}
+.po h4{margin:0 0 6px;font-size:17px;font-weight:500;display:flex;align-items:center;gap:8px}
+.po h4 i{width:9px;height:9px;border-radius:50%;background:var(--or)}.po.ready h4 i{background:var(--g1)}
+.po p{font-size:14px;margin:0}
+.po .acts{margin-top:12px}.po select{background:var(--card)}
+.sech{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:44px 0 16px}
+.sech h2{font-size:clamp(26px,2.6vw,34px);font-weight:500;letter-spacing:-.03em;margin:0}
+.mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+@media(max-width:620px){.mine{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.pk{display:flex;flex-direction:column;font:inherit;text-align:left;color:var(--ink);border:0;border-radius:24px;padding:10px;background:var(--card);cursor:pointer;transition:background .15s,transform .15s}
+.pk:hover{background:#fff;transform:translateY(-2px)}
+.cov{position:relative;aspect-ratio:1;border-radius:18px;background:var(--card2);overflow:hidden;display:grid}
+.cov.q{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;padding:4px}
+.cov img{width:100%;height:100%;object-fit:contain;padding:10%;min-width:0;min-height:0}
+.cov.q img{background:var(--bg);border-radius:14px;padding:8%}
+.cov em{place-self:center;font-style:normal;font-size:15px;color:var(--mute)}
+.cov .st{position:absolute;top:10px;left:10px}
+.pk .t{padding:12px 8px 6px}
+.pk .t b{display:block;font-weight:500;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk .t span{font-size:14px;color:var(--mute)}
+.pk.new{background:var(--card2);justify-content:center;align-items:center;min-height:200px;font-size:17px;font-weight:500;gap:10px}
+.pk.new:hover{background:#fff}
+.pk.new big{font-size:42px;font-weight:300;line-height:1}
+.st{display:inline-block;border-radius:999px;padding:3px 11px;font-size:13px;background:var(--card);color:var(--ink)}
+.st.live{background:var(--g1);color:#f5ecd2}.st.review{background:var(--or);color:var(--ink)}.st.rejected{background:var(--ink);color:#f5ecd2}
+.back{font:inherit;font-size:15px;border:0;background:none;color:var(--mute);cursor:pointer;padding:0}
+.back:hover{color:var(--ink)}
+.edh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.edh h2{margin:0}
+.edh .st.draft,.edh .st.hidden{background:var(--card2)}
+.ed{scroll-margin-top:90px}
+.ed .btn.ghost{background:var(--card2)}.ed .btn.ghost:hover{background:#fff}
+.grp{margin-top:26px}
+.grp>h4{margin:0 0 12px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.ed{margin-top:44px;padding:clamp(20px,3vw,32px);border-radius:28px}
 .ed .f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media(max-width:760px){.ed .f{grid-template-columns:1fr}}
 .ed textarea{width:100%;font:inherit;font-size:16px;border:0;border-radius:10px;padding:10px 12px;background:var(--card2);color:var(--ink);min-height:80px;resize:vertical}
@@ -52,53 +82,57 @@
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:15px;color:var(--ink);margin-top:14px}
 .chk input{margin-top:4px}
 .rq{display:grid;gap:14px;margin-top:14px}
-.rq .card{background:var(--card2)}
+.rq .card{background:var(--card2);border-radius:20px;padding:20px}
+.rv{border-radius:28px;padding:clamp(20px,3vw,32px)}
 .rq .pv{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .rq .pv img{height:80px;background:var(--bg);border-radius:8px;padding:4px}
 .rq input{width:100%;background:var(--bg)}
 </style>
 </head>
 <body>
-<header class="pagehead compact wrap">
-  <h1 class="h1">Sell your <span class="o">pack.</span></h1>
-  <p class="lead" style="margin-top:12px">Upload a set of figures, trees or objects, set a price and earn from every sale. We check each pack before it goes live.</p>
+<header class="pagehead compact wrap top">
+  <h1 class="h1">Your <span class="o">shop.</span></h1>
+  <button class="btn" type="button" id="newBtn" hidden>New pack</button>
 </header>
 <main class="wrap" style="padding-bottom:60px">
   <div class="card" id="needLogin" hidden><h3>Log in to sell</h3><p class="mute">You need a free account to sell packs.</p><button class="btn" type="button" id="loginBtn">Log in</button></div>
 
   <div id="app" hidden>
-    <div class="grid2">
-      <section class="card">
-        <h3>Your earnings</h3>
-        <div class="stats"><div><b id="sSales">0</b><span>sales</span></div><div><b id="sPaid">€0</b><span>paid out</span></div><div><b id="sPend">€0</b><span>waiting for payout</span></div></div>
-        <p class="mute" style="font-size:15px" id="shareInfo"></p>
-      </section>
-      <section class="card">
-        <h3>Payouts</h3>
-        <p class="mute" id="poText" style="font-size:15px">Checking…</p>
-        <div class="acts" style="margin-top:6px">
+    <section class="band">
+      <div class="stats">
+        <div><b id="sSales">0</b><span>sales</span></div>
+        <div><b id="sPaid">€0</b><span>paid out</span></div>
+        <div><b id="sPend">€0</b><span>waiting for payout</span></div>
+        <div><b class="g">80%</b><span id="shareInfo">of every sale is yours</span></div>
+      </div>
+      <div class="po" id="po">
+        <h4><i></i><span id="poHead">Payouts</span></h4>
+        <p class="mute" id="poText">Checking…</p>
+        <div class="acts">
           <select id="poCountry" hidden aria-label="Country"></select>
           <button class="btn" type="button" id="poBtn" hidden>Set up payouts</button>
         </div>
-      </section>
-    </div>
-
-    <section class="card" style="margin-top:18px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3>Your packs</h3><button class="btn" type="button" id="newBtn">New pack</button></div>
-      <div class="mine" id="mine"></div>
+      </div>
     </section>
 
+    <div class="sech"><h2>Your packs</h2></div>
+    <div class="mine" id="mine"></div>
+
     <section class="card ed" id="ed" hidden>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3 id="edTitle">New pack</h3><span class="st" id="edStatus"></span></div>
+      <button class="back" type="button" id="edBack">← Back to your packs</button>
+      <div class="edh" style="margin-top:10px"><h2 class="h2" id="edTitle" style="font-size:clamp(30px,3.4vw,46px)">New pack</h2><span class="st" id="edStatus"></span></div>
       <div class="note" id="edNote" hidden></div>
-      <div class="f" style="margin-top:14px">
+      <div class="grp"><h4>Details</h4>
+      <div class="f">
         <div><label for="pName">Pack name</label><input id="pName" maxlength="60" placeholder="Dutch cyclists" style="width:100%"></div>
         <div><label for="pStyle">Style</label><select id="pStyle" style="width:100%"><option>Vector</option><option>Gouache</option><option>Retro</option><option>Editorial</option><option>Watercolour</option><option>3D</option><option>Mixed</option></select></div>
         <div><label for="pPrice">Price (€, incl. VAT; 0 = free)</label><input id="pPrice" type="number" min="0" max="99" step="0.5" value="5" style="width:100%"></div>
       </div>
       <div style="margin-top:12px"><label for="pDesc">Description</label><textarea id="pDesc" maxlength="600" placeholder="What is in the pack, and what is it good for?"></textarea></div>
       <p class="mute" style="font-size:14px;margin-top:6px" id="pShare"></p>
-      <div class="drop" id="drop" tabindex="0" role="button"><b>Add from your Gallery</b><br><span class="mute" style="font-size:14px">Choose illustrations or 3D models you made on Tracepaper Studio. A pack has 5 to 25 illustrations, or 1 to 5 3D models.</span></div>
+      </div>
+      <div class="grp"><h4>Contents</h4>
+      <div class="drop" id="drop" tabindex="0" role="button" style="margin-top:0"><b>Add from your Gallery</b><br><span class="mute" style="font-size:14px">Choose illustrations or 3D models you made on Tracepaper Studio. A pack has 5 to 25 illustrations, or 1 to 5 3D models.</span></div>
       <div class="gal" id="gal" hidden>
         <div class="tabs" id="galTabs"><button type="button" data-k="illustration">Illustrations</button><button type="button" data-k="model">3D models</button></div>
         <div class="ggrid" id="galGrid"></div>
@@ -106,6 +140,7 @@
       </div>
       <p class="mute" id="upMsg" role="status" style="font-size:14px;margin:10px 0 0"></p>
       <div class="files" id="files"></div>
+      </div>
       <label class="chk" id="rightsRow"><input type="checkbox" id="rights"> <span>I made these myself (or have the right to sell them), and buyers may use them in their own projects.</span></label>
       <div class="acts">
         <button class="btn" type="button" id="saveBtn">Save</button>
@@ -117,8 +152,8 @@
       </div>
     </section>
 
-    <section class="card" id="review" style="margin-top:18px" hidden>
-      <h3>Review queue</h3>
+    <section class="card rv" id="review" style="margin-top:44px" hidden>
+      <h2 style="font-size:clamp(26px,2.6vw,34px);font-weight:500;letter-spacing:-.03em;margin:0">Review queue</h2>
       <p class="mute" style="font-size:15px">Only you see this. Check the files, then approve or send back with a note.</p>
       <div class="rq" id="rq"></div>
     </section>
@@ -154,7 +189,7 @@ if (!uid) { $('needLogin').hidden = false; $('loginBtn').onclick = () => openLog
 else { $('app').hidden = false; init(); }
 
 async function init() {
-  $('shareInfo').textContent = `You get ${100 - FEE}% of every sale, after VAT. Payment fees are on us.`;
+  $('shareInfo').previousElementSibling.textContent = `${100 - FEE}%`; $('shareInfo').title = 'After VAT. Payment fees are on us.'; $('newBtn').hidden = false;
   payouts(); loadMine(); earnings();
   if ((await sb.rpc('is_admin')).data) { $('review').hidden = false; loadReview(); }
 }
@@ -166,7 +201,7 @@ async function payouts() {
   let s; try { s = await api('/api/packs/payouts'); } catch (e) { $('poText').textContent = e.message; return; }
   const btn = $('poBtn'), sel = $('poCountry');
   btn.hidden = false;
-  if (s.ready) { $('poText').textContent = 'Payouts are set up. Your share of every sale goes to your bank account automatically.'; btn.textContent = 'Open payout dashboard'; }
+  if (s.ready) { $('po').classList.add('ready'); $('poHead').textContent = 'Payouts ready'; $('poText').textContent = 'Payouts are set up. Your share of every sale goes to your bank account automatically.'; btn.textContent = 'Open payout dashboard'; }
   else if (s.account) { $('poText').textContent = back === 'done' ? 'Almost there. Stripe still needs a few details before we can pay you.' : 'Finish setting up payouts with Stripe to receive your money. Sales made before that are kept for you.'; btn.textContent = 'Continue setup'; }
   else {
     $('poText').textContent = 'We pay you through Stripe, straight to your bank account. Set it up once; it takes about 5 minutes. You can already sell before that: we keep your share until you are set up.';
@@ -191,12 +226,15 @@ let mine = [], cur = null, files = [];
 async function loadMine() {
   const { data } = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('seller', uid).order('created_at', { ascending: false });
   mine = data || [];
-  $('mine').innerHTML = mine.length ? mine.map((p) => {
-    const pv = (p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position)[0];
-    return `<div class="prow"><img alt="" ${pv ? `src="${prev(pv.preview_path)}"` : ''}><div class="t"><b>${esc(p.name)}</b><span class="mute" style="font-size:14px">${price(p)} · ${p.sales} ${p.sales === 1 ? 'sale' : 'sales'}</span></div><span class="st ${p.status}">${STATUS[p.status]}</span><button class="btn ghost plain" type="button" data-id="${p.id}">Open</button></div>`;
-  }).join('') : '<p class="mute" style="margin:0">No packs yet. Click New pack to start.</p>';
+  const tile = (p) => {
+    const pv = (p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position).slice(0, 4);
+    const cov = pv.length >= 4 ? pv.map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('') : pv.length ? `<img src="${prev(pv[0].preview_path)}" alt="" loading="lazy">` : '<em>Empty pack</em>';
+    return `<button type="button" class="pk" data-id="${p.id}"><span class="cov${pv.length >= 4 ? ' q' : ''}">${cov}<span class="st ${p.status}">${STATUS[p.status]}</span></span><span class="t"><b>${esc(p.name)}</b><span>${price(p)} · ${p.sales} ${p.sales === 1 ? 'sale' : 'sales'}</span></span></button>`;
+  };
+  $('mine').innerHTML = '<button type="button" class="pk new" data-new><big>+</big>New pack</button>' + mine.map(tile).join('');
 }
-$('mine').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) open(mine.find((p) => p.id === b.dataset.id)); };
+$('mine').onclick = (e) => { if (e.target.closest('[data-new]')) return $('newBtn').onclick(); const b = e.target.closest('[data-id]'); if (b) open(mine.find((p) => p.id === b.dataset.id)); };
+$('edBack').onclick = () => { $('ed').hidden = true; cur = null; $('mine').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 $('newBtn').onclick = async () => {
   const { data, error } = await sb.from('packs').insert({ seller: uid, name: 'New pack' }).select().single();
   if (error) return alertMsg(error.message);
