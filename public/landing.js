@@ -55,6 +55,8 @@ function cam3d(az, el, fov, iso, W, H) {
   let cam;
   if (iso) { cam = ortho; const a = W / H; Object.assign(ortho, { top: half, bottom: -half, left: -half * a, right: half * a }); ortho.position.copy(dir).multiplyScalar(R * 6); }
   else { cam = persp; persp.fov = fov; persp.aspect = W / H; persp.position.copy(dir).multiplyScalar(half / Math.tan((fov * Math.PI) / 360)); }
+  // near/far strak om het model: anders te weinig dieptenauwkeurigheid bij de telelens (2,5°) en flikkert de textuur (z-fighting)
+  const d = cam.position.length(); cam.near = Math.max(d - R * 1.2, d * 0.02); cam.far = d + R * 1.2;
   cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
   return cam;
 }
