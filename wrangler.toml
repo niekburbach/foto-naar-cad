@@ -12,7 +12,9 @@ routes = [
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = true # alles via de Worker: www-doorsturen en noindex-header
+# Pagina's en /api via de Worker (www-doorsturen, noindex, rate limits); vaste afbeeldingen/vendor direct,
+# zonder Worker-aanroep, met cache- en noindex-headers uit public/_headers.
+run_worker_first = ["/*", "!/onboarding/*", "!/stijl/*", "!/packs/*", "!/vendor/*"]
 not_found_handling = "404-page"
 
 # Supabase Auth: openbare waarden (de publishable key mag in de browser staan).
@@ -27,3 +29,19 @@ id = "7c7cb5f52518471fba3c449d54893157"
 # Betalen (src/pay.js): elke dag de maandtokens van abonnementen uitdelen.
 [triggers]
 crons = ["17 4 * * *"]
+
+# Tegen bots: maximum aantal /api-verzoeken per IP per minuut (src/worker.js, limited()).
+[[ratelimits]]
+name = "RL_ALL"
+namespace_id = "1101"
+simple = { limit = 600, period = 60 }
+
+[[ratelimits]]
+name = "RL_WRITE"
+namespace_id = "1102"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_AI"
+namespace_id = "1103"
+simple = { limit = 10, period = 60 }

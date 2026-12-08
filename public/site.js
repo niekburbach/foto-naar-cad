@@ -140,3 +140,5 @@ window.libCode = () => {
   box.querySelector('button').onclick = () => { try { localStorage.setItem('cookieNotice', new Date().toISOString()); } catch {} box.remove(); };
   document.body.append(box);
 })();
+// Foto's en vaste afbeeldingen onthouden tussen pagina's (public/sw.js)
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

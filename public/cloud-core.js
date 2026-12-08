@@ -87,10 +87,10 @@ export function makeCore(sb, uid) {
   }
   // Mappen van dit apparaat (KV) erbij: zelfde naam = samenvoegen, dus opnieuw draaien maakt geen dubbele mappen.
   async function mergeFolders(kvFolders) {
-    const cur = await getFolders();
+    const [cur, all] = await Promise.all([getFolders(), sb.from('items').select('id,kind,legacy_sid').then(ok)]); // één keer ophalen, niet per map
     for (const f of kvFolders) {
       const sids = new Set(f.items.map((r) => r.slice(2))), mine = cur.find((c) => c.name === f.name);
-      const its = ok(await sb.from('items').select('id,kind,legacy_sid')).filter((i) => sids.has(i.legacy_sid)).map(refOf);
+      const its = all.filter((i) => sids.has(i.legacy_sid)).map(refOf);
       if (mine) mine.items = [...new Set([...mine.items, ...its])];
       else cur.push({ id: crypto.randomUUID(), name: f.name, ...(f.pin && { pin: true }), items: its });
     }

@@ -49,12 +49,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.hostname === 'www.tracepaperstudio.com') return Response.redirect('https://tracepaperstudio.com' + url.pathname + url.search, 301);
-    const r = await route(request, env, url), res = new Response(r.body, r); // kopie: headers van assets zijn niet aan te passen
+    const busy = url.pathname.startsWith('/api/') && (await limited(request, env, url));
+    const r = busy || (await route(request, env, url)), res = new Response(r.body, r); // kopie: headers van assets zijn niet aan te passen
     res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return res;
   },
   scheduled: (e, env, ctx) => ctx.waitUntil(payCron(env)), // [triggers] in wrangler.toml
 };
+// Tegen bots die de site overspoelen: per IP een maximum per minuut (wrangler.toml [[ratelimits]]).
+// AI-routes kosten geld en zijn het strengst; schrijven (POST/PUT/DELETE) iets ruimer; de rest heel ruim.
+const AI = ['/api/convert', '/api/gouache', '/api/3d'];
+async function limited(request, env, url) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'x', p = url.pathname;
+  const lim = AI.includes(p) ? env.RL_AI : request.method !== 'GET' && !p.startsWith('/api/pay/webhook') ? env.RL_WRITE : env.RL_ALL;
+  if (!lim || (await lim.limit({ key: ip })).success) return null; // geen binding (lokaal): niet beperken
+  return new Response(JSON.stringify({ error: 'Too many requests. Wait a minute and try again.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '60' } });
+}
 // Foutantwoord; code 'login' of 'tokens' laat de site de juiste pop-up tonen.
 const fail = (e) => json({ error: e.message || 'Er ging iets mis.', ...(e.code && { code: e.code, need: e.need, have: e.have }) }, e.status || 500);
 async function route(request, env, url) {

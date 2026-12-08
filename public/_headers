@@ -1,0 +1,12 @@
+/onboarding/*
+  Cache-Control: public, max-age=86400
+  X-Robots-Tag: noindex, nofollow
+/stijl/*
+  Cache-Control: public, max-age=86400
+  X-Robots-Tag: noindex, nofollow
+/packs/*
+  Cache-Control: public, max-age=86400
+  X-Robots-Tag: noindex, nofollow
+/vendor/*
+  Cache-Control: public, max-age=86400
+  X-Robots-Tag: noindex, nofollow

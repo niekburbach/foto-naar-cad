@@ -5,3 +5,6 @@ export const SUPABASE_URL = 'https://fvvanjqcpzpmbhopjohk.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_3oGyyAin9k1gz88HF6cq5w_U3-lHCNx';
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
+
+// Uitgelogd: de foto's van dit account uit de service-worker-cache halen (gedeelde computer)
+supabase.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT' && self.caches) caches.delete('tp-user'); });
