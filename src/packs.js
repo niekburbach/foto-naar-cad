@@ -7,7 +7,7 @@
 import { getUser } from './auth.js';
 import { stripe, session } from './pay.js';
 
-export const FEE_PCT = 30; // commissie van Tracepaper Studio in procenten
+export const FEE_PCT = 20; // commissie van Tracepaper Studio in procenten (Niek 8 dec: 20%). Gratis packs (prijs 0) gaan via rpc buy_pack.
 export const sellerShare = (amount, tax) => Math.floor(((amount - tax) * (100 - FEE_PCT)) / 100);
 // Landen waar Stripe Connect-overboekingen vanaf een Nederlands platform kunnen (EER, VK, Zwitserland).
 export const COUNTRIES = ['AT', 'BE', 'BG', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'GR', 'HR', 'HU', 'IE', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
@@ -46,6 +46,7 @@ async function checkout(request, env, url) {
   if (!p || p.status !== 'live') throw err(404, 'This pack is not for sale.');
   if (p.seller === u.id) throw err(400, 'This is your own pack. You can download it from Sell your pack.');
   if (await bought(env, p.id, u.id)) throw err(409, 'You already own this pack.', { code: 'owned' });
+  if (!(p.price_cents >= 200)) throw err(400, 'This pack is free. Click Get for free.');
   const s = await session(env, {
     mode: 'payment', client_reference_id: u.id,
     success_url: url.origin + '/packs?bought={CHECKOUT_SESSION_ID}', cancel_url: url.origin + '/packs?pack=' + p.id,
@@ -162,10 +163,52 @@ async function payoutStatus(request, env) {
   return json({ account: true, ready: ok, country: sel.country });
 }
 
+// ===== Pack vullen: alleen items uit de eigen Gallery (Niek, 8 dec). Illustraties 5-25 per pack, 3D-modellen 1-5; niet gemengd.
+// De server kopieert het bestand uit user-files naar pack-files (en het voorbeeldje naar pack-previews); makers kunnen zelf niets uploaden.
+export const LIMITS = { illustration: [5, 25], model: [1, 5] };
+const EDITABLE = ['draft', 'rejected', 'hidden'];
+async function copyObj(env, from, toBucket, to) {
+  const r = await fetch(env.SUPABASE_URL + '/storage/v1/object/copy', { method: 'POST', headers: { apikey: env.SUPABASE_SECRET_KEY, Authorization: 'Bearer ' + env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bucketId: 'user-files', sourceKey: from, destinationBucket: toBucket, destinationKey: to }) });
+  return r.ok;
+}
+async function addItem(request, env) {
+  const u = await needUser(request, env);
+  const b = await request.json().catch(() => ({}));
+  if (!UUID.test(b.pack || '') || !UUID.test(b.id || '') || !['illustration', 'model'].includes(b.kind)) throw err(400, 'Unknown item.');
+  const p = await getPack(env, b.pack);
+  if (!p || p.seller !== u.id) throw err(404, 'Pack not found.');
+  if (!EDITABLE.includes(p.status)) throw err(409, 'Take the pack out of review or the shop first.');
+  let src, thumb, name, ext;
+  if (b.kind === 'model') {
+    const o = await one(env, `/rest/v1/objects?id=eq.${b.id}&user_id=eq.${u.id}&select=name,glb_path,glb_thumb_path`);
+    if (!o?.glb_path) throw err(404, 'This 3D model is not in your Gallery.');
+    src = o.glb_path; thumb = o.glb_thumb_path; name = o.name || '3D model'; ext = 'glb';
+  } else {
+    const i = await one(env, `/rest/v1/items?id=eq.${b.id}&user_id=eq.${u.id}&select=name,ai_path,thumb_path`);
+    if (!i?.ai_path) throw err(404, 'This image is not in your Gallery.');
+    src = i.ai_path; thumb = i.thumb_path; name = i.name || 'illustration'; ext = (i.ai_path.split('.').pop() || 'png').toLowerCase();
+  }
+  const rows = await db(env, `/rest/v1/pack_files?pack_id=eq.${p.id}&select=kind,source_id`);
+  if (rows.some((r) => r.source_id === b.id)) throw err(409, 'This item is already in the pack.');
+  if (rows.some((r) => r.kind && r.kind !== b.kind)) throw err(409, 'A pack holds either illustrations or 3D models, not both.');
+  const max = LIMITS[b.kind][1];
+  if (rows.filter((r) => r.kind === b.kind).length >= max) throw err(409, b.kind === 'model' ? `A pack can have at most ${max} 3D models.` : `A pack can have at most ${max} illustrations.`);
+  const fid = crypto.randomUUID(), path = `${u.id}/${p.id}/${fid}.${ext}`;
+  if (!(await copyObj(env, src, 'pack-files', path))) throw err(502, 'Could not copy this item. Please try again.');
+  let preview_path = null;
+  if (thumb) { const pv = `${u.id}/${p.id}/${fid}.${(thumb.split('.').pop() || 'png').toLowerCase()}`; if (await copyObj(env, thumb, 'pack-previews', pv)) preview_path = pv; }
+  const safe = String(name).replace(/[^\w .\-]+/g, '').trim().slice(0, 100) || 'item';
+  const [row] = await db(env, '/rest/v1/pack_files', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({
+    pack_id: p.id, seller: u.id, name: `${safe}.${ext}`, path, preview_path, position: rows.length, kind: b.kind, source_id: b.id }) });
+  return json(row);
+}
+
 export async function packs(request, env, url) {
   if (!env.SUPABASE_SECRET_KEY) throw err(503, 'The shop is not switched on yet.');
   const post = request.method === 'POST', path = url.pathname;
   if (path === '/api/packs/download') return download(request, env, url);
+  if (path === '/api/packs/add' && post) return addItem(request, env);
   if (!env.STRIPE_SECRET_KEY) throw err(503, 'Payments are not switched on yet.');
   if (path === '/api/packs/checkout' && post) return checkout(request, env, url);
   if (path === '/api/packs/confirm') return confirm(request, env, url);

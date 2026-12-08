@@ -35,6 +35,18 @@
 .fi .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fi button{position:absolute;top:4px;right:4px;border:0;border-radius:7px;background:var(--card);cursor:pointer;font-size:16px;line-height:1;padding:3px 7px}
 .fi button:hover{background:#fff}
+.fi.old{background:var(--or)}
+.gal{margin-top:12px;background:var(--card2);border-radius:14px;padding:16px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{font:inherit;font-size:15px;border:0;border-radius:9px;padding:7px 14px;background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button:hover{background:#fff}.tabs button.on{background:var(--ink);color:var(--beige-light)}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;max-height:420px;overflow:auto}
+.gi{position:relative;font:inherit;font-size:12px;color:var(--mute);text-align:left;border:0;border-radius:10px;padding:8px;background:var(--card);cursor:pointer;overflow:hidden}
+.gi:hover{background:#fff}.gi.sel{background:var(--g3);color:var(--ink)}.gi.in{opacity:.5;cursor:default}
+.gi .im{height:84px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.gi .im img{max-height:100%;max-width:100%;object-fit:contain}.gi .im span{font-size:18px;font-weight:600;opacity:.5}
+.gi .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gi i{position:absolute;top:4px;right:4px;font-style:normal;font-size:12px;border-radius:7px;padding:1px 7px;background:var(--g1);color:var(--beige-light)}
 .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .note{background:var(--card2);border-radius:10px;padding:10px 12px;font-size:15px;margin-top:12px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:15px;color:var(--ink);margin-top:14px}
@@ -82,15 +94,19 @@
       <div class="f" style="margin-top:14px">
         <div><label for="pName">Pack name</label><input id="pName" maxlength="60" placeholder="Dutch cyclists" style="width:100%"></div>
         <div><label for="pStyle">Style</label><select id="pStyle" style="width:100%"><option>Vector</option><option>Gouache</option><option>Retro</option><option>Editorial</option><option>Watercolour</option><option>3D</option><option>Mixed</option></select></div>
-        <div><label for="pPrice">Price (€, incl. VAT)</label><input id="pPrice" type="number" min="2" max="99" step="0.5" value="5" style="width:100%"></div>
+        <div><label for="pPrice">Price (€, incl. VAT; 0 = free)</label><input id="pPrice" type="number" min="0" max="99" step="0.5" value="5" style="width:100%"></div>
       </div>
       <div style="margin-top:12px"><label for="pDesc">Description</label><textarea id="pDesc" maxlength="600" placeholder="What is in the pack, and what is it good for?"></textarea></div>
       <p class="mute" style="font-size:14px;margin-top:6px" id="pShare"></p>
-      <div class="drop" id="drop" tabindex="0" role="button"><b>Add files</b><br><span class="mute" style="font-size:14px">Drop files here or click. PNG, JPG, WebP, SVG, DXF, DWG, PDF, GLB, OBJ, 3DM or SKP, up to 25 MB each. At least 10 files.</span></div>
-      <input type="file" id="pick" multiple hidden accept=".png,.jpg,.jpeg,.webp,.svg,.dxf,.dwg,.pdf,.glb,.gltf,.obj,.3dm,.skp">
+      <div class="drop" id="drop" tabindex="0" role="button"><b>Add from your Gallery</b><br><span class="mute" style="font-size:14px">Choose illustrations or 3D models you made on Tracepaper Studio. A pack has 5 to 25 illustrations, or 1 to 5 3D models.</span></div>
+      <div class="gal" id="gal" hidden>
+        <div class="tabs" id="galTabs"><button type="button" data-k="illustration">Illustrations</button><button type="button" data-k="model">3D models</button></div>
+        <div class="ggrid" id="galGrid"></div>
+        <div class="acts"><button class="btn" type="button" id="galAdd">Add to pack</button><button class="btn ghost plain" type="button" id="galClose">Close</button><span class="mute" id="galMsg" role="status" style="font-size:14px"></span></div>
+      </div>
       <p class="mute" id="upMsg" role="status" style="font-size:14px;margin:10px 0 0"></p>
       <div class="files" id="files"></div>
-      <label class="chk" id="rightsRow"><input type="checkbox" id="rights"> <span>I made these files myself (or have the right to sell them), and buyers may use them in their own projects.</span></label>
+      <label class="chk" id="rightsRow"><input type="checkbox" id="rights"> <span>I made these myself (or have the right to sell them), and buyers may use them in their own projects.</span></label>
       <div class="acts">
         <button class="btn" type="button" id="saveBtn">Save</button>
         <button class="btn" type="button" id="submitBtn">Send for review</button>
@@ -115,12 +131,11 @@ import { openLogin } from '/login.js';
 import { downloadPack } from '/pack-dl.js';
 
 const $ = (id) => document.getElementById(id);
-const FEE = 30, VAT = 1.21, MIN_FILES = 10, MAX_FILES = 100, MAX_MB = 25;
-const EXT = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'dxf', 'dwg', 'pdf', 'glb', 'gltf', 'obj', '3dm', 'skp'];
-const IMG = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+const FEE = 20, VAT = 1.21, LIM = { illustration: [5, 25], model: [1, 5] }; // ook gecontroleerd in src/packs.js en rpc submit_pack
 const COUNTRIES = { AT: 'Austria', BE: 'Belgium', BG: 'Bulgaria', HR: 'Croatia', CY: 'Cyprus', CZ: 'Czechia', DK: 'Denmark', EE: 'Estonia', FI: 'Finland', FR: 'France', DE: 'Germany', GR: 'Greece', HU: 'Hungary', IE: 'Ireland', IT: 'Italy', LV: 'Latvia', LI: 'Liechtenstein', LT: 'Lithuania', LU: 'Luxembourg', MT: 'Malta', NL: 'Netherlands', NO: 'Norway', PL: 'Poland', PT: 'Portugal', RO: 'Romania', SK: 'Slovakia', SI: 'Slovenia', ES: 'Spain', SE: 'Sweden', CH: 'Switzerland', GB: 'United Kingdom' };
 const eur = (c) => '€' + (c / 100).toFixed(2).replace(/\.00$/, '');
 const share = (c) => Math.floor((c / VAT) * (100 - FEE) / 100);
+const price = (p) => (p.price_cents > 0 ? eur(p.price_cents) : 'Free');
 const prev = (p) => `${SUPABASE_URL}/storage/v1/object/public/pack-previews/${p}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { draft: 'Draft', review: 'In review', live: 'Live', rejected: 'Needs changes', hidden: 'Not in shop' };
@@ -178,7 +193,7 @@ async function loadMine() {
   mine = data || [];
   $('mine').innerHTML = mine.length ? mine.map((p) => {
     const pv = (p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position)[0];
-    return `<div class="prow"><img alt="" ${pv ? `src="${prev(pv.preview_path)}"` : ''}><div class="t"><b>${esc(p.name)}</b><span class="mute" style="font-size:14px">${eur(p.price_cents)} · ${p.sales} ${p.sales === 1 ? 'sale' : 'sales'}</span></div><span class="st ${p.status}">${STATUS[p.status]}</span><button class="btn ghost plain" type="button" data-id="${p.id}">Open</button></div>`;
+    return `<div class="prow"><img alt="" ${pv ? `src="${prev(pv.preview_path)}"` : ''}><div class="t"><b>${esc(p.name)}</b><span class="mute" style="font-size:14px">${price(p)} · ${p.sales} ${p.sales === 1 ? 'sale' : 'sales'}</span></div><span class="st ${p.status}">${STATUS[p.status]}</span><button class="btn ghost plain" type="button" data-id="${p.id}">Open</button></div>`;
   }).join('') : '<p class="mute" style="margin:0">No packs yet. Click New pack to start.</p>';
 }
 $('mine').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) open(mine.find((p) => p.id === b.dataset.id)); };
@@ -194,7 +209,7 @@ async function open(p) {
   $('pName').value = p.name === 'New pack' ? '' : p.name; $('pStyle').value = p.style; $('pPrice').value = p.price_cents / 100; $('pDesc').value = p.description;
   const edit = ['draft', 'rejected', 'hidden'].includes(p.status);
   for (const id of ['pName', 'pStyle', 'pPrice', 'pDesc', 'rights']) $(id).disabled = !edit;
-  $('drop').hidden = !edit; $('rightsRow').hidden = !edit; $('saveBtn').hidden = !edit; $('submitBtn').hidden = !edit;
+  $('drop').hidden = !edit; $('gal').hidden = true; $('rightsRow').hidden = !edit; $('saveBtn').hidden = !edit; $('submitBtn').hidden = !edit;
   $('hideBtn').hidden = !['live', 'review'].includes(p.status); $('delBtn').hidden = p.sales > 0 || p.status === 'live';
   $('edNote').hidden = !(p.status === 'rejected' && p.review_note) && p.status !== 'review' && p.status !== 'live';
   $('edNote').textContent = p.status === 'review' ? 'We are checking this pack. You will see it here when it is live.' : p.status === 'live' ? 'This pack is live in the shop. To change it, take it out of the shop first; then send it for review again.' : 'Our note: ' + (p.review_note || '');
@@ -202,7 +217,7 @@ async function open(p) {
   await loadFiles();
   $('ed').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-const showShare = () => { const c = Math.round((+$('pPrice').value || 0) * 100); $('pShare').textContent = c >= 200 ? `You get about ${eur(share(c))} per sale (after VAT and our ${FEE}% fee).` : 'The lowest price is €2.'; };
+const showShare = () => { const c = Math.round((+$('pPrice').value || 0) * 100); $('pShare').textContent = c >= 200 ? `You get about ${eur(share(c))} per sale (after VAT and our ${FEE}% fee), paid straight to your bank through Stripe.` : c === 0 ? 'Free: anyone with an account can get this pack. Free packs bring people to your other packs.' : 'The price is 0 (free) or at least €2.'; };
 $('pPrice').oninput = showShare;
 
 async function loadFiles() {
@@ -211,8 +226,10 @@ async function loadFiles() {
 }
 function drawFiles() {
   const edit = ['draft', 'rejected', 'hidden'].includes(cur.status);
-  $('files').innerHTML = files.map((f) => `<div class="fi"><div class="im">${f.preview_path ? `<img src="${prev(f.preview_path)}" alt="" loading="lazy">` : `<span>${esc(f.name.split('.').pop().toUpperCase())}</span>`}</div><div class="nm" title="${esc(f.name)}">${esc(f.name)}</div>${edit ? `<button type="button" data-del="${f.id}" aria-label="Remove">×</button>` : ''}</div>`).join('');
-  $('upMsg').textContent = files.length + (files.length === 1 ? ' file' : ' files') + (files.length < MIN_FILES ? ` · add at least ${MIN_FILES - files.length} more` : '');
+  $('files').innerHTML = files.map((f) => `<div class="fi${f.kind ? '' : ' old'}" title="${f.kind ? '' : 'Uploaded file: remove it, packs only take items from your Gallery'}"><div class="im">${f.preview_path ? `<img src="${prev(f.preview_path)}" alt="" loading="lazy">` : `<span>${esc(f.name.split('.').pop().toUpperCase())}</span>`}</div><div class="nm" title="${esc(f.name)}">${esc(f.name)}</div>${edit ? `<button type="button" data-del="${f.id}" aria-label="Remove">×</button>` : ''}</div>`).join('');
+  const k = packKind(), n = files.filter((f) => f.kind === k).length, old = files.some((f) => !f.kind), word = k === 'model' ? (n === 1 ? '3D model' : '3D models') : (n === 1 ? 'illustration' : 'illustrations');
+  $('upMsg').textContent = (!k ? 'Nothing added yet. A pack has 5 to 25 illustrations, or 1 to 5 3D models.'
+    : `${n} ${word}` + (n < LIM[k][0] ? ` · add at least ${LIM[k][0] - n} more` : ` · up to ${LIM[k][1]}`)) + (old ? ' · remove the uploaded files (orange)' : '');
 }
 $('files').onclick = async (e) => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -220,53 +237,67 @@ $('files').onclick = async (e) => {
   await sb.from('pack_files').delete().eq('id', f.id);
   await sb.storage.from('pack-files').remove([f.path]);
   if (f.preview_path) await sb.storage.from('pack-previews').remove([f.preview_path]);
-  files = files.filter((x) => x !== f); drawFiles();
+  files = files.filter((x) => x !== f); drawFiles(); if (!$('gal').hidden) drawGal();
 };
 
-// Uploaden: bestand naar pack-files (privé), van afbeeldingen een kleine WebP naar pack-previews (openbaar).
-const drop = $('drop'), pick = $('pick');
-drop.onclick = () => pick.click(); drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') pick.click(); };
-drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('on'); }; drop.ondragleave = () => drop.classList.remove('on');
-drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('on'); add([...e.dataTransfer.files]); };
-pick.onchange = () => { add([...pick.files]); pick.value = ''; };
-async function add(list) {
-  let done = 0, skipped = [];
-  for (const file of list) {
-    const ext = file.name.split('.').pop().toLowerCase();
-    if (!EXT.includes(ext) || file.size > MAX_MB * 1048576) { skipped.push(file.name); continue; }
-    if (files.length >= MAX_FILES) { skipped.push(file.name); continue; }
-    $('upMsg').textContent = `Uploading ${++done} of ${list.length}…`;
-    const id = crypto.randomUUID(), safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80), path = `${uid}/${cur.id}/${id}-${safe}`;
-    const up = await sb.storage.from('pack-files').upload(path, file, { contentType: file.type || 'application/octet-stream' });
-    if (up.error) { skipped.push(file.name); continue; }
-    let preview_path = null;
-    if (IMG.includes(ext)) {
-      const blob = await thumb(file).catch(() => null);
-      if (blob && !(await sb.storage.from('pack-previews').upload(`${uid}/${cur.id}/${id}.webp`, blob, { contentType: 'image/webp' })).error) preview_path = `${uid}/${cur.id}/${id}.webp`;
-    }
-    const { data, error } = await sb.from('pack_files').insert({ pack_id: cur.id, seller: uid, name: file.name.slice(0, 120), path, preview_path, size: file.size, position: files.length }).select().single();
-    if (error) { skipped.push(file.name); await sb.storage.from('pack-files').remove([path]); continue; }
-    files.push(data); drawFiles();
+// Toevoegen: alleen uit de eigen Gallery (Niek, 8 dec). De server kopieert het bestand (/api/packs/add) en controleert de limieten.
+const drop = $('drop');
+let gal = null, galKind = 'illustration', picked = new Set();
+drop.onclick = () => openGal(); drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGal(); } };
+async function loadGal() {
+  const [it, ob] = await Promise.all([
+    sb.from('items').select('id,name,thumb_path,ai_path,created_at').eq('user_id', uid).not('ai_path', 'is', null).order('created_at', { ascending: false }).limit(1000),
+    sb.from('objects').select('id,name,glb_thumb_path,glb_path,created_at').eq('user_id', uid).not('glb_path', 'is', null).order('created_at', { ascending: false }).limit(500),
+  ]);
+  gal = { illustration: (it.data || []).map((x) => ({ id: x.id, name: x.name, t: x.thumb_path })), model: (ob.data || []).map((x) => ({ id: x.id, name: x.name || '3D model', t: x.glb_thumb_path })) };
+  const paths = [...gal.illustration, ...gal.model].map((x) => x.t).filter(Boolean), urls = {};
+  for (let i = 0; i < paths.length; i += 200) {
+    const { data } = await sb.storage.from('user-files').createSignedUrls(paths.slice(i, i + 200), 3600);
+    for (const d of data || []) if (d.signedUrl) urls[d.path] = d.signedUrl;
   }
-  drawFiles();
-  if (skipped.length) $('upMsg').textContent += ` · not added: ${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''} (wrong type, too big or too many)`;
+  for (const x of [...gal.illustration, ...gal.model]) x.url = urls[x.t] || '';
 }
-// Voorbeeld: max 360 px, zodat het in de winkel scherp genoeg is maar het echte bestand niet vervangt.
-async function thumb(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image(); img.src = url; await img.decode();
-    const w0 = img.naturalWidth || 360, h0 = img.naturalHeight || 360, k = Math.min(1, 360 / Math.max(w0, h0));
-    const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w0 * k)), height: Math.max(1, Math.round(h0 * k)) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((res) => c.toBlob(res, 'image/webp', 0.82));
-  } finally { URL.revokeObjectURL(url); }
+const packKind = () => files.find((f) => f.kind)?.kind || null;
+async function openGal() {
+  $('gal').hidden = false; $('galGrid').innerHTML = '<p class="mute" style="margin:0">Loading your Gallery…</p>';
+  if (!gal) await loadGal().catch(() => (gal = { illustration: [], model: [] }));
+  const k = packKind(); if (k) galKind = k;
+  picked.clear(); drawGal(); $('gal').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
+function drawGal() {
+  const k = packKind(), inPack = new Set(files.map((f) => f.source_id));
+  for (const b of document.querySelectorAll('#galTabs [data-k]')) { b.classList.toggle('on', b.dataset.k === galKind); b.hidden = !!k && b.dataset.k !== k; }
+  const list = gal[galKind], [, max] = LIM[galKind], room = max - files.filter((f) => f.kind === galKind).length;
+  $('galGrid').innerHTML = list.length ? list.map((x) => `<button type="button" class="gi${picked.has(x.id) ? ' sel' : ''}${inPack.has(x.id) ? ' in' : ''}" data-g="${x.id}" ${inPack.has(x.id) ? 'disabled' : ''}><span class="im">${x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<span>3D</span>'}</span><span class="nm">${esc(x.name)}</span>${inPack.has(x.id) ? '<i>In pack</i>' : picked.has(x.id) ? '<i>✓</i>' : ''}</button>`).join('')
+    : `<p class="mute" style="margin:0">${galKind === 'model' ? 'No 3D models in your Gallery yet. Make one in Make.' : 'No images in your Gallery yet. Make some in Make.'}</p>`;
+  $('galMsg').textContent = `${picked.size} selected · room for ${Math.max(0, room)} more ${galKind === 'model' ? '3D models' : 'illustrations'}`;
+  $('galAdd').disabled = !picked.size;
+}
+$('galTabs').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === galKind) return; galKind = b.dataset.k; picked.clear(); drawGal(); };
+$('galGrid').onclick = (e) => {
+  const b = e.target.closest('[data-g]'); if (!b || b.disabled) return;
+  const id = b.dataset.g, room = LIM[galKind][1] - files.filter((f) => f.kind === galKind).length;
+  if (picked.has(id)) picked.delete(id); else if (picked.size < room) picked.add(id); else { $('galMsg').textContent = `A pack can have at most ${LIM[galKind][1]} ${galKind === 'model' ? '3D models' : 'illustrations'}.`; return; }
+  drawGal();
+};
+$('galClose').onclick = () => { $('gal').hidden = true; picked.clear(); };
+$('galAdd').onclick = async () => {
+  const ids = [...picked], kind = galKind, fails = []; let n = 0;
+  $('galAdd').disabled = true;
+  for (const id of ids) {
+    $('galMsg').textContent = `Adding ${++n} of ${ids.length}…`;
+    try { files.push(await api('/api/packs/add', { pack: cur.id, id, kind })); } catch (e) { fails.push(e.message); }
+    picked.delete(id);
+  }
+  drawFiles(); drawGal(); loadMine();
+  if (fails.length) $('galMsg').textContent = 'Not added: ' + [...new Set(fails)].join(' ');
+  else $('gal').hidden = true;
+};
 
 async function save() {
   const name = $('pName').value.trim(), price = Math.round((+$('pPrice').value || 0) * 100);
   if (name.length < 2) throw new Error('Give the pack a name.');
-  if (price < 200 || price > 9900) throw new Error('Choose a price from €2 to €99.');
+  if (price !== 0 && (price < 200 || price > 9900)) throw new Error('Choose 0 (free) or a price from €2 to €99.');
   const { data, error } = await sb.from('packs').update({ name, style: $('pStyle').value, price_cents: price, description: $('pDesc').value.trim() }).eq('id', cur.id).select().single();
   if (error) throw new Error(error.message);
   cur = data; $('edTitle').textContent = cur.name; loadMine();
@@ -297,7 +328,7 @@ const alertMsg = (m) => { $('upMsg').textContent = m; };
 async function loadReview() {
   const { data } = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('status', 'review').order('submitted_at');
   const list = data || [];
-  $('rq').innerHTML = list.length ? list.map((p) => `<div class="card" data-p="${p.id}"><b>${esc(p.name)}</b> <span class="mute" style="font-size:14px">by ${esc(p.seller_name)} · ${esc(p.style)} · ${eur(p.price_cents)} · ${p.file_count} files</span>
+  $('rq').innerHTML = list.length ? list.map((p) => `<div class="card" data-p="${p.id}"><b>${esc(p.name)}</b> <span class="mute" style="font-size:14px">by ${esc(p.seller_name)} · ${esc(p.style)} · ${price(p)} · ${p.file_count} files</span>
 <p class="mute" style="font-size:15px;margin:6px 0 0">${esc(p.description)}</p>
 <div class="pv">${(p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position).slice(0, 12).map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('')}</div>
 <input placeholder="Note to the maker (when sending back)" maxlength="500">

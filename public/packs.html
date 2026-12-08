@@ -103,7 +103,7 @@
 </div></section>
 <section class="band tint" id="sell"><div class="wrap sell">
   <div><h2 class="h2">Sell your <span class="o">pack.</span></h2><p class="lead">Made a set of figures you are proud of? Bundle them, set a price and earn from every sale.</p></div>
-  <div><ol class="mute" style="padding-left:20px;margin-top:0"><li>Upload at least 10 files and give the pack a name, style and price</li><li>Set up payouts once (through Stripe, to your bank account)</li><li>We check the pack, then it goes live. You get 70% of every sale after VAT</li></ol><a class="btn" href="/sell">Start selling</a></div>
+  <div><ol class="mute" style="padding-left:20px;margin-top:0"><li>Add 5 to 25 illustrations or 1 to 5 3D models from your Gallery, and give the pack a name, style and price</li><li>Set up payouts once (through Stripe, to your bank account)</li><li>We check the pack, then it goes live. You get 80% of every sale after VAT, or make it free</li></ol><a class="btn" href="/sell">Start selling</a></div>
 </div></section>
 <dialog id="pd" aria-labelledby="pdName"><div class="in"><button class="x" type="button" id="pdX" aria-label="Close">×</button>
   <span class="tag" id="pdTag"></span><h2 class="h2" id="pdName" style="font-size:clamp(28px,3vw,40px);margin-top:8px"></h2>
@@ -121,6 +121,7 @@ import { openLogin } from '/login.js';
 import { downloadPack } from '/pack-dl.js';
 const $ = (id) => document.getElementById(id);
 const eur = (c) => '€' + (c / 100).toFixed(2).replace(/\.00$/, '');
+const price = (p) => (p.price_cents > 0 ? eur(p.price_cents) : 'Free');
 const prev = (p) => `${SUPABASE_URL}/storage/v1/object/public/pack-previews/${p}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pvs = (p) => (p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position);
@@ -135,7 +136,7 @@ if (uid) {
   const { data: buys } = await sb.from('pack_purchases').select('pack_id').eq('buyer', uid);
   owned = new Set((buys || []).map((b) => b.pack_id));
 }
-const card = (p) => { const v = pvs(p).slice(0, 4); return `<button class="card pack" type="button" data-id="${p.id}"><div class="pic${v.length < 2 ? ' one' : ''}">${v.map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('')}</div><div class="body"><span class="tag" style="align-self:flex-start">${esc(p.style)} · ${p.file_count} files</span><h3>${esc(p.name)}</h3><span class="mute" style="font-size:14px">by ${esc(p.seller_name || 'a maker')}</span><div class="row"><b>${eur(p.price_cents)}</b><span class="btn ghost plain">${owned.has(p.id) ? 'Owned' : p.seller === uid ? 'Your pack' : 'View'}</span></div></div></button>`; };
+const card = (p) => { const v = pvs(p).slice(0, 4); return `<button class="card pack" type="button" data-id="${p.id}"><div class="pic${v.length < 2 ? ' one' : ''}">${v.map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('')}</div><div class="body"><span class="tag" style="align-self:flex-start">${esc(p.style)} · ${p.file_count} files</span><h3>${esc(p.name)}</h3><span class="mute" style="font-size:14px">by ${esc(p.seller_name || 'a maker')}</span><div class="row"><b>${price(p)}</b><span class="btn ghost plain">${owned.has(p.id) ? 'Owned' : p.seller === uid ? 'Your pack' : 'View'}</span></div></div></button>`; };
 $('packs').innerHTML = shop.length ? shop.map(card).join('') : '<p class="mute" style="grid-column:1/-1">No packs in the shop yet. Be the first: <a href="/sell">sell your pack</a>.</p>';
 $('packs').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) show(b.dataset.id); };
 
@@ -158,15 +159,23 @@ async function show(id, msg = '') {
   $('pdTag').textContent = `${p.style} · ${p.file_count} files · ${(p.total_bytes / 1048576).toFixed(1)} MB`;
   $('pdName').textContent = p.name; $('pdBy').textContent = 'by ' + (p.seller_name || 'a maker'); $('pdDesc').textContent = p.description;
   $('pdPv').innerHTML = pvs(p).slice(0, 24).map((f) => `<div><img src="${prev(f.preview_path)}" alt="" loading="lazy"></div>`).join('');
-  $('pdPrice').textContent = eur(p.price_cents);
+  $('pdPrice').textContent = price(p);
   const mineOwn = owned.has(p.id) || p.seller === uid;
-  $('pdBuy').textContent = mineOwn ? 'Download' : 'Buy'; $('pdBuy').disabled = false; $('pdMsg').textContent = msg;
+  $('pdBuy').textContent = mineOwn ? 'Download' : p.price_cents > 0 ? 'Buy' : 'Get for free'; $('pdBuy').disabled = false; $('pdMsg').textContent = msg;
   if (!dlg.open) dlg.showModal();
 }
 $('pdBuy').onclick = async () => {
   const b = $('pdBuy'), say = (t) => ($('pdMsg').textContent = t);
   if (owned.has(cur.id) || cur.seller === uid) { b.disabled = true; return downloadPack(cur.id, say).catch((x) => say(x.message)).finally(() => (b.disabled = false)); }
   if (!uid) { dlg.close(); return openLogin(); }
+  if (!(cur.price_cents > 0)) { // gratis pack: meteen van jou
+    b.disabled = true;
+    const { data: j, error } = await sb.rpc('buy_pack', { p_pack: cur.id });
+    b.disabled = false;
+    if (error || !j?.ok) return say(j?.error || 'Something went wrong. Please try again.');
+    owned.add(cur.id); loadOwned(); b.textContent = 'Download';
+    return say('The pack is yours. Click Download to get the files.');
+  }
   b.disabled = true; say('Opening secure payment…');
   try {
     const r = await fetch('/api/packs/checkout', { method: 'POST', headers: auth(), body: JSON.stringify({ pack: cur.id }) });
