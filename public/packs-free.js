@@ -1,5 +1,5 @@
 // Gratis packs op /packs: per pack 5 figuren, elk in 5 stijlen. Bestanden: /packs/free/<pack>-<n>-<stijl>.png (+ .webp klein),
-// de originele foto als <pack>-<n>-foto.webp. Vergelijk-schuif: foto links, stijl rechts. Vector: de AI-lijntekening gaat door
+// Vector: de AI-lijntekening gaat door
 // dezelfde vectortekenaar als de vectortool (trace.js), met de Detail-schuif, en is te exporteren als DXF, SVG of PNG.
 import { vectorize } from './trace.js';
 
@@ -13,9 +13,9 @@ const ST = [['vector', 'Vector'], ['gouache', 'Gouache'], ['retro', 'Retro'], ['
 const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [5, 0.35, 8, '#222'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
 const MM_PER_PX = 2; // ongeveer ware grootte: een staande figuur van ~850 px wordt ~1,7 m
 
-const src = (k, n, s, big) => `/packs/free/${k}-${n}-${s}.${s === 'foto' ? 'webp' : big ? 'png' : 'webp'}`;
+const src = (k, n, s, big) => `/packs/free/${k}-${n}-${s}.${big ? 'png' : 'webp'}?v=2`; // v: nieuwe retro (2026-12-08)
 const $ = (id) => document.getElementById(id), fp = $('fp');
-let cur = null, fig = 1, sty = 'gouache', split = 0.5, vec = null, token = 0;
+let cur = null, fig = 1, sty = 'gouache', vec = null, token = 0;
 
 // Kaarten: twee figuren boven, drie onder, even hoog; om de paar seconden springen ze samen naar de volgende stijl.
 $('freePacks').innerHTML = FREE.map(([k, n], i) => `<button class="card fcard" type="button" data-i="${i}" data-k="${k}"><div class="strip">${[[1, 2], [3, 4, 5]].map((r) => `<div class="row">${r.map((j) => `<img src="${src(k, j, 'gouache')}" data-n="${j}" alt="" loading="lazy">`).join('')}</div>`).join('')}</div><span class="tag" style="align-self:flex-start;margin-top:8px">Free · 5 figures · 5 styles</span><h3>${n}</h3></button>`).join('');
@@ -38,17 +38,14 @@ function draw() {
   $('fpFigs').innerHTML = names.map((t, j) => `<button class="fig" type="button" data-n="${j + 1}" aria-pressed="${fig === j + 1}" title="${t}" aria-label="${t}"><img src="${src(k, j + 1, sty)}" alt=""></button>`).join('');
   $('fpStyles').innerHTML = ST.map(([s, l]) => `<button class="pill" type="button" data-s="${s}" aria-pressed="${sty === s}">${l}</button>`).join('');
   $('fpInfo').textContent = names[fig - 1] + ' · ' + label();
-  $('fpStyleTag').textContent = label();
   const isVec = sty === 'vector';
   $('fpDetail').hidden = $('fpVecOut').hidden = !isVec; $('fpGet').hidden = isVec;
-  $('fpPhoto').src = src(k, fig, 'foto'); $('fpPhoto').alt = names[fig - 1] + ', original photo';
   $('fpGet').href = src(k, fig, sty, true); $('fpGet').download = `tracepaper-${k}-${fig}-${sty}.png`;
   $('fpImg').hidden = isVec; $('fpSvg').style.display = isVec ? 'block' : 'none';
   if (!isVec) { $('fpImg').src = src(k, fig, sty, true); $('fpImg').alt = names[fig - 1] + ', ' + label(); }
   const t = ++token;
-  load(src(k, fig, 'foto')).then((im) => { if (t === token) { $('cmp').dataset.w = im.naturalWidth; $('cmp').dataset.h = im.naturalHeight; fit(); } }).catch(() => {});
+  load(src(k, fig, sty, true)).then((im) => { if (t === token) { $('cmp').dataset.w = im.naturalWidth; $('cmp').dataset.h = im.naturalHeight; fit(); } }).catch(() => {});
   if (isVec) loadVector(k, fig, t); else vec = null;
-  setSplit(split);
 }
 
 // ---------- vector: de AI-lijntekening overtrekken (zelfde stappen als de vectortool) ----------
@@ -127,25 +124,14 @@ $('dDxf').onclick = async () => {
 };
 let tm; $('minlen').addEventListener('input', () => { $('minlenOut').textContent = $('minlen').value + '%'; clearTimeout(tm); tm = setTimeout(trace, 60); });
 
-// ---------- vergelijk-schuif: foto links, gekozen stijl rechts ----------
+// ---------- voorbeeld passend in het vlak ----------
 function fit() {
   const c = $('cmp'), v = c.parentElement, w = +c.dataset.w || 1, h = +c.dataset.h || 1, cs = getComputedStyle(v);
   const aw = v.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = v.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const s = Math.min(aw / w, ah / h); c.style.width = w * s + 'px'; c.style.height = h * s + 'px';
 }
 new ResizeObserver(() => { if (!fp.hidden) fit(); }).observe($('fpView'));
-function setSplit(f) { split = Math.min(1, Math.max(0, f)); $('fpRes').style.clipPath = `inset(0 0 0 ${split * 100}%)`; $('handle').style.left = split * 100 + '%'; $('handle').setAttribute('aria-valuenow', Math.round(split * 100)); }
-const at = (e) => { const r = $('cmp').getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width); };
-$('fpView').addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); $('fpView').setPointerCapture(e.pointerId); $('fpView').classList.add('dragging'); at(e); $('handle').focus({ preventScroll: true }); });
-$('fpView').addEventListener('pointermove', (e) => { if ($('fpView').classList.contains('dragging')) at(e); });
-['pointerup', 'pointercancel'].forEach((t) => $('fpView').addEventListener(t, () => $('fpView').classList.remove('dragging')));
-$('handle').addEventListener('keydown', (e) => {
-  const d = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[e.key];
-  if (d) setSplit(split + d); else if (e.key === 'Home') setSplit(0); else if (e.key === 'End') setSplit(1); else return;
-  e.preventDefault();
-});
-
-$('freePacks').onclick = (e) => { const b = e.target.closest('.fcard'); if (!b) return; cur = +b.dataset.i; fig = 1; split = 0.5; fp.hidden = false; draw(); fp.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('freePacks').onclick = (e) => { const b = e.target.closest('.fcard'); if (!b) return; cur = +b.dataset.i; fig = 1; fp.hidden = false; draw(); fp.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('fpFigs').onclick = (e) => { const b = e.target.closest('.fig'); if (b) { fig = +b.dataset.n; draw(); } };
 $('fpStyles').onclick = (e) => { const b = e.target.closest('.pill'); if (b) { sty = b.dataset.s; draw(); } };
 $('fpClose').onclick = () => { fp.hidden = true; };

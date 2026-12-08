@@ -39,14 +39,10 @@
 .fp .styles .pill{background:var(--card2)}
 .fp .styles .pill[aria-pressed=true]{background:var(--ink)}
 .fp .view{margin-top:16px;background:var(--card2);border-radius:14px;height:clamp(260px,42vw,460px);display:flex;align-items:center;justify-content:center;padding:20px}
-.fp .view{position:relative;touch-action:none;cursor:ew-resize;user-select:none}
+.fp .view{position:relative}
 .fp .cmp{position:relative}
 .fp .cmp img,.fp .cmp svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom}
 .fp .res{position:absolute;inset:0}
-.fp .handle{position:absolute;top:-10px;bottom:-10px;width:2px;margin-left:-1px;background:var(--ink);outline:0}
-.fp .handle::after{content:"‹ ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 9px;font-size:14px;letter-spacing:2px;white-space:nowrap}
-.fp .handle:focus-visible::after{box-shadow:0 0 0 3px var(--g3)}
-.fp .vt{position:absolute;top:12px;font-size:13px;color:var(--mute);background:var(--card);border-radius:7px;padding:1px 8px;pointer-events:none}
 .fp .detail{display:inline-flex;align-items:center;gap:10px;background:var(--card2);border-radius:9px;padding:5px 12px;font-size:14px;margin-top:14px}
 .fp .detail input{width:160px;accent-color:var(--g1)}
 .fp .detail output{min-width:40px;text-align:right;color:var(--g1);font-weight:600;font-variant-numeric:tabular-nums}
@@ -76,16 +72,15 @@
 <main>
 <section class="pagehead compact" id="free" style="padding-bottom:clamp(36px,5vw,70px)"><div class="wrap">
   <h1 class="h1">Free <span class="g">packs.</span></h1>
-  <p class="lead" style="margin-top:12px">Three starter packs with five figures each. Open a pack, pick a figure and a style, compare it with the photo and export it. Free to use in your projects.</p>
+  <p class="lead" style="margin-top:12px">Three starter packs with five figures each. Open a pack, pick a figure and a style, and export it. Free to use in your projects.</p>
   <div class="free" id="freePacks"></div>
   <div class="card fp" id="fp" hidden>
     <div class="top"><h3 id="fpName"></h3><button class="btn ghost plain" type="button" id="fpClose">Close</button></div>
     <p class="lab">1. Pick a figure</p><div class="figs" id="fpFigs"></div>
     <p class="lab">2. Pick a style</p><div class="styles" id="fpStyles"></div>
     <label class="detail" id="fpDetail" hidden title="Like the vector tool: 100% keeps every line, lower leaves out short pieces, 0% keeps only the outline"><span>Detail</span><input type="range" id="minlen" min="0" max="100" value="50" aria-label="Detail" autocomplete="off"><output id="minlenOut">50%</output></label>
-    <div class="view" id="fpView"><span class="vt" style="left:12px">Photo</span><span class="vt" style="right:12px" id="fpStyleTag"></span>
-      <div class="cmp" id="cmp"><img id="fpPhoto" alt=""><div class="res" id="fpRes"><img id="fpImg" alt=""><svg id="fpSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" style="display:none"></svg></div>
-      <div class="handle" id="handle" tabindex="0" role="slider" aria-label="Compare photo and style" aria-valuemin="0" aria-valuemax="100"></div></div></div>
+    <div class="view" id="fpView">
+      <div class="cmp" id="cmp"><div class="res" id="fpRes"><img id="fpImg" alt=""><svg id="fpSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" style="display:none"></svg></div></div></div>
     <div class="acts"><span class="mute" id="fpInfo" style="font-size:14px"></span><span class="mute" id="fpStats" style="font-size:14px"></span>
       <a class="btn" id="fpGet" download>Export PNG</a>
       <div class="dl" id="fpVecOut" hidden><button class="btn" type="button" id="dDxf">Export DXF</button><button class="btn ghost plain" type="button" id="dSvg">SVG</button><button class="btn ghost plain" type="button" id="dPng">PNG</button></div></div>
@@ -112,7 +107,7 @@
 </div></dialog>
 </main>
 <script src="/site.js"></script>
-<script type="module" src="/packs-free.js?v=1"></script>
+<script type="module" src="/packs-free.js?v=2"></script>
 <script type="module">
 import { supabase as sb, SUPABASE_URL } from '/auth-client.js';
 import { openLogin } from '/login.js';
