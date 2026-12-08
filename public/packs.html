@@ -25,6 +25,12 @@
 .free{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:26px}
 .fcard{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:background .15s}
 .fcard:hover{background:#fff}
+.fcard:has(.fsave:hover){background:var(--card)}
+.fcard .fbot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.fsave{border:0;border-radius:999px;padding:8px 14px;background:var(--card2);color:var(--ink);font:500 14px/1.2 Outfit,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s}
+.fcard:hover .fsave{background:var(--card)}
+.fcard .fsave:hover{background:#fff}
+.fsave[disabled]{cursor:default}
 .fcard .strip{display:flex;flex-direction:column;gap:10px;background:var(--card2);border-radius:12px;padding:14px 12px}
 .fcard .row{display:flex;justify-content:space-evenly;align-items:flex-end;height:92px;gap:8px}
 .fcard .row img{height:100%;width:auto;max-width:32%;object-fit:contain;object-position:bottom;transition:opacity .35s}
@@ -107,7 +113,7 @@
 </div></dialog>
 </main>
 <script src="/site.js"></script>
-<script type="module" src="/packs-free.js?v=2"></script>
+<script type="module" src="/packs-free.js?v=3"></script>
 <script type="module">
 import { supabase as sb, SUPABASE_URL } from '/auth-client.js';
 import { openLogin } from '/login.js';

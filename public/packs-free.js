@@ -18,7 +18,7 @@ const $ = (id) => document.getElementById(id), fp = $('fp');
 let cur = null, fig = 1, sty = 'gouache', vec = null, token = 0;
 
 // Kaarten: twee figuren boven, drie onder, even hoog; om de paar seconden springen ze samen naar de volgende stijl.
-$('freePacks').innerHTML = FREE.map(([k, n], i) => `<button class="card fcard" type="button" data-i="${i}" data-k="${k}"><div class="strip">${[[1, 2], [3, 4, 5]].map((r) => `<div class="row">${r.map((j) => `<img src="${src(k, j, 'gouache')}" data-n="${j}" alt="" loading="lazy">`).join('')}</div>`).join('')}</div><span class="tag" style="align-self:flex-start;margin-top:8px">Free · 5 figures · 5 styles</span><h3>${n}</h3></button>`).join('');
+$('freePacks').innerHTML = FREE.map(([k, n], i) => `<div class="card fcard" role="button" tabindex="0" data-i="${i}" data-k="${k}"><div class="strip">${[[1, 2], [3, 4, 5]].map((r) => `<div class="row">${r.map((j) => `<img src="${src(k, j, 'gouache')}" data-n="${j}" alt="" loading="lazy">`).join('')}</div>`).join('')}</div><span class="tag" style="align-self:flex-start;margin-top:8px">Free · 5 figures · 5 styles</span><div class="fbot"><h3>${n}</h3><button class="fsave" type="button">Save to gallery</button></div></div>`).join('');
 {
   const order = ['gouache', 'retro', 'editorial', 'aquarel', 'vector'];
   for (const [k] of FREE) for (const s of order) for (let j = 1; j <= 5; j++) new Image().src = src(k, j, s); // vooraf laden: wisselen zonder flitsen
@@ -131,7 +131,45 @@ function fit() {
   const s = Math.min(aw / w, ah / h); c.style.width = w * s + 'px'; c.style.height = h * s + 'px';
 }
 new ResizeObserver(() => { if (!fp.hidden) fit(); }).observe($('fpView'));
-$('freePacks').onclick = (e) => { const b = e.target.closest('.fcard'); if (!b) return; cur = +b.dataset.i; fig = 1; fp.hidden = false; draw(); fp.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('freePacks').onclick = (e) => { const b = e.target.closest('.fcard'); if (!b) return; const sv = e.target.closest('.fsave'); if (sv) { savePack(+b.dataset.i, sv); return; } cur = +b.dataset.i; fig = 1; fp.hidden = false; draw(); fp.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('fpFigs').onclick = (e) => { const b = e.target.closest('.fig'); if (b) { fig = +b.dataset.n; draw(); } };
 $('fpStyles').onclick = (e) => { const b = e.target.closest('.pill'); if (b) { sty = b.dataset.s; draw(); } };
 $('fpClose').onclick = () => { fp.hidden = true; };
+$('freePacks').onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('fcard')) { e.preventDefault(); e.target.click(); } };
+
+// ---------- "Save to gallery": alle 25 plaatjes van een pack (5 figuren x 5 stijlen) in de Gallery van het account ----------
+// Zelfde opslag als Make en de illustraties (window.libFetch -> cloud-core.js): stijlen als illustratie (code 'g' + libcode),
+// vector als tekening (de AI-lijntekening, mode 'omtrek'). Vaste id per plaatje, dus nog eens opslaan maakt geen dubbele.
+// Daarna komen ze ook in een map met de naam van het pack. Niet ingelogd: de bestaande pop-up (tokens.js gate).
+async function savePack(i, b) {
+  if (b.disabled) return;
+  const { gate } = await import('/tokens.js');
+  if (!(await gate())) return;
+  const [k, n, names] = FREE[i], dc = window.libCode(), gc = 'g' + dc.slice(0, 47);
+  const jobs = []; for (let j = 1; j <= 5; j++) for (const [s] of ST) jobs.push([j, s]);
+  const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('Could not load the images.'); return r.blob(); };
+  const ref = ([j, s]) => (s === 'vector' ? 'd:' : 'g:') + `pack-${k}-${j}-${s}`;
+  let done = 0, next = 0, err = null;
+  b.disabled = true; b.textContent = `Saving 0/${jobs.length}…`;
+  const one = async ([j, s]) => {
+    const vec = s === 'vector', fd = new FormData();
+    fd.append('meta', JSON.stringify({ date: Date.now(), name: names[j - 1], mode: vec ? 'omtrek' : s, glbKey: '' }));
+    const [a, p, t] = await Promise.all([get(src(k, j, s, true)), get(`/packs/free/${k}-${j}-foto.webp`), get(src(k, j, s))]);
+    fd.append('a', a, 'a.png'); fd.append('p', p, 'p.webp'); fd.append('t', t, 't.webp');
+    const r = await window.libFetch('/api/lib/item?' + new URLSearchParams({ code: vec ? dc : gc, id: `pack-${k}-${j}-${s}` }), { method: 'PUT', body: fd });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Saving failed (' + r.status + ').');
+    b.textContent = `Saving ${++done}/${jobs.length}…`;
+  };
+  const worker = async () => { while (!err && next < jobs.length) { try { await one(jobs[next++]); } catch (e) { err = e; } } };
+  await Promise.all([worker(), worker(), worker()]);
+  if (!err) try { // map met de naam van het pack (bestaat hij al, dan aanvullen)
+    const u = '/api/lib/folders?' + new URLSearchParams({ code: dc });
+    const folders = (await (await window.libFetch(u)).json()).folders || [];
+    let f = folders.find((x) => x.name === n); if (!f) folders.push(f = { id: crypto.randomUUID(), name: n, items: [] });
+    f.items = [...new Set([...f.items, ...jobs.map(ref)])];
+    await window.libFetch(u, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folders }) });
+  } catch { /* niet erg: de plaatjes staan er wel */ }
+  b.textContent = err ? 'Could not save. Try again' : 'Saved to gallery ✓';
+  if (err) console.warn(err);
+  setTimeout(() => { b.disabled = false; b.textContent = 'Save to gallery'; }, err ? 0 : 5000);
+}
