@@ -67,11 +67,10 @@
 .arch .pic img.b{width:100%;height:100%;object-fit:cover}
 @media(max-width:760px){.arch{grid-template-columns:1fr}}
 .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:24px}
-.strip a{position:relative;display:block;border-radius:12px;overflow:hidden;aspect-ratio:3/4;color:var(--ink);text-decoration:none}
-.strip a{background:var(--beige-dark)}
-.strip a img.w{width:100%;height:100%;object-fit:contain;transition:transform .3s}
+.strip a{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.strip a img.w{display:block;width:100%;aspect-ratio:560/811;object-fit:contain;transition:transform .3s}
 .strip a:hover img.w{transform:scale(1.03)}
-.strip a span{position:absolute;left:8px;top:8px;background:var(--card);border-radius:7px;padding:2px 9px;font-size:13px}
+.strip a span{background:var(--card);border-radius:7px;padding:2px 9px;font-size:13px}
 @media(max-width:760px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -156,7 +155,7 @@
 <script>
 {
   const S = [['vector','Vector','Villa Savoye'],['gouache','Gouache','Rietveld Schröder House'],['retro','Retro','Atomium'],['editorial','Editorial','Pantheon'],['aquarel','Watercolour','Sagrada Família']];
-  document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="w" src="/onboarding/wandel-${k}.webp?v=2" alt="Man walking his dog under a tree, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
+  document.getElementById('strip').innerHTML = S.map(([k,n]) => `<a href="${k==='vector'?'/vector':'/gouache?style='+k}"><img class="w" src="/onboarding/wandel-${k}.webp?v=3" alt="Man walking his dog under a tree, ${n}" loading="lazy"><span>${n}</span></a>`).join('');
   window.renderPlans?.(document.getElementById('plans'), true);
   // logobalk: schuift mee met scrollen (niet op een klok)
   const L = [['rhino','Rhino'],['illustrator','Illustrator'],['photoshop','Photoshop'],['autocad','AutoCAD'],['revit','Revit'],['sketchup','SketchUp'],['blender','Blender'],['indesign','InDesign'],['vectorworks','Vectorworks'],['3dsmax','3ds Max']];
