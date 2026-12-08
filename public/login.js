@@ -167,7 +167,7 @@ export function mountAccount(acct) {
     const md = u.user_metadata || {}, pic = md.avatar_url || md.picture || '';
     const first = (md.full_name || md.name || u.email || 'Account').trim().split(/[\s@]+/)[0];
     acct.innerHTML = `<a class="snav-tok" href="/pricing?mode=payg" title="Your tokens. Click to buy more." aria-label="Your tokens"><i aria-hidden="true">T</i><b>…</b><s aria-hidden="true">+</s></a><button class="snav-me" type="button" aria-haspopup="true" aria-expanded="false">${pic ? '<img alt="" referrerpolicy="no-referrer">' : '<b></b>'}<span></span></button>
-<div class="snav-pop" hidden><span></span><a href="/profile">Profile</a><button type="button">Sign out</button></div>`;
+<div class="snav-pop" hidden><span></span><a href="/profile">Profile</a><a href="/sell">Your shop</a><button type="button">Sign out</button></div>`;
     if (pic) acct.querySelector('img').src = pic; else acct.querySelector('b').textContent = first[0].toUpperCase();
     acct.querySelector('.snav-me span').textContent = first;
     acct.querySelector('.snav-pop span').textContent = u.email || '';
