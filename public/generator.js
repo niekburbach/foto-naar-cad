@@ -121,6 +121,8 @@ $('conv').onclick = async () => {
   catch (e) { $('msg').textContent = 'Could not use this angle: ' + e.message; } finally { $('conv').disabled = false; }
 };
 $('toExport').onclick = () => go(4);
+// terugpijl: één stap terug; Export zonder resultaat (3D-model downloaden vanuit stap 2) gaat terug naar Photo
+$('back').onclick = () => { if (step > 1) go(step === 4 && !hasResult ? 2 : step - 1); };
 $('dl3d').onclick = () => go(4, '3d');
 // 3D-export: eigen maatveld, doorgegeven aan de velden die app.js voor Rhino en OBJ leest
 for (const b of document.querySelectorAll('[data-3d]')) b.onclick = () => { $('bw').value = $('bw3').value; $('unit').value = $('unit3').value; window.download3d?.(b.dataset['3d']); };

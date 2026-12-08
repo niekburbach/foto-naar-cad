@@ -195,6 +195,12 @@ body.view3d .tools3d{display:flex!important}
 .tools3d .persp input[type=range]{width:120px;accent-color:var(--g1)}
 .tools3d .persp output{color:var(--mute);font-weight:400}
 .gx{background:rgba(251,244,224,.88);backdrop-filter:blur(8px);box-shadow:0 10px 30px -14px rgba(29,29,27,.45)}
+/* terugpijl linksboven in het werkvlak: naar de vorige stap (keuze Niek, kleiner dan zijn voorbeeld) */
+.gback{position:absolute;left:12px;top:12px;z-index:6;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;transition:background .15s}
+.gback:hover{background:var(--card)}
+.gback:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.gen[data-step="1"] .gback{display:none}
+body.view3d .tools3d{left:64px}
 @media(prefers-reduced-motion:reduce){.exp{transition:none}}
 /* bibliotheek onder de vouw */
 .below{width:min(var(--page),100% - 2 * var(--gut));margin:0 auto;padding:0 0 60px}
@@ -236,6 +242,7 @@ body.view3d .tools3d{display:flex!important}
   </header>
   <div class="gwork">
     <div class="gleft">
+      <button type="button" class="gback" id="back" aria-label="Back to the previous step" title="Back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
       <div class="picker" id="picker" role="group" aria-label="What do you want to make?"><button type="button" data-mode="3d" data-name="3D model" aria-pressed="false"><img class="c" src="/onboarding/tile-3d.webp" alt=""><canvas class="t3d" id="tile3d" aria-hidden="true"></canvas><span><b>3D model</b></span></button><button type="button" data-mode="vector" data-name="Vector" aria-pressed="false"><img class="c" src="/onboarding/hoek-vector.webp" alt=""><span><b>Vector</b></span></button><button type="button" data-mode="gouache" data-name="Gouache" aria-pressed="false"><img class="c" src="/onboarding/hoek-gouache.webp" alt=""><span><b>Gouache</b></span></button><button type="button" data-mode="retro" data-name="Retro" aria-pressed="false"><img class="c" src="/onboarding/hoek-retro.webp" alt=""><span><b>Retro</b></span></button><button type="button" data-mode="editorial" data-name="Editorial" aria-pressed="false"><img class="c" src="/onboarding/hoek-editorial.webp" alt=""><span><b>Editorial</b></span></button><button type="button" data-mode="aquarel" data-name="Watercolour" aria-pressed="false"><img class="c" src="/onboarding/hoek-aquarel.webp" alt=""><span><b>Watercolour</b></span></button></div>
       <div class="stage" id="stage">
         <canvas id="cv"></canvas>
