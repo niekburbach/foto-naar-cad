@@ -10,7 +10,7 @@ const emit = (name) => dispatchEvent(new Event(name));
 
 export const ready = sb.auth.getSession().then(({ data }) => {
   uid = data.session?.user?.id || null;
-  core = uid ? makeCore(sb, uid) : null;
+  core = uid ? makeCore(sb, uid, localStorage) : null;
   window.cloudUser = uid;
   // Een ander account (of uitloggen) = een andere bibliotheek: de pagina opnieuw laden is het eenvoudigst en veiligst.
   sb.auth.onAuthStateChange((_e, s) => { if ((s?.user?.id || null) !== uid) setTimeout(() => location.reload(), 50); });
@@ -59,7 +59,7 @@ function applyProfile() {
 
 // ---------- live bijwerken: andere apparaten zien nieuwe en verwijderde tekeningen meteen ----------
 function live() {
-  let t = 0; const changed = () => { clearTimeout(t); t = setTimeout(() => emit('cloud:change'), 400); };
+  let t = 0; const changed = () => { core?.fresh(); clearTimeout(t); t = setTimeout(() => emit('cloud:change'), 400); };
   const ch = sb.channel('lib-' + uid);
   // Realtime filtert verwijderingen niet (ze komen van iedereen, alleen met de sleutel): alleen reageren op ids van dit account.
   const mine = new Set(), add = (rows) => rows?.forEach((r) => mine.add(r.id));

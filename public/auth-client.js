@@ -7,4 +7,4 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 
 // Uitgelogd: de foto's van dit account uit de service-worker-cache halen (gedeelde computer)
-supabase.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT' && self.caches) caches.delete('tp-user'); });
+supabase.auth.onAuthStateChange((e) => { if (e !== 'SIGNED_OUT') return; if (self.caches) caches.delete('tp-user'); for (const k of Object.keys(localStorage)) if (k.startsWith('sbsign:')) localStorage.removeItem(k); });

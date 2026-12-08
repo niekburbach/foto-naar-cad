@@ -10,13 +10,54 @@ const ok = ({ data, error }) => { if (error) throw new Error(error.message || St
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json' } });
 const refOf = (i) => (i.kind === 'illustration' ? 'g:' : 'd:') + (i.legacy_sid || i.id);
 
-export function makeCore(sb, uid) {
+export function makeCore(sb, uid, store = null) {
   const files = () => sb.storage.from('user-files');
   const remove = async (paths) => { paths = paths.filter(Boolean); if (paths.length) ok(await files().remove(paths)); };
-  const upload = async (path, blob) => ok(await files().upload(path, blob, { upsert: true, contentType: blob.type || 'application/octet-stream' }));
+  const upload = async (path, blob) => ok(await files().upload(path, blob, { upsert: true, contentType: blob.type || 'application/octet-stream', cacheControl: '31536000' }));
+  // Nieuwe bestanden krijgen een uniek stukje in de naam: een pad verandert nooit van inhoud, dus sw.js mag het blijvend bewaren.
+  const uniq = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Alles in een keer (Supabase-functie library_bundle): tekeningen, illustraties, mappen, deellinks en 3D-modellen.
+  // Gallery en Make vragen bij het laden 5 dingen tegelijk; die delen nu 1 aanroep. Na elke wijziging opnieuw (fresh).
+  let snap = null, last = null, dirty = true, gen = 0;
+  const bundle = () => {
+    if (!snap || Date.now() - snap.at > 4000) {
+      const g = gen, p = sb.rpc('library_bundle').then(ok).then((b) => { if (g === gen) { last = b; dirty = false; } return b; });
+      p.catch(() => { if (snap?.p === p) snap = null; });
+      snap = { at: Date.now(), p };
+    }
+    return snap.p;
+  };
+  const fresh = () => { snap = null; dirty = true; gen++; };
+  // Ondertekende links ongeveer 50 minuten hergebruiken (ook over pagina's heen, localStorage): zelfde link = browsercache,
+  // en er hoeft niets opnieuw ondertekend te worden.
+  const SK = 'sbsign:' + uid;
+  let signs = {}; try { signs = JSON.parse(store?.getItem(SK) || '{}') || {}; } catch {}
+  async function signed(paths) {
+    const t = Date.now(), need = [...new Set(paths.filter((p) => p && !(signs[p]?.[1] > t + 10 * 60000)))];
+    if (need.length) {
+      const r = ok(await files().createSignedUrls(need, 3600));
+      r.forEach((x, i) => { if (x?.signedUrl) signs[x.path || need[i]] = [x.signedUrl, t + 3600000]; });
+      for (const k in signs) if (!(signs[k][1] > t)) delete signs[k];
+      try { store?.setItem(SK, JSON.stringify(signs)); } catch {}
+    }
+    return paths.map((p) => (p && signs[p]?.[0]) || '');
+  }
+  // Alle miniaturen (tekeningen, illustraties, 3D) samen ondertekenen: 1 aanroep voor de hele Gallery.
+  let thumbsP = null, thumbsOf = null;
+  const thumbs = (b) => {
+    if (thumbsOf !== b) {
+      thumbsOf = b;
+      const ps = [...b.items.map((r) => r.thumb_path), ...b.objects.map((o) => o.glb_thumb_path)];
+      thumbsP = signed(ps).then((u) => new Map(ps.map((p, i) => [p, u[i]])));
+    }
+    return thumbsP;
+  };
 
   // Een tekening heet naar buiten toe nog steeds "sid" (legacy_sid); oudere rijen zonder sid hebben hun uuid.
   async function bySid(sid) {
+    const b = (!dirty && last) || (await bundle().catch(() => null)), hit = b?.items.find((i) => i.legacy_sid === sid || i.id === sid);
+    if (hit) return hit;
     const r = ok(await sb.from('items').select('*').eq('legacy_sid', sid).maybeSingle());
     return r || (UUID.test(sid) ? ok(await sb.from('items').select('*').eq('id', sid).maybeSingle()) : null);
   }
@@ -28,12 +69,12 @@ export function makeCore(sb, uid) {
     return r.error ? (await get()) || ok(r) : r.data; // tegelijk aangemaakt door een andere aanroep: die nemen
   }
   async function putItem(kind, sid, meta, parts) {
-    const old = ok(await sb.from('items').select('id').eq('legacy_sid', sid).maybeSingle());
+    const old = ok(await sb.from('items').select('id,ai_path,photo_path,thumb_path').eq('legacy_sid', sid).maybeSingle());
     const id = old?.id || crypto.randomUUID(), obj = meta.glbKey ? await object(meta.glbKey, meta.name) : null;
     const name = { a: 'ai', p: 'photo', t: 'thumb' }, paths = {};
     await Promise.all(Object.keys(PART).map(async (k) => {
       const f = parts[k]; if (!f) throw new Error('Part missing.');
-      paths[k] = `${uid}/items/${id}/${name[k]}.${EXT[f.type] || 'png'}`;
+      paths[k] = `${uid}/items/${id}/${name[k]}-${uniq()}.${EXT[f.type] || 'png'}`;
       await upload(paths[k], f);
     }));
     ok(await sb.from('items').upsert({
@@ -41,35 +82,33 @@ export function makeCore(sb, uid) {
       rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, iso: !!meta.iso,
       object_id: obj?.id ?? null, ai_path: paths.a, photo_path: paths.p, thumb_path: paths.t, created_at: new Date(+meta.date || Date.now()).toISOString(),
     }, { onConflict: 'user_id,legacy_sid' }));
+    fresh();
+    if (old) await remove([old.ai_path, old.photo_path, old.thumb_path]).catch(() => {}); // oude bestanden van deze tekening
     return id;
   }
   async function delObject(o) {
     if (!o) return;
     await remove([o.glb_path, o.glb_thumb_path]);
     ok(await sb.from('objects').delete().eq('id', o.id));
+    fresh();
   }
   async function delItem(sid) {
     const it = await bySid(sid); if (!it) return;
     await remove([it.ai_path, it.photo_path, it.thumb_path]);
     ok(await sb.from('items').delete().eq('id', it.id));
+    fresh();
     if (it.object_id) { // laatste tekening van deze foto weg: dan ook het object met zijn 3D-model
       const left = ok(await sb.from('items').select('id').eq('object_id', it.object_id).limit(1));
       if (!left.length) await delObject(ok(await sb.from('objects').select('*').eq('id', it.object_id).maybeSingle()));
     }
   }
   async function list(kind) {
-    const rows = ok(await sb.from('items').select('id,legacy_sid,kind,mode,name,rect,from3d,iso,created_at,thumb_path,objects(glb_key)').eq('kind', kind).order('created_at', { ascending: false }));
-    const urls = rows.length ? ok(await files().createSignedUrls(rows.map((r) => r.thumb_path), 3600)) : [];
-    return rows.map((r, i) => ({ sid: r.legacy_sid || r.id, date: Date.parse(r.created_at), name: r.name || '', mode: r.mode, rect: r.rect || [0, 0, 1, 1], from3d: !!r.from3d, iso: !!r.iso, glbKey: r.objects?.glb_key || '', glbUrl: '', thumbUrl: urls[i]?.signedUrl || '' }));
+    const b = await bundle(), rows = b.items.filter((r) => r.kind === kind), th = rows.length ? await thumbs(b) : new Map();
+    return rows.map((r) => ({ sid: r.legacy_sid || r.id, date: Date.parse(r.created_at), name: r.name || '', mode: r.mode, rect: r.rect || [0, 0, 1, 1], from3d: !!r.from3d, iso: !!r.iso, glbKey: r.glb_key || '', glbUrl: '', thumbUrl: th.get(r.thumb_path) || '' }));
   }
   async function getFolders() {
-    const [fs, fis, its] = await Promise.all([
-      sb.from('folders').select('id,name,pinned,position').order('position'),
-      sb.from('folder_items').select('folder_id,item_id,position').order('position'),
-      sb.from('items').select('id,kind,legacy_sid'),
-    ]).then((rs) => rs.map(ok));
-    const ref = new Map(its.map((i) => [i.id, refOf(i)]));
-    return fs.map((f) => ({ id: f.id, name: f.name, ...(f.pinned && { pin: true }), items: fis.filter((x) => x.folder_id === f.id && ref.has(x.item_id)).map((x) => ref.get(x.item_id)) }));
+    const b = await bundle(), ref = new Map(b.items.map((i) => [i.id, refOf(i)]));
+    return b.folders.map((f) => ({ id: f.id, name: f.name, ...(f.pinned && { pin: true }), items: f.items.filter((id) => ref.has(id)).map((id) => ref.get(id)) }));
   }
   // De hele mappenlijst opslaan (zoals de Gallery dat doet): weg wat er niet meer in staat, de rest bijwerken.
   async function saveFolders(list) {
@@ -84,6 +123,7 @@ export function makeCore(sb, uid) {
     ok(await sb.from('folder_items').delete().in('folder_id', keep));
     const rows = list.flatMap((f) => [...new Set(f.items)].filter((r) => idOf.has(r)).map((r, i) => ({ folder_id: f.id, item_id: idOf.get(r), position: i })));
     if (rows.length) ok(await sb.from('folder_items').insert(rows));
+    fresh();
   }
   // Mappen van dit apparaat (KV) erbij: zelfde naam = samenvoegen, dus opnieuw draaien maakt geen dubbele mappen.
   async function mergeFolders(kvFolders) {
@@ -97,42 +137,48 @@ export function makeCore(sb, uid) {
     await saveFolders(cur);
   }
   async function shares() {
-    return Object.fromEntries(ok(await sb.from('shares').select('token,folder_id')).map((s) => [s.folder_id || 'recent', s.token]));
+    return Object.fromEntries((await bundle()).shares.map((s) => [s.folder_id || 'recent', s.token]));
   }
   async function share(folder, on) {
     const fid = folder === 'recent' ? null : folder;
     if (fid && !UUID.test(fid)) throw new Error('Unknown folder.');
     const q = () => { const b = sb.from('shares'); return (on ? b.select('token') : b.delete()); };
     const where = (b) => (fid ? b.eq('folder_id', fid) : b.is('folder_id', null));
+    fresh();
     if (!on) { ok(await where(q())); return { ok: true }; }
     const has = ok(await where(q()).maybeSingle());
     if (has) return { token: has.token };
     return { token: ok(await sb.from('shares').insert({ folder_id: fid }).select('token').single()).token };
   }
-  async function getObject(glbKey) { return ok(await sb.from('objects').select('*').eq('glb_key', glbKey).maybeSingle()); }
+  async function getObject(glbKey) {
+    const b = (!dirty && last) || (await bundle().catch(() => null)), hit = b?.objects.find((o) => o.glb_key === glbKey);
+    return hit || ok(await sb.from('objects').select('*').eq('glb_key', glbKey).maybeSingle());
+  }
   async function putGlb(glbKey, blob, name) {
-    const o = await object(glbKey, name), path = `${uid}/objects/${o.id}/model.glb`;
+    const o = await object(glbKey, name), path = `${uid}/objects/${o.id}/model-${uniq()}.glb`;
     await upload(path, blob.type ? blob : new Blob([blob], { type: 'model/gltf-binary' }));
     ok(await sb.from('objects').update({ glb_path: path }).eq('id', o.id));
+    fresh();
+    if (o.glb_path && o.glb_path !== path) await remove([o.glb_path]).catch(() => {});
   }
   async function putGlbThumb(glbKey, blob) {
-    const o = await object(glbKey), path = `${uid}/objects/${o.id}/model-thumb.${EXT[blob.type] || 'png'}`;
+    const o = await object(glbKey), path = `${uid}/objects/${o.id}/model-thumb-${uniq()}.${EXT[blob.type] || 'png'}`;
     await upload(path, blob);
     ok(await sb.from('objects').update({ glb_thumb_path: path }).eq('id', o.id));
+    fresh();
+    if (o.glb_thumb_path && o.glb_thumb_path !== path) await remove([o.glb_thumb_path]).catch(() => {});
   }
   // Alle 3D-modellen van het account (vaste map '3D models' in de Gallery), nieuwste eerst
   async function models3d() {
-    const rows = ok(await sb.from('objects').select('id,glb_key,name,glb_thumb_path,created_at').not('glb_path', 'is', null).order('created_at', { ascending: false }));
-    const withT = rows.filter((r) => r.glb_thumb_path);
-    const urls = withT.length ? ok(await files().createSignedUrls(withT.map((r) => r.glb_thumb_path), 3600)) : [];
-    const th = new Map(withT.map((r, i) => [r.id, urls[i]?.signedUrl || '']));
-    return rows.map((r) => ({ key: r.glb_key, name: r.name || '', date: Date.parse(r.created_at) || 0, thumbUrl: th.get(r.id) || '' }));
+    const b = await bundle(), rows = b.objects.filter((r) => r.glb_path), th = rows.length ? await thumbs(b) : new Map();
+    return rows.map((r) => ({ key: r.glb_key, name: r.name || '', date: Date.parse(r.created_at) || 0, thumbUrl: (r.glb_thumb_path && th.get(r.glb_thumb_path)) || '' }));
   }
   // Alleen het 3D-model weghalen (de tekeningen van die foto blijven)
   async function delGlb(glbKey) {
     const o = await getObject(glbKey); if (!o) return;
     await remove([o.glb_path, o.glb_thumb_path]);
     ok(await sb.from('objects').update({ glb_path: null, glb_thumb_path: null }).eq('id', o.id));
+    fresh();
   }
   const download = async (path) => (path ? ok(await files().download(path)) : null);
 
@@ -161,5 +207,5 @@ export function makeCore(sb, uid) {
       return json({ error: 'Unknown address.' }, 404);
     } catch (e) { return json({ error: e.message || 'Something went wrong.' }, 500); }
   }
-  return { handle, putItem, delItem, list, getFolders, saveFolders, mergeFolders, getObject, delObject, putGlb, putGlbThumb, download, models3d, delGlb };
+  return { fresh, handle, putItem, delItem, list, getFolders, saveFolders, mergeFolders, getObject, delObject, putGlb, putGlbThumb, download, models3d, delGlb };
 }
