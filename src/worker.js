@@ -6,6 +6,7 @@
 import { me } from './auth.js';
 import { pay, payCron } from './pay.js';
 import { charge, refund } from './tokens.js';
+import { packs } from './packs.js';
 
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -73,6 +74,13 @@ async function route(request, env, url) {
     if (url.pathname.startsWith('/api/pay/')) {
       try {
         return await pay(request, env, url);
+      } catch (e) {
+        return fail(e);
+      }
+    }
+    if (url.pathname.startsWith('/api/packs/')) {
+      try {
+        return await packs(request, env, url);
       } catch (e) {
         return fail(e);
       }

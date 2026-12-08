@@ -53,6 +53,22 @@
 .fp .dl{display:flex;gap:8px;flex-wrap:wrap}
 .fp .acts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
 @media(max-width:860px){.free{grid-template-columns:1fr}}
+.pack{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:background .15s}
+.pack:hover{background:#fff}
+.pack .pic{background:var(--card2);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;padding:10px}
+.pack .pic img{width:100%;height:100%;object-fit:contain;min-height:0}
+.pack .pic.one{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.owned{display:grid;gap:10px;margin-top:16px}
+.orow{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:12px;padding:10px 12px}
+.orow img{width:56px;height:56px;object-fit:contain;background:var(--card2);border-radius:8px}
+.orow .t{flex:1}
+#pd .in{position:relative;padding:26px;max-height:88vh;overflow:auto}
+#pd .x{position:absolute;top:10px;right:14px;border:0;background:none;font-size:28px;line-height:1;cursor:pointer;color:var(--mute)}
+#pd .pvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:16px 0}
+#pd .pvs div{background:var(--card2);border-radius:10px;height:140px;display:flex;align-items:center;justify-content:center;padding:8px}
+#pd .pvs img{max-width:100%;max-height:100%;object-fit:contain}
+#pd .buy{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#pd .buy b{font-size:30px;font-weight:500;letter-spacing:-.03em}
 </style>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
@@ -77,35 +93,98 @@
 </div></section>
 <header id="shop" class="pagehead compact wrap" style="padding-top:clamp(20px,3vw,40px);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px">
   <div><h2 class="h1">Drawing <span class="g">packs.</span></h2><p class="lead" style="margin-top:12px">Ready-made sets of figures, trees and objects, drawn by other makers. Or sell your own.</p></div>
-  <a class="btn" href="#sell">Sell your pack</a>
+  <a class="btn" href="/sell">Sell your pack</a>
 </header>
 <section class="band" style="padding-top:10px"><div class="wrap">
-  <p class="mute" style="font-size:14px">Example packs, to show how the shop will look. The shop opens soon.</p>
-  <div class="packs" id="packs"></div>
+  <div id="owned" hidden><h3 style="margin-top:20px">Your packs</h3><div class="owned" id="ownedList"></div></div>
+  <div class="packs" id="packs"><p class="mute">Loading…</p></div>
 </div></section>
 <section class="band tint" id="sell"><div class="wrap sell">
-  <div><h2 class="h2">Sell your <span class="o">pack.</span></h2><p class="lead">Made a set of figures you are proud of? Bundle them, set a price and earn from every sale. Packs need at least 10 images in one style.</p>
-  <ol class="mute" style="padding-left:20px"><li>Pick at least 10 images from your gallery</li><li>Give the pack a name, style and price</li><li>We check it, then it goes live</li></ol></div>
-  <form class="card" id="sellForm">
-    <div><label for="pName">Pack name</label><input id="pName" required placeholder="Dutch cyclists" style="width:100%"></div>
-    <div><label for="pStyle">Style</label><select id="pStyle" style="width:100%"><option>Vector</option><option>Gouache</option><option>Retro</option><option>Editorial</option><option>Watercolour</option><option>3D</option></select></div>
-    <div><label for="pPrice">Price (€)</label><input id="pPrice" type="number" min="1" max="99" step="0.5" value="5" style="width:100%"></div>
-    <button class="btn" type="submit">Prepare pack</button>
-    <p id="sellMsg" class="mute" role="status" style="margin:0"></p>
-  </form>
+  <div><h2 class="h2">Sell your <span class="o">pack.</span></h2><p class="lead">Made a set of figures you are proud of? Bundle them, set a price and earn from every sale.</p></div>
+  <div><ol class="mute" style="padding-left:20px;margin-top:0"><li>Upload at least 10 files and give the pack a name, style and price</li><li>Set up payouts once (through Stripe, to your bank account)</li><li>We check the pack, then it goes live. You get 70% of every sale after VAT</li></ol><a class="btn" href="/sell">Start selling</a></div>
 </div></section>
+<dialog id="pd" aria-labelledby="pdName"><div class="in"><button class="x" type="button" id="pdX" aria-label="Close">×</button>
+  <span class="tag" id="pdTag"></span><h2 class="h2" id="pdName" style="font-size:clamp(28px,3vw,40px);margin-top:8px"></h2>
+  <p class="mute" id="pdBy" style="margin:0"></p><p id="pdDesc" style="margin-top:10px;white-space:pre-line"></p>
+  <div class="pvs" id="pdPv"></div>
+  <div class="buy"><b id="pdPrice"></b><button class="btn" type="button" id="pdBuy">Buy</button><span class="mute" id="pdMsg" role="status" style="font-size:15px"></span></div>
+  <p class="mute" style="font-size:13px;margin-top:12px">Prices include VAT. You may use the files in your own projects (also commercial work), but not resell or share them as files. See <a href="/terms">terms</a> and <a href="/refunds">refunds</a>.</p>
+</div></dialog>
 </main>
 <script src="/site.js"></script>
-<script>
-{
-  const P = [
-    ['Scooters & riders', 'Gouache', 'gouache', 12, '€6'], ['Line people for plans', 'Vector', 'vector', 30, '€8'], ['Riviera fifties', 'Retro', 'retro', 16, '€6'],
-    ['Piazza life', 'Editorial', 'editorial', 20, '€7'], ['Summer streets', 'Watercolour', 'aquarel', 18, '€6'], ['Garden party', 'Gouache', 'gouache', 24, '€8'],
-  ];
-  document.getElementById('packs').innerHTML = P.map(([n, s, k, c, pr], i) => `<article class="card pack"><div class="pic"><img class="e" src="/onboarding/env-${k}.webp" alt="" loading="lazy"><img class="c" src="/onboarding/brommer-${k}.webp" alt="" loading="lazy" style="left:${i % 2 ? 8 : 48}%"></div><div class="body"><span class="tag">${s} · ${c} images</span><h3>${n}</h3><span class="mute" style="font-size:14px">Example pack</span><div class="row"><b>${pr}</b><button class="btn ghost plain" type="button" disabled>Coming soon</button></div></div></article>`).join('');
-  document.getElementById('sellForm').onsubmit = (e) => { e.preventDefault(); document.getElementById('sellMsg').textContent = 'Selling packs opens soon. Your pack details are not sent anywhere yet.'; };
-}
-</script>
 <script type="module" src="/packs-free.js?v=1"></script>
+<script type="module">
+import { supabase as sb, SUPABASE_URL } from '/auth-client.js';
+import { openLogin } from '/login.js';
+import { downloadPack } from '/pack-dl.js';
+const $ = (id) => document.getElementById(id);
+const eur = (c) => '€' + (c / 100).toFixed(2).replace(/\.00$/, '');
+const prev = (p) => `${SUPABASE_URL}/storage/v1/object/public/pack-previews/${p}`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pvs = (p) => (p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position);
+const { data: { session } } = await sb.auth.getSession();
+const uid = session?.user?.id;
+const auth = () => ({ Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' });
+
+const { data } = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('status', 'live').order('published_at', { ascending: false });
+const shop = data || [];
+let owned = new Set();
+if (uid) {
+  const { data: buys } = await sb.from('pack_purchases').select('pack_id').eq('buyer', uid);
+  owned = new Set((buys || []).map((b) => b.pack_id));
+}
+const card = (p) => { const v = pvs(p).slice(0, 4); return `<button class="card pack" type="button" data-id="${p.id}"><div class="pic${v.length < 2 ? ' one' : ''}">${v.map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('')}</div><div class="body"><span class="tag" style="align-self:flex-start">${esc(p.style)} · ${p.file_count} files</span><h3>${esc(p.name)}</h3><span class="mute" style="font-size:14px">by ${esc(p.seller_name || 'a maker')}</span><div class="row"><b>${eur(p.price_cents)}</b><span class="btn ghost plain">${owned.has(p.id) ? 'Owned' : p.seller === uid ? 'Your pack' : 'View'}</span></div></div></button>`; };
+$('packs').innerHTML = shop.length ? shop.map(card).join('') : '<p class="mute" style="grid-column:1/-1">No packs in the shop yet. Be the first: <a href="/sell">sell your pack</a>.</p>';
+$('packs').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) show(b.dataset.id); };
+
+async function loadOwned() {
+  if (!uid || !owned.size) return;
+  const { data: list } = await sb.from('packs').select('*, pack_files(preview_path, position)').in('id', [...owned]);
+  $('owned').hidden = !(list || []).length;
+  $('ownedList').innerHTML = (list || []).map((p) => { const v = pvs(p)[0]; return `<div class="orow"><img alt="" ${v ? `src="${prev(v.preview_path)}"` : ''}><div class="t"><b style="font-weight:500">${esc(p.name)}</b><br><span class="mute" style="font-size:14px">${p.file_count} files · by ${esc(p.seller_name)}</span></div><span class="mute" style="font-size:14px"></span><button class="btn" type="button" data-dl="${p.id}">Download</button></div>`; }).join('');
+}
+$('ownedList').onclick = (e) => { const b = e.target.closest('[data-dl]'); if (!b) return; const m = b.previousElementSibling; b.disabled = true; downloadPack(b.dataset.dl, (t) => (m.textContent = t)).catch((x) => (m.textContent = x.message)).finally(() => (b.disabled = false)); };
+loadOwned();
+
+const dlg = $('pd'); let cur = null;
+$('pdX').onclick = () => dlg.close(); dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
+async function show(id, msg = '') {
+  let p = shop.find((x) => x.id === id);
+  if (!p) { const r = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('id', id).maybeSingle(); p = r.data; }
+  if (!p) return;
+  cur = p;
+  $('pdTag').textContent = `${p.style} · ${p.file_count} files · ${(p.total_bytes / 1048576).toFixed(1)} MB`;
+  $('pdName').textContent = p.name; $('pdBy').textContent = 'by ' + (p.seller_name || 'a maker'); $('pdDesc').textContent = p.description;
+  $('pdPv').innerHTML = pvs(p).slice(0, 24).map((f) => `<div><img src="${prev(f.preview_path)}" alt="" loading="lazy"></div>`).join('');
+  $('pdPrice').textContent = eur(p.price_cents);
+  const mineOwn = owned.has(p.id) || p.seller === uid;
+  $('pdBuy').textContent = mineOwn ? 'Download' : 'Buy'; $('pdBuy').disabled = false; $('pdMsg').textContent = msg;
+  if (!dlg.open) dlg.showModal();
+}
+$('pdBuy').onclick = async () => {
+  const b = $('pdBuy'), say = (t) => ($('pdMsg').textContent = t);
+  if (owned.has(cur.id) || cur.seller === uid) { b.disabled = true; return downloadPack(cur.id, say).catch((x) => say(x.message)).finally(() => (b.disabled = false)); }
+  if (!uid) { dlg.close(); return openLogin(); }
+  b.disabled = true; say('Opening secure payment…');
+  try {
+    const r = await fetch('/api/packs/checkout', { method: 'POST', headers: auth(), body: JSON.stringify({ pack: cur.id }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Payment could not start.');
+    location.href = j.url;
+  } catch (x) { say(x.message); b.disabled = false; }
+};
+
+// Terug van Stripe: koop bevestigen en meteen laten downloaden.
+const q = new URLSearchParams(location.search);
+if (q.get('bought') && uid) {
+  history.replaceState(null, '', '/packs');
+  try {
+    const r = await fetch('/api/packs/confirm?id=' + encodeURIComponent(q.get('bought')), { headers: auth() });
+    const j = await r.json();
+    if (j.status === 'paid' && j.pack) { owned.add(j.pack.id); loadOwned(); show(j.pack.id, 'Thank you! The pack is yours. Click Download to get the files.'); }
+    else if (j.pack) show(j.pack.id, 'Your payment is still being processed. The pack appears under Your packs as soon as it is done.');
+  } catch { /* de webhook regelt het alsnog */ }
+} else if (q.get('pack')) show(q.get('pack'));
+</script>
 </body>
 </html>

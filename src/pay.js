@@ -3,6 +3,7 @@
 // STRIPE_MANAGED=1 (var): Stripe als merchant of record (Managed Payments); anders Stripe Tax op ons eigen account.
 // Tokens bijschrijven gaat via de Supabase-functie grant_tokens: één keer per ref, dus webhook, terugkeer en cron mogen elkaar overlappen.
 import { getUser } from './auth.js';
+import { fulfillPack, packsCron, packRefund } from './packs.js';
 
 // Zelfde bedragen als public/plans.js (test/pay.test.mjs controleert dat). Centen; Studio is excl. btw.
 // Studio (teams) is verborgen tot teamfuncties bestaan (keuze Niek 7 december 2026); zet op true om het weer te verkopen.
@@ -16,10 +17,10 @@ const TAX_CODE = 'txcd_10000000'; // elektronisch geleverde diensten
 const err = (status, message) => Object.assign(new Error(message), { status });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-async function stripe(env, path, params) {
+export async function stripe(env, path, params, extra = {}) {
   const r = await fetch('https://api.stripe.com/v1/' + path, {
     method: params ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Stripe-Version': '2026-04-22.dahlia', 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Stripe-Version': '2026-04-22.dahlia', 'Content-Type': 'application/x-www-form-urlencoded', ...extra },
     body: params && new URLSearchParams(params),
   });
   const j = await r.json().catch(() => ({}));
@@ -45,6 +46,7 @@ export async function grantSub(env, sub, now) {
   for (let k = 0; k <= Math.min(monthsSince(start, now), months - 1); k++) await grant(env, sub.metadata.user_id, +sub.metadata.tokens, 'plan', `${sub.id}:${start}:${k}`);
 }
 async function fulfill(env, s) {
+  if (s.metadata?.kind === 'pack') return fulfillPack(env, s); // pack uit de winkel (src/packs.js)
   if (s.mode === 'payment' && s.payment_status === 'paid') await grant(env, s.metadata.user_id, +s.metadata.tokens, 'payg', s.id);
   if (s.mode === 'subscription' && s.subscription) await grantSub(env, await stripe(env, 'subscriptions/' + (s.subscription.id || s.subscription)));
 }
@@ -73,6 +75,11 @@ async function checkout(request, env, url) {
     });
   }
   p['metadata[tokens]'] = tokens;
+  return json({ url: (await session(env, p, u)).url });
+}
+
+// Klant, btw en betaalmethoden: hetzelfde voor tokens, abonnementen en packs.
+export async function session(env, p, u) {
   // Bestaande klant hergebruiken, zodat "Manage plan" alle abonnementen vindt.
   const c = u.email && (await stripe(env, 'customers?limit=1&email=' + encodeURIComponent(u.email))).data[0];
   if (c) p.customer = c.id; else if (u.email) p.customer_email = u.email;
@@ -85,7 +92,7 @@ async function checkout(request, env, url) {
     if (p.mode === 'payment') Object.assign(p, { customer_creation: c ? undefined : 'always', 'invoice_creation[enabled]': true });
   }
   for (const k in p) if (p[k] === undefined) delete p[k];
-  return json({ url: (await stripe(env, 'checkout/sessions', p)).url });
+  return stripe(env, 'checkout/sessions', p);
 }
 
 // Terug van Stripe: meteen bijschrijven (de webhook doet hetzelfde; dubbel kan niet).
@@ -124,6 +131,7 @@ async function webhook(request, env) {
   if (!(await verify(body, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET))) throw err(400, 'Bad signature.');
   const e = JSON.parse(body), o = e.data.object;
   if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(e.type)) await fulfill(env, o);
+  if (e.type === 'charge.refunded' && o.refunded) await packRefund(env, o); // volledig terugbetaald: deel van de maker terugdraaien
   if (e.type === 'invoice.paid') { const sub = o.parent?.subscription_details?.subscription; if (sub) await grantSub(env, await stripe(env, 'subscriptions/' + sub)); }
   return json({ ok: true });
 }
@@ -131,6 +139,7 @@ async function webhook(request, env) {
 // Elke dag: alle lopende abonnementen langs (maandtokens van jaarabonnementen, en een gemiste webhook).
 export async function payCron(env) {
   if (!env.STRIPE_SECRET_KEY) return;
+  await packsCron(env).catch((e) => console.log('packs', e.message)); // openstaande uitbetalingen aan makers
   let after = '';
   for (;;) {
     const r = await stripe(env, 'subscriptions?status=active&limit=100' + (after && '&starting_after=' + after));

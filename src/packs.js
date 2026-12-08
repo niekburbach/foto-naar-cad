@@ -1,0 +1,175 @@
+// Packs verkopen (december 2026). Makers uploaden hun bestanden zelf naar Supabase (bucket pack-files, privé; voorbeelden in
+// pack-previews, openbaar) en sturen het pack in; Niek keurt het goed (rpc review_pack). Kopers betalen via Stripe Checkout op het
+// platformaccount; daarna gaat het deel van de maker met een aparte Stripe Connect-overboeking (transfer) naar diens eigen
+// Stripe-account (Express). Heeft de maker nog geen uitbetaalaccount, dan blijft de overboeking 'pending' en gaat ze alsnog
+// zodra het account klaar is (bij terugkomst van de Stripe-onboarding en elke nacht via de cron).
+// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. Stripe-kosten betaalt het platform uit de commissie.
+import { getUser } from './auth.js';
+import { stripe, session } from './pay.js';
+
+export const FEE_PCT = 30; // commissie van Tracepaper Studio in procenten
+export const sellerShare = (amount, tax) => Math.floor(((amount - tax) * (100 - FEE_PCT)) / 100);
+// Landen waar Stripe Connect-overboekingen vanaf een Nederlands platform kunnen (EER, VK, Zwitserland).
+export const COUNTRIES = ['AT', 'BE', 'BG', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GB', 'GR', 'HR', 'HU', 'IE', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
+
+const err = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Supabase met de service key (omzeilt RLS; alleen hier op de server).
+async function db(env, path, init = {}) {
+  const r = await fetch(env.SUPABASE_URL + path, {
+    ...init,
+    headers: { apikey: env.SUPABASE_SECRET_KEY, Authorization: 'Bearer ' + env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+  if (!r.ok) throw err(502, 'Database error (' + r.status + ').');
+  return r.status === 204 ? null : r.json();
+}
+const one = async (env, path) => (await db(env, path))[0] || null;
+const getPack = (env, id) => one(env, `/rest/v1/packs?id=eq.${id}&select=*`);
+const getSeller = (env, uid) => one(env, `/rest/v1/sellers?user_id=eq.${uid}&select=*`);
+const isAdmin = async (env, uid) => !!(await one(env, `/rest/v1/admins?user_id=eq.${uid}&select=user_id`));
+const bought = async (env, pack, uid) => !!(await one(env, `/rest/v1/pack_purchases?pack_id=eq.${pack}&buyer=eq.${uid}&select=id`));
+
+async function needUser(request, env) {
+  const u = await getUser(request, env);
+  if (!u?.id) throw err(401, 'Please log in first.', { code: 'login' });
+  return u;
+}
+
+// ===== Kopen =====
+async function checkout(request, env, url) {
+  const u = await needUser(request, env);
+  const b = await request.json().catch(() => ({}));
+  if (!UUID.test(b.pack || '')) throw err(400, 'Unknown pack.');
+  const p = await getPack(env, b.pack);
+  if (!p || p.status !== 'live') throw err(404, 'This pack is not for sale.');
+  if (p.seller === u.id) throw err(400, 'This is your own pack. You can download it from Sell your pack.');
+  if (await bought(env, p.id, u.id)) throw err(409, 'You already own this pack.', { code: 'owned' });
+  const s = await session(env, {
+    mode: 'payment', client_reference_id: u.id,
+    success_url: url.origin + '/packs?bought={CHECKOUT_SESSION_ID}', cancel_url: url.origin + '/packs?pack=' + p.id,
+    'metadata[kind]': 'pack', 'metadata[pack_id]': p.id, 'metadata[user_id]': u.id,
+    'payment_intent_data[transfer_group]': 'pack:' + p.id, 'payment_intent_data[metadata][pack_id]': p.id,
+    'line_items[0][quantity]': 1, 'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': p.price_cents,
+    'line_items[0][price_data][tax_behavior]': 'inclusive', 'line_items[0][price_data][product_data][tax_code]': 'txcd_10000000',
+    'line_items[0][price_data][product_data][name]': `${p.name} (drawing pack by ${p.seller_name || 'a maker'})`,
+  }, u);
+  return json({ url: s.url });
+}
+
+// Na betaling (webhook of terugkeer): koop vastleggen en de maker uitbetalen. Mag vaker gebeuren (één keer per sessie).
+export async function fulfillPack(env, s) {
+  if (s.mode !== 'payment' || s.payment_status !== 'paid') return null;
+  const pack = s.metadata.pack_id, buyer = s.metadata.user_id;
+  if (!UUID.test(pack || '') || !UUID.test(buyer || '')) return null;
+  const pi = s.payment_intent && (await stripe(env, 'payment_intents/' + (s.payment_intent.id || s.payment_intent)));
+  const amount = s.amount_total, tax = s.total_details?.amount_tax || 0;
+  const rec = await db(env, '/rest/v1/rpc/record_pack_purchase', { method: 'POST', body: JSON.stringify({
+    p_pack: pack, p_buyer: buyer, p_session: s.id, p_charge: pi?.latest_charge?.id || pi?.latest_charge || null,
+    p_amount: amount, p_tax: tax, p_seller_cents: sellerShare(amount, tax), p_fee: FEE_PCT,
+  }) });
+  await payout(env, rec).catch((e) => console.log('payout', rec.id, e.message)); // lukt het nu niet, dan later via de cron
+  return rec;
+}
+
+// Overboeking naar de maker, als diens Stripe-account klaar is. Idempotency-Key: nooit dubbel.
+async function payout(env, rec) {
+  if (!rec || rec.transfer_status !== 'pending' || !(rec.seller_cents > 0)) return;
+  const sel = await getSeller(env, rec.seller);
+  if (!sel?.stripe_account || !(await ready(env, sel))) return;
+  const t = await stripe(env, 'transfers', {
+    amount: rec.seller_cents, currency: 'eur', destination: sel.stripe_account, transfer_group: 'pack:' + rec.pack_id,
+    ...(rec.charge_id && { source_transaction: rec.charge_id }), 'metadata[purchase]': rec.id, 'metadata[pack_id]': rec.pack_id,
+  }, { 'Idempotency-Key': 'pack-transfer-' + rec.id });
+  await db(env, `/rest/v1/pack_purchases?id=eq.${rec.id}`, { method: 'PATCH', body: JSON.stringify({ transfer_id: t.id, transfer_status: 'paid' }) });
+}
+
+// Kijkt bij Stripe of het account geld mag ontvangen, en onthoudt dat.
+async function ready(env, sel) {
+  const a = await stripe(env, 'accounts/' + sel.stripe_account);
+  const ok = a.capabilities?.transfers === 'active' && !!a.payouts_enabled;
+  if (ok !== sel.payouts_ready) await db(env, `/rest/v1/sellers?user_id=eq.${sel.user_id}`, { method: 'PATCH', body: JSON.stringify({ payouts_ready: ok, updated_at: new Date().toISOString() }) });
+  return ok;
+}
+
+async function payPending(env, uid) {
+  const list = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0${uid ? '&seller=eq.' + uid : ''}&select=*&order=created_at&limit=200`);
+  for (const rec of list) await payout(env, rec).catch((e) => console.log('payout', rec.id, e.message));
+}
+// Volledig terugbetaalde koop: overboeking aan de maker terugdraaien (of nooit meer doen).
+export async function packRefund(env, charge) {
+  const rec = await one(env, `/rest/v1/pack_purchases?charge_id=eq.${encodeURIComponent(charge.id)}&select=*`);
+  if (!rec || rec.transfer_status === 'reversed') return;
+  if (rec.transfer_status === 'paid' && rec.transfer_id) await stripe(env, `transfers/${rec.transfer_id}/reversals`, {}, { 'Idempotency-Key': 'pack-reversal-' + rec.id });
+  await db(env, `/rest/v1/pack_purchases?id=eq.${rec.id}`, { method: 'PATCH', body: JSON.stringify({ transfer_status: 'reversed' }) });
+}
+export const packsCron = (env) => payPending(env);
+
+async function confirm(request, env, url) {
+  const u = await needUser(request, env);
+  const id = url.searchParams.get('id') || '';
+  if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(id)) throw err(400, 'Unknown payment.');
+  const s = await stripe(env, 'checkout/sessions/' + id);
+  if (s.client_reference_id !== u.id || s.metadata?.kind !== 'pack') throw err(403, 'This payment belongs to another account.');
+  const rec = await fulfillPack(env, s);
+  const p = await getPack(env, s.metadata.pack_id);
+  return json({ status: rec ? 'paid' : s.payment_status, pack: p && { id: p.id, name: p.name } });
+}
+
+// ===== Downloaden: kopers, de maker zelf en Niek (keuren) krijgen tijdelijke links naar elk bestand. =====
+async function download(request, env, url) {
+  const u = await needUser(request, env);
+  const id = url.searchParams.get('pack') || '';
+  if (!UUID.test(id)) throw err(400, 'Unknown pack.');
+  const p = await getPack(env, id);
+  if (!p) throw err(404, 'Pack not found.');
+  if (p.seller !== u.id && !(await bought(env, id, u.id)) && !(await isAdmin(env, u.id))) throw err(403, 'Buy this pack first.');
+  const files = await db(env, `/rest/v1/pack_files?pack_id=eq.${id}&select=name,path&order=position,created_at`);
+  if (!files.length) return json({ name: p.name, files: [] });
+  const signed = await db(env, '/storage/v1/object/sign/pack-files', { method: 'POST', body: JSON.stringify({ expiresIn: 3600, paths: files.map((f) => f.path) }) });
+  return json({ name: p.name, files: files.map((f, i) => ({ name: f.name, url: signed[i]?.signedURL ? env.SUPABASE_URL + '/storage/v1' + signed[i].signedURL : null })) });
+}
+
+// ===== Uitbetalen instellen (Stripe Connect, Express-dashboard) =====
+async function payouts(request, env, url) {
+  const u = await needUser(request, env);
+  const b = await request.json().catch(() => ({}));
+  let sel = await getSeller(env, u.id);
+  if (!sel?.stripe_account) {
+    const country = String(b.country || '').toUpperCase();
+    if (!COUNTRIES.includes(country)) throw err(400, 'Choose the country where you live or where your business is.');
+    const a = await stripe(env, 'accounts', {
+      country, ...(u.email && { email: u.email }),
+      'controller[stripe_dashboard][type]': 'express', 'controller[fees][payer]': 'application', 'controller[losses][payments]': 'application',
+      'capabilities[transfers][requested]': true, 'capabilities[card_payments][requested]': true,
+      'business_profile[product_description]': 'Sells drawing packs (digital images) on Tracepaper Studio', 'business_profile[mcc]': '5818',
+      'metadata[user_id]': u.id,
+    }, { 'Idempotency-Key': 'seller-account-' + u.id + '-' + country });
+    await db(env, '/rest/v1/sellers', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ user_id: u.id, stripe_account: a.id, country, payouts_ready: false }) });
+    sel = { user_id: u.id, stripe_account: a.id, payouts_ready: false };
+  }
+  if (sel.payouts_ready && (await ready(env, sel))) return json({ url: (await stripe(env, `accounts/${sel.stripe_account}/login_links`, {})).url });
+  const link = await stripe(env, 'account_links', { account: sel.stripe_account, type: 'account_onboarding', refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' });
+  return json({ url: link.url });
+}
+async function payoutStatus(request, env) {
+  const u = await needUser(request, env);
+  const sel = await getSeller(env, u.id);
+  if (!sel?.stripe_account) return json({ account: false, ready: false });
+  const ok = await ready(env, sel);
+  if (ok) await payPending(env, u.id);
+  return json({ account: true, ready: ok, country: sel.country });
+}
+
+export async function packs(request, env, url) {
+  if (!env.SUPABASE_SECRET_KEY) throw err(503, 'The shop is not switched on yet.');
+  const post = request.method === 'POST', path = url.pathname;
+  if (path === '/api/packs/download') return download(request, env, url);
+  if (!env.STRIPE_SECRET_KEY) throw err(503, 'Payments are not switched on yet.');
+  if (path === '/api/packs/checkout' && post) return checkout(request, env, url);
+  if (path === '/api/packs/confirm') return confirm(request, env, url);
+  if (path === '/api/packs/payouts' && post) return payouts(request, env, url);
+  if (path === '/api/packs/payouts') return payoutStatus(request, env);
+  throw err(404, 'Unknown address.');
+}

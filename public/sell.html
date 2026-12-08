@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css?v=6">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>Sell your pack · Tracepaper Studio</title>
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 14px}
+.stats b{display:block;font-size:30px;font-weight:500;letter-spacing:-.03em}
+.stats span{font-size:14px;color:var(--mute)}
+.mine{display:grid;gap:10px;margin-top:14px}
+.prow{display:flex;align-items:center;gap:14px;background:var(--card2);border-radius:12px;padding:10px 12px}
+.prow img{width:56px;height:56px;object-fit:contain;background:var(--bg);border-radius:8px}
+.prow .t{flex:1}
+.prow .t b{display:block;font-weight:500}
+.st{display:inline-block;border-radius:7px;padding:1px 8px;font-size:13px;background:var(--bg);color:var(--mute)}
+.st.live{background:var(--g1);color:#f5ecd2}.st.review{background:var(--or);color:var(--ink)}
+.ed{margin-top:18px;padding:24px}
+.ed .f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.ed .f{grid-template-columns:1fr}}
+.ed textarea{width:100%;font:inherit;font-size:16px;border:0;border-radius:10px;padding:10px 12px;background:var(--card2);color:var(--ink);min-height:80px;resize:vertical}
+.drop{margin-top:16px;border-radius:14px;background:var(--card2);padding:22px;text-align:center;cursor:pointer;transition:background .15s}
+.drop.on,.drop:hover{background:#fff}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:14px}
+.fi{position:relative;background:var(--card2);border-radius:10px;padding:8px;font-size:12px;color:var(--mute);overflow:hidden}
+.fi .im{height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.fi .im img{max-height:100%;max-width:100%;object-fit:contain}
+.fi .im span{font-size:20px;font-weight:600;color:var(--ink);opacity:.5}
+.fi .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi button{position:absolute;top:4px;right:4px;border:0;border-radius:7px;background:var(--card);cursor:pointer;font-size:16px;line-height:1;padding:3px 7px}
+.fi button:hover{background:#fff}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.note{background:var(--card2);border-radius:10px;padding:10px 12px;font-size:15px;margin-top:12px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:15px;color:var(--ink);margin-top:14px}
+.chk input{margin-top:4px}
+.rq{display:grid;gap:14px;margin-top:14px}
+.rq .card{background:var(--card2)}
+.rq .pv{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.rq .pv img{height:80px;background:var(--bg);border-radius:8px;padding:4px}
+.rq input{width:100%;background:var(--bg)}
+</style>
+</head>
+<body>
+<header class="pagehead compact wrap">
+  <h1 class="h1">Sell your <span class="o">pack.</span></h1>
+  <p class="lead" style="margin-top:12px">Upload a set of figures, trees or objects, set a price and earn from every sale. We check each pack before it goes live.</p>
+</header>
+<main class="wrap" style="padding-bottom:60px">
+  <div class="card" id="needLogin" hidden><h3>Log in to sell</h3><p class="mute">You need a free account to sell packs.</p><button class="btn" type="button" id="loginBtn">Log in</button></div>
+
+  <div id="app" hidden>
+    <div class="grid2">
+      <section class="card">
+        <h3>Your earnings</h3>
+        <div class="stats"><div><b id="sSales">0</b><span>sales</span></div><div><b id="sPaid">€0</b><span>paid out</span></div><div><b id="sPend">€0</b><span>waiting for payout</span></div></div>
+        <p class="mute" style="font-size:15px" id="shareInfo"></p>
+      </section>
+      <section class="card">
+        <h3>Payouts</h3>
+        <p class="mute" id="poText" style="font-size:15px">Checking…</p>
+        <div class="acts" style="margin-top:6px">
+          <select id="poCountry" hidden aria-label="Country"></select>
+          <button class="btn" type="button" id="poBtn" hidden>Set up payouts</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3>Your packs</h3><button class="btn" type="button" id="newBtn">New pack</button></div>
+      <div class="mine" id="mine"></div>
+    </section>
+
+    <section class="card ed" id="ed" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3 id="edTitle">New pack</h3><span class="st" id="edStatus"></span></div>
+      <div class="note" id="edNote" hidden></div>
+      <div class="f" style="margin-top:14px">
+        <div><label for="pName">Pack name</label><input id="pName" maxlength="60" placeholder="Dutch cyclists" style="width:100%"></div>
+        <div><label for="pStyle">Style</label><select id="pStyle" style="width:100%"><option>Vector</option><option>Gouache</option><option>Retro</option><option>Editorial</option><option>Watercolour</option><option>3D</option><option>Mixed</option></select></div>
+        <div><label for="pPrice">Price (€, incl. VAT)</label><input id="pPrice" type="number" min="2" max="99" step="0.5" value="5" style="width:100%"></div>
+      </div>
+      <div style="margin-top:12px"><label for="pDesc">Description</label><textarea id="pDesc" maxlength="600" placeholder="What is in the pack, and what is it good for?"></textarea></div>
+      <p class="mute" style="font-size:14px;margin-top:6px" id="pShare"></p>
+      <div class="drop" id="drop" tabindex="0" role="button"><b>Add files</b><br><span class="mute" style="font-size:14px">Drop files here or click. PNG, JPG, WebP, SVG, DXF, DWG, PDF, GLB, OBJ, 3DM or SKP, up to 25 MB each. At least 10 files.</span></div>
+      <input type="file" id="pick" multiple hidden accept=".png,.jpg,.jpeg,.webp,.svg,.dxf,.dwg,.pdf,.glb,.gltf,.obj,.3dm,.skp">
+      <p class="mute" id="upMsg" role="status" style="font-size:14px;margin:10px 0 0"></p>
+      <div class="files" id="files"></div>
+      <label class="chk" id="rightsRow"><input type="checkbox" id="rights"> <span>I made these files myself (or have the right to sell them), and buyers may use them in their own projects.</span></label>
+      <div class="acts">
+        <button class="btn" type="button" id="saveBtn">Save</button>
+        <button class="btn" type="button" id="submitBtn">Send for review</button>
+        <button class="btn ghost plain" type="button" id="dlBtn">Download all</button>
+        <button class="btn ghost plain" type="button" id="hideBtn">Take out of the shop</button>
+        <button class="btn ghost plain" type="button" id="delBtn">Delete pack</button>
+        <span class="mute" id="edMsg" role="status" style="font-size:14px"></span>
+      </div>
+    </section>
+
+    <section class="card" id="review" style="margin-top:18px" hidden>
+      <h3>Review queue</h3>
+      <p class="mute" style="font-size:15px">Only you see this. Check the files, then approve or send back with a note.</p>
+      <div class="rq" id="rq"></div>
+    </section>
+  </div>
+</main>
+<script src="/site.js"></script>
+<script type="module">
+import { supabase as sb, SUPABASE_URL } from '/auth-client.js';
+import { openLogin } from '/login.js';
+import { downloadPack } from '/pack-dl.js';
+
+const $ = (id) => document.getElementById(id);
+const FEE = 30, VAT = 1.21, MIN_FILES = 10, MAX_FILES = 100, MAX_MB = 25;
+const EXT = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'dxf', 'dwg', 'pdf', 'glb', 'gltf', 'obj', '3dm', 'skp'];
+const IMG = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+const COUNTRIES = { AT: 'Austria', BE: 'Belgium', BG: 'Bulgaria', HR: 'Croatia', CY: 'Cyprus', CZ: 'Czechia', DK: 'Denmark', EE: 'Estonia', FI: 'Finland', FR: 'France', DE: 'Germany', GR: 'Greece', HU: 'Hungary', IE: 'Ireland', IT: 'Italy', LV: 'Latvia', LI: 'Liechtenstein', LT: 'Lithuania', LU: 'Luxembourg', MT: 'Malta', NL: 'Netherlands', NO: 'Norway', PL: 'Poland', PT: 'Portugal', RO: 'Romania', SK: 'Slovakia', SI: 'Slovenia', ES: 'Spain', SE: 'Sweden', CH: 'Switzerland', GB: 'United Kingdom' };
+const eur = (c) => '€' + (c / 100).toFixed(2).replace(/\.00$/, '');
+const share = (c) => Math.floor((c / VAT) * (100 - FEE) / 100);
+const prev = (p) => `${SUPABASE_URL}/storage/v1/object/public/pack-previews/${p}`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STATUS = { draft: 'Draft', review: 'In review', live: 'Live', rejected: 'Needs changes', hidden: 'Not in shop' };
+
+const { data: { session } } = await sb.auth.getSession();
+const uid = session?.user?.id;
+const api = async (path, body) => {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+};
+
+if (!uid) { $('needLogin').hidden = false; $('loginBtn').onclick = () => openLogin(); }
+else { $('app').hidden = false; init(); }
+
+async function init() {
+  $('shareInfo').textContent = `You get ${100 - FEE}% of every sale, after VAT. Payment fees are on us.`;
+  payouts(); loadMine(); earnings();
+  if ((await sb.rpc('is_admin')).data) { $('review').hidden = false; loadReview(); }
+}
+
+// ===== Uitbetalen =====
+async function payouts() {
+  const back = new URLSearchParams(location.search).get('payouts');
+  if (back) history.replaceState(null, '', '/sell');
+  let s; try { s = await api('/api/packs/payouts'); } catch (e) { $('poText').textContent = e.message; return; }
+  const btn = $('poBtn'), sel = $('poCountry');
+  btn.hidden = false;
+  if (s.ready) { $('poText').textContent = 'Payouts are set up. Your share of every sale goes to your bank account automatically.'; btn.textContent = 'Open payout dashboard'; }
+  else if (s.account) { $('poText').textContent = back === 'done' ? 'Almost there. Stripe still needs a few details before we can pay you.' : 'Finish setting up payouts with Stripe to receive your money. Sales made before that are kept for you.'; btn.textContent = 'Continue setup'; }
+  else {
+    $('poText').textContent = 'We pay you through Stripe, straight to your bank account. Set it up once; it takes about 5 minutes. You can already sell before that: we keep your share until you are set up.';
+    sel.hidden = false; sel.innerHTML = '<option value="">Country…</option>' + Object.entries(COUNTRIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+    try { const g = (navigator.language || '').split('-')[1]; if (COUNTRIES[g]) sel.value = g; } catch {}
+  }
+  btn.onclick = async () => {
+    if (!sel.hidden && !sel.value) { $('poText').textContent = 'Choose your country first.'; return; }
+    btn.disabled = true;
+    try { location.href = (await api('/api/packs/payouts', { country: sel.value })).url; } catch (e) { $('poText').textContent = e.message; btn.disabled = false; }
+  };
+}
+
+async function earnings() {
+  const { data } = await sb.from('pack_purchases').select('seller_cents,transfer_status').eq('seller', uid);
+  const rows = data || [], sum = (f) => rows.filter(f).reduce((s, r) => s + r.seller_cents, 0);
+  $('sSales').textContent = rows.length; $('sPaid').textContent = eur(sum((r) => r.transfer_status === 'paid')); $('sPend').textContent = eur(sum((r) => r.transfer_status === 'pending'));
+}
+
+// ===== Eigen packs =====
+let mine = [], cur = null, files = [];
+async function loadMine() {
+  const { data } = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('seller', uid).order('created_at', { ascending: false });
+  mine = data || [];
+  $('mine').innerHTML = mine.length ? mine.map((p) => {
+    const pv = (p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position)[0];
+    return `<div class="prow"><img alt="" ${pv ? `src="${prev(pv.preview_path)}"` : ''}><div class="t"><b>${esc(p.name)}</b><span class="mute" style="font-size:14px">${eur(p.price_cents)} · ${p.sales} ${p.sales === 1 ? 'sale' : 'sales'}</span></div><span class="st ${p.status}">${STATUS[p.status]}</span><button class="btn ghost plain" type="button" data-id="${p.id}">Open</button></div>`;
+  }).join('') : '<p class="mute" style="margin:0">No packs yet. Click New pack to start.</p>';
+}
+$('mine').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) open(mine.find((p) => p.id === b.dataset.id)); };
+$('newBtn').onclick = async () => {
+  const { data, error } = await sb.from('packs').insert({ seller: uid, name: 'New pack' }).select().single();
+  if (error) return alertMsg(error.message);
+  await loadMine(); open(data);
+};
+
+async function open(p) {
+  cur = p; $('ed').hidden = false;
+  $('edTitle').textContent = p.name; $('edStatus').textContent = STATUS[p.status]; $('edStatus').className = 'st ' + p.status;
+  $('pName').value = p.name === 'New pack' ? '' : p.name; $('pStyle').value = p.style; $('pPrice').value = p.price_cents / 100; $('pDesc').value = p.description;
+  const edit = ['draft', 'rejected', 'hidden'].includes(p.status);
+  for (const id of ['pName', 'pStyle', 'pPrice', 'pDesc', 'rights']) $(id).disabled = !edit;
+  $('drop').hidden = !edit; $('rightsRow').hidden = !edit; $('saveBtn').hidden = !edit; $('submitBtn').hidden = !edit;
+  $('hideBtn').hidden = !['live', 'review'].includes(p.status); $('delBtn').hidden = p.sales > 0 || p.status === 'live';
+  $('edNote').hidden = !(p.status === 'rejected' && p.review_note) && p.status !== 'review' && p.status !== 'live';
+  $('edNote').textContent = p.status === 'review' ? 'We are checking this pack. You will see it here when it is live.' : p.status === 'live' ? 'This pack is live in the shop. To change it, take it out of the shop first; then send it for review again.' : 'Our note: ' + (p.review_note || '');
+  $('edMsg').textContent = ''; $('upMsg').textContent = ''; showShare();
+  await loadFiles();
+  $('ed').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+const showShare = () => { const c = Math.round((+$('pPrice').value || 0) * 100); $('pShare').textContent = c >= 200 ? `You get about ${eur(share(c))} per sale (after VAT and our ${FEE}% fee).` : 'The lowest price is €2.'; };
+$('pPrice').oninput = showShare;
+
+async function loadFiles() {
+  const { data } = await sb.from('pack_files').select('*').eq('pack_id', cur.id).order('position').order('created_at');
+  files = data || []; drawFiles();
+}
+function drawFiles() {
+  const edit = ['draft', 'rejected', 'hidden'].includes(cur.status);
+  $('files').innerHTML = files.map((f) => `<div class="fi"><div class="im">${f.preview_path ? `<img src="${prev(f.preview_path)}" alt="" loading="lazy">` : `<span>${esc(f.name.split('.').pop().toUpperCase())}</span>`}</div><div class="nm" title="${esc(f.name)}">${esc(f.name)}</div>${edit ? `<button type="button" data-del="${f.id}" aria-label="Remove">×</button>` : ''}</div>`).join('');
+  $('upMsg').textContent = files.length + (files.length === 1 ? ' file' : ' files') + (files.length < MIN_FILES ? ` · add at least ${MIN_FILES - files.length} more` : '');
+}
+$('files').onclick = async (e) => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const f = files.find((x) => x.id === b.dataset.del);
+  await sb.from('pack_files').delete().eq('id', f.id);
+  await sb.storage.from('pack-files').remove([f.path]);
+  if (f.preview_path) await sb.storage.from('pack-previews').remove([f.preview_path]);
+  files = files.filter((x) => x !== f); drawFiles();
+};
+
+// Uploaden: bestand naar pack-files (privé), van afbeeldingen een kleine WebP naar pack-previews (openbaar).
+const drop = $('drop'), pick = $('pick');
+drop.onclick = () => pick.click(); drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') pick.click(); };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('on'); }; drop.ondragleave = () => drop.classList.remove('on');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('on'); add([...e.dataTransfer.files]); };
+pick.onchange = () => { add([...pick.files]); pick.value = ''; };
+async function add(list) {
+  let done = 0, skipped = [];
+  for (const file of list) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!EXT.includes(ext) || file.size > MAX_MB * 1048576) { skipped.push(file.name); continue; }
+    if (files.length >= MAX_FILES) { skipped.push(file.name); continue; }
+    $('upMsg').textContent = `Uploading ${++done} of ${list.length}…`;
+    const id = crypto.randomUUID(), safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80), path = `${uid}/${cur.id}/${id}-${safe}`;
+    const up = await sb.storage.from('pack-files').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+    if (up.error) { skipped.push(file.name); continue; }
+    let preview_path = null;
+    if (IMG.includes(ext)) {
+      const blob = await thumb(file).catch(() => null);
+      if (blob && !(await sb.storage.from('pack-previews').upload(`${uid}/${cur.id}/${id}.webp`, blob, { contentType: 'image/webp' })).error) preview_path = `${uid}/${cur.id}/${id}.webp`;
+    }
+    const { data, error } = await sb.from('pack_files').insert({ pack_id: cur.id, seller: uid, name: file.name.slice(0, 120), path, preview_path, size: file.size, position: files.length }).select().single();
+    if (error) { skipped.push(file.name); await sb.storage.from('pack-files').remove([path]); continue; }
+    files.push(data); drawFiles();
+  }
+  drawFiles();
+  if (skipped.length) $('upMsg').textContent += ` · not added: ${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''} (wrong type, too big or too many)`;
+}
+// Voorbeeld: max 360 px, zodat het in de winkel scherp genoeg is maar het echte bestand niet vervangt.
+async function thumb(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const w0 = img.naturalWidth || 360, h0 = img.naturalHeight || 360, k = Math.min(1, 360 / Math.max(w0, h0));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w0 * k)), height: Math.max(1, Math.round(h0 * k)) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob(res, 'image/webp', 0.82));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function save() {
+  const name = $('pName').value.trim(), price = Math.round((+$('pPrice').value || 0) * 100);
+  if (name.length < 2) throw new Error('Give the pack a name.');
+  if (price < 200 || price > 9900) throw new Error('Choose a price from €2 to €99.');
+  const { data, error } = await sb.from('packs').update({ name, style: $('pStyle').value, price_cents: price, description: $('pDesc').value.trim() }).eq('id', cur.id).select().single();
+  if (error) throw new Error(error.message);
+  cur = data; $('edTitle').textContent = cur.name; loadMine();
+}
+const run = (fn) => async () => { $('edMsg').textContent = ''; try { await fn(); } catch (e) { $('edMsg').textContent = e.message; } };
+$('saveBtn').onclick = run(async () => { await save(); $('edMsg').textContent = 'Saved.'; });
+$('submitBtn').onclick = run(async () => {
+  if (!$('rights').checked) throw new Error('Please confirm that you may sell these files.');
+  await save();
+  const { data, error } = await sb.rpc('submit_pack', { p_pack: cur.id });
+  if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Could not send it.');
+  await loadMine(); open(mine.find((p) => p.id === cur.id));
+  $('edMsg').textContent = 'Sent. We usually check packs within two working days.';
+});
+$('hideBtn').onclick = run(async () => { await sb.rpc('unpublish_pack', { p_pack: cur.id }); await loadMine(); open(mine.find((p) => p.id === cur.id)); });
+$('delBtn').onclick = run(async () => {
+  if (!confirm('Delete this pack and all its files?')) return;
+  await sb.storage.from('pack-files').remove(files.map((f) => f.path));
+  const pv = files.map((f) => f.preview_path).filter(Boolean); if (pv.length) await sb.storage.from('pack-previews').remove(pv);
+  const { error } = await sb.from('packs').delete().eq('id', cur.id);
+  if (error) throw new Error(error.message);
+  $('ed').hidden = true; cur = null; loadMine();
+});
+$('dlBtn').onclick = run(async () => { await downloadPack(cur.id, (t) => ($('edMsg').textContent = t)); });
+const alertMsg = (m) => { $('upMsg').textContent = m; };
+
+// ===== Keuren (alleen Niek) =====
+async function loadReview() {
+  const { data } = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('status', 'review').order('submitted_at');
+  const list = data || [];
+  $('rq').innerHTML = list.length ? list.map((p) => `<div class="card" data-p="${p.id}"><b>${esc(p.name)}</b> <span class="mute" style="font-size:14px">by ${esc(p.seller_name)} · ${esc(p.style)} · ${eur(p.price_cents)} · ${p.file_count} files</span>
+<p class="mute" style="font-size:15px;margin:6px 0 0">${esc(p.description)}</p>
+<div class="pv">${(p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position).slice(0, 12).map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('')}</div>
+<input placeholder="Note to the maker (when sending back)" maxlength="500">
+<div class="acts"><button class="btn" type="button" data-a="ok">Approve</button><button class="btn ghost plain" type="button" data-a="no">Send back</button><button class="btn ghost plain" type="button" data-a="dl">Download all</button><span class="mute" style="font-size:14px"></span></div></div>`).join('') : '<p class="mute" style="margin:0">Nothing to check.</p>';
+}
+$('rq').onclick = async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const box = b.closest('[data-p]'), id = box.dataset.p, msg = box.querySelector('.acts span');
+  if (b.dataset.a === 'dl') return downloadPack(id, (t) => (msg.textContent = t)).catch((x) => (msg.textContent = x.message));
+  const note = box.querySelector('input').value.trim();
+  if (b.dataset.a === 'no' && !note) { msg.textContent = 'Write a short note for the maker first.'; return; }
+  const { data } = await sb.rpc('review_pack', { p_pack: id, p_ok: b.dataset.a === 'ok', p_note: note || null });
+  msg.textContent = data?.ok ? 'Done.' : 'Could not save.';
+  if (data?.ok) setTimeout(() => { loadReview(); loadMine(); }, 600);
+};
+</script>
+</body>
+</html>
