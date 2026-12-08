@@ -25,8 +25,9 @@
 .free{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:26px}
 .fcard{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:background .15s}
 .fcard:hover{background:#fff}
-.fcard .strip{display:flex;align-items:flex-end;justify-content:space-around;gap:4px;height:120px;background:var(--card2);border-radius:12px;padding:12px 10px 10px}
-.fcard .strip img{height:100%;width:auto;max-width:19%;object-fit:contain;object-position:bottom}
+.fcard .strip{display:flex;flex-direction:column;gap:10px;background:var(--card2);border-radius:12px;padding:14px 12px}
+.fcard .row{display:flex;justify-content:space-evenly;align-items:flex-end;height:92px;gap:8px}
+.fcard .row img{height:100%;width:auto;max-width:32%;object-fit:contain;object-position:bottom;transition:opacity .35s}
 .fp{margin-top:18px;padding:22px}
 .fp .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .fp .lab{font-size:14px;color:var(--mute);margin:16px 0 8px}
@@ -38,30 +39,46 @@
 .fp .styles .pill{background:var(--card2)}
 .fp .styles .pill[aria-pressed=true]{background:var(--ink)}
 .fp .view{margin-top:16px;background:var(--card2);border-radius:14px;height:clamp(260px,42vw,460px);display:flex;align-items:center;justify-content:center;padding:20px}
-.fp .view img{max-height:100%;max-width:100%;object-fit:contain}
+.fp .view{position:relative;touch-action:none;cursor:ew-resize;user-select:none}
+.fp .cmp{position:relative}
+.fp .cmp img,.fp .cmp svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom}
+.fp .res{position:absolute;inset:0}
+.fp .handle{position:absolute;top:-10px;bottom:-10px;width:2px;margin-left:-1px;background:var(--ink);outline:0}
+.fp .handle::after{content:"‹ ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 9px;font-size:14px;letter-spacing:2px;white-space:nowrap}
+.fp .handle:focus-visible::after{box-shadow:0 0 0 3px var(--g3)}
+.fp .vt{position:absolute;top:12px;font-size:13px;color:var(--mute);background:var(--card);border-radius:7px;padding:1px 8px;pointer-events:none}
+.fp .detail{display:inline-flex;align-items:center;gap:10px;background:var(--card2);border-radius:9px;padding:5px 12px;font-size:14px;margin-top:14px}
+.fp .detail input{width:160px;accent-color:var(--g1)}
+.fp .detail output{min-width:40px;text-align:right;color:var(--g1);font-weight:600;font-variant-numeric:tabular-nums}
+.fp .dl{display:flex;gap:8px;flex-wrap:wrap}
 .fp .acts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
 @media(max-width:860px){.free{grid-template-columns:1fr}}
 </style>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
 <body>
-<header class="pagehead compact wrap" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px">
-  <div><h1 class="h1">Drawing <span class="g">packs.</span></h1><p class="lead" style="margin-top:12px">Ready-made sets of figures, trees and objects, drawn by other makers. Or sell your own.</p></div>
-  <a class="btn" href="#sell">Sell your pack</a>
-</header>
 <main>
-<section class="band" id="free" style="padding-bottom:10px"><div class="wrap">
-  <h2 class="h2">Free <span class="g">packs.</span></h2>
-  <p class="lead">Three starter packs with five figures each. Open a pack, pick a figure and a style, and export it as a transparent PNG. Free to use in your projects.</p>
+<section class="pagehead compact" id="free" style="padding-bottom:clamp(36px,5vw,70px)"><div class="wrap">
+  <h1 class="h1">Free <span class="g">packs.</span></h1>
+  <p class="lead" style="margin-top:12px">Three starter packs with five figures each. Open a pack, pick a figure and a style, compare it with the photo and export it. Free to use in your projects.</p>
   <div class="free" id="freePacks"></div>
   <div class="card fp" id="fp" hidden>
     <div class="top"><h3 id="fpName"></h3><button class="btn ghost plain" type="button" id="fpClose">Close</button></div>
     <p class="lab">1. Pick a figure</p><div class="figs" id="fpFigs"></div>
     <p class="lab">2. Pick a style</p><div class="styles" id="fpStyles"></div>
-    <div class="view"><img id="fpImg" alt=""></div>
-    <div class="acts"><span class="mute" id="fpInfo" style="font-size:14px"></span><a class="btn" id="fpGet" download>Export PNG</a></div>
+    <label class="detail" id="fpDetail" hidden title="Like the vector tool: 100% keeps every line, lower leaves out short pieces, 0% keeps only the outline"><span>Detail</span><input type="range" id="minlen" min="0" max="100" value="50" aria-label="Detail" autocomplete="off"><output id="minlenOut">50%</output></label>
+    <div class="view" id="fpView"><span class="vt" style="left:12px">Photo</span><span class="vt" style="right:12px" id="fpStyleTag"></span>
+      <div class="cmp" id="cmp"><img id="fpPhoto" alt=""><div class="res" id="fpRes"><img id="fpImg" alt=""><svg id="fpSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" style="display:none"></svg></div>
+      <div class="handle" id="handle" tabindex="0" role="slider" aria-label="Compare photo and style" aria-valuemin="0" aria-valuemax="100"></div></div></div>
+    <div class="acts"><span class="mute" id="fpInfo" style="font-size:14px"></span><span class="mute" id="fpStats" style="font-size:14px"></span>
+      <a class="btn" id="fpGet" download>Export PNG</a>
+      <div class="dl" id="fpVecOut" hidden><button class="btn" type="button" id="dDxf">Export DXF</button><button class="btn ghost plain" type="button" id="dSvg">SVG</button><button class="btn ghost plain" type="button" id="dPng">PNG</button></div></div>
   </div>
 </div></section>
+<header id="shop" class="pagehead compact wrap" style="padding-top:clamp(20px,3vw,40px);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px">
+  <div><h2 class="h1">Drawing <span class="g">packs.</span></h2><p class="lead" style="margin-top:12px">Ready-made sets of figures, trees and objects, drawn by other makers. Or sell your own.</p></div>
+  <a class="btn" href="#sell">Sell your pack</a>
+</header>
 <section class="band" style="padding-top:10px"><div class="wrap">
   <p class="mute" style="font-size:14px">Example packs, to show how the shop will look. The shop opens soon.</p>
   <div class="packs" id="packs"></div>
@@ -89,34 +106,6 @@
   document.getElementById('sellForm').onsubmit = (e) => { e.preventDefault(); document.getElementById('sellMsg').textContent = 'Selling packs opens soon. Your pack details are not sent anywhere yet.'; };
 }
 </script>
-<script>
-{
-  // Gratis packs: per pack 5 figuren, elk in 5 stijlen (bestanden in /packs/free/<pack>-<n>-<stijl>.png, kleine versie .webp).
-  const FREE = [
-    ['campus', 'Campus & study life', ['Student with laptop on a bench', 'Student on a bike', 'Student carrying a model', 'Two students talking', 'Student reading on steps']],
-    ['plaza', 'Urban plaza', ['Café table for two', 'Market stall', 'Kids playing football', 'Woman with groceries', 'Man walking his dog']],
-    ['groen', 'Green & water', ['Picnic for two', 'Jogger', 'Rowing boat', 'Sitting on a jetty', 'Tree and shrub']],
-  ];
-  const ST = [['vector', 'Vector'], ['gouache', 'Gouache'], ['retro', 'Retro'], ['editorial', 'Editorial'], ['aquarel', 'Watercolour']];
-  const src = (k, n, s, big) => `/packs/free/${k}-${n}-${s}.${big ? 'png' : 'webp'}`;
-  const $ = (id) => document.getElementById(id), fp = $('fp');
-  let cur = null, fig = 1, sty = 'gouache';
-  $('freePacks').innerHTML = FREE.map(([k, n], i) => `<button class="card fcard" type="button" data-i="${i}"><div class="strip">${[1, 2, 3, 4, 5].map((j) => `<img src="${src(k, j, 'gouache')}" alt="" loading="lazy">`).join('')}</div><span class="tag" style="align-self:flex-start;margin-top:8px">Free · 5 figures · 5 styles</span><h3>${n}</h3></button>`).join('');
-  const draw = () => {
-    const [k, n, names] = FREE[cur];
-    $('fpName').textContent = n;
-    $('fpFigs').innerHTML = names.map((t, j) => `<button class="fig" type="button" data-n="${j + 1}" aria-pressed="${fig === j + 1}" title="${t}" aria-label="${t}"><img src="${src(k, j + 1, sty)}" alt=""></button>`).join('');
-    $('fpStyles').innerHTML = ST.map(([s, l]) => `<button class="pill" type="button" data-s="${s}" aria-pressed="${sty === s}">${l}</button>`).join('');
-    $('fpImg').src = src(k, fig, sty, true); $('fpImg').alt = names[fig - 1];
-    $('fpInfo').textContent = names[fig - 1] + ' · ' + ST.find((x) => x[0] === sty)[1];
-    $('fpGet').href = src(k, fig, sty, true);
-    $('fpGet').download = `tracepaper-${k}-${fig}-${sty}.png`;
-  };
-  $('freePacks').onclick = (e) => { const b = e.target.closest('.fcard'); if (!b) return; cur = +b.dataset.i; fig = 1; fp.hidden = false; draw(); fp.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  $('fpFigs').onclick = (e) => { const b = e.target.closest('.fig'); if (b) { fig = +b.dataset.n; draw(); } };
-  $('fpStyles').onclick = (e) => { const b = e.target.closest('.pill'); if (b) { sty = b.dataset.s; draw(); } };
-  $('fpClose').onclick = () => { fp.hidden = true; };
-}
-</script>
+<script type="module" src="/packs-free.js?v=1"></script>
 </body>
 </html>
