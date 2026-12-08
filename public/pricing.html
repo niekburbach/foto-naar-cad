@@ -18,8 +18,9 @@
 .billing button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .billing .tag{font-size:13px;background:var(--or);color:#1d1d1b;border-radius:7px;padding:2px 7px}
 @media(max-width:560px){.billing{display:flex;flex-wrap:nowrap}.billing button{flex:1;flex-direction:column;justify-content:center;gap:4px;padding:9px 6px;font-size:15px}.billing .tag{font-size:11px;padding:2px 5px}}
-.plans.payg .plist{grid-column:span 2} /* keuze Niek: prijslijst in stappen van €5 naast de groene kaart */
-@media(max-width:520px){.plans.payg .plist{grid-column:auto}}
+.plans.payg{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr)} /* keuze Niek 8 dec: bedragkeuze als derde kolom naast Free en Top up */
+@media(max-width:1100px){.plans.payg{grid-template-columns:repeat(2,minmax(0,1fr))}.plans.payg .plist{grid-column:span 2}}
+@media(max-width:520px){.plans.payg{grid-template-columns:1fr}.plans.payg .plist{grid-column:auto}}
 .plist{display:flex;flex-direction:column;gap:2px;padding:24px 22px;border-radius:28px;background:var(--g1);color:#f5ecd2;border-color:var(--g1)} /* keuze Niek: groen zoals de Top up-kaart */
 .plist .mute{color:#d9e2c4}
 .plist-h{font-size:20px;font-weight:500;letter-spacing:-.02em;margin:0 0 8px 12px}
@@ -36,6 +37,8 @@
 .pcust input{width:84px;font:inherit;color:var(--ink);background:#f5ecd2;border:0;border-radius:8px;padding:6px 8px}
 .pcust input:focus{outline:2px solid #f5ecd2;outline-offset:2px}
 @media(max-width:560px){.prow{grid-template-columns:20px 52px 1fr auto;gap:10px}.prow .pper{display:none}.pcust .pper{display:block;grid-column:4}}
+.plist{container-type:inline-size}
+@container (max-width:460px){.prow{grid-template-columns:20px 52px 1fr auto;gap:10px}.prow .pper{display:none}.pcust .pper{display:block;grid-column:4}} /* smalle kolom: prijs per token staat al op de Top up-kaart */
 .plans{margin-top:22px}
 .note{background:var(--card);border-radius:12px;padding:10px 14px;display:block;width:max-content;max-width:100%;margin:18px auto 0;font-size:15px;text-align:center}
 .billing{width:max-content;max-width:100%;margin:0 auto;display:flex} /* keuze Niek: schakelaar en melding gecentreerd */
