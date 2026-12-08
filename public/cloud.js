@@ -61,11 +61,12 @@ function applyProfile() {
 function live() {
   let t = 0; const changed = () => { clearTimeout(t); t = setTimeout(() => emit('cloud:change'), 400); };
   const ch = sb.channel('lib-' + uid);
-  // shortcut: elke verwijdering (van iedereen) laat open tabbladen opnieuw ophalen; bij veel gebruikers een eigen broadcast-kanaal per account gebruiken.
-  // Realtime kan verwijderingen niet filteren: die dus ongefilterd (alleen een id, geen inhoud) en dan zelf opnieuw ophalen.
+  // Realtime filtert verwijderingen niet (ze komen van iedereen, alleen met de sleutel): alleen reageren op ids van dit account.
+  const mine = new Set(), add = (rows) => rows?.forEach((r) => mine.add(r.id));
+  for (const table of ['items', 'objects', 'folders']) sb.from(table).select('id').then(({ data }) => add(data)); // RLS: alleen eigen rijen
   for (const table of ['items', 'objects', 'folders', 'folder_items']) {
-    for (const event of ['INSERT', 'UPDATE']) ch.on('postgres_changes', { event, schema: 'public', table, filter: 'user_id=eq.' + uid }, changed);
-    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, changed);
+    for (const event of ['INSERT', 'UPDATE']) ch.on('postgres_changes', { event, schema: 'public', table, filter: 'user_id=eq.' + uid }, (p) => { add([p.new]); changed(); });
+    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, (p) => { if (mine.has(p.old?.id ?? p.old?.folder_id)) changed(); });
   }
   ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + uid }, (p) => { profileRow = p.new; applyProfile(); });
   ch.subscribe();
