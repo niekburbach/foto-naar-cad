@@ -142,7 +142,7 @@ $('freePacks').onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && 
 // vector als tekening (de AI-lijntekening, mode 'omtrek'). Vaste id per plaatje, dus nog eens opslaan maakt geen dubbele.
 // Daarna komen ze ook in een map met de naam van het pack. Niet ingelogd: de bestaande pop-up (tokens.js gate).
 async function savePack(i, b) {
-  if (b.disabled) return;
+  if (b.disabled || b.classList.contains('saved')) return;
   const { gate } = await import('/tokens.js');
   if (!(await gate())) return;
   const [k, n, names] = FREE[i], dc = window.libCode(), gc = 'g' + dc.slice(0, 47);
@@ -169,7 +169,20 @@ async function savePack(i, b) {
     f.items = [...new Set([...f.items, ...jobs.map(ref)])];
     await window.libFetch(u, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folders }) });
   } catch { /* niet erg: de plaatjes staan er wel */ }
-  b.textContent = err ? 'Could not save. Try again' : 'Saved to gallery ✓';
-  if (err) console.warn(err);
-  setTimeout(() => { b.disabled = false; b.textContent = 'Save to gallery'; }, err ? 0 : 5000);
+  b.disabled = false;
+  if (err) { console.warn(err); b.textContent = 'Could not save. Try again'; } else markSaved(b);
 }
+// Opgeslagen pack (keuze Niek): zwarte knop met vinkje en "Saved", ook na herladen. Staan alle 25 plaatjes al in het account?
+const markSaved = (b) => { b.classList.add('saved'); b.innerHTML = '<span aria-hidden="true">✓</span> Saved'; };
+(async () => {
+  const m = await window.cloudMod; await m?.ready; if (!m?.user()) return;
+  const dc = window.libCode(), have = new Set();
+  for (const code of [dc, 'g' + dc.slice(0, 47)]) {
+    const r = await window.libFetch('/api/lib?' + new URLSearchParams({ code })).catch(() => null);
+    if (r?.ok) for (const it of (await r.json()).items || []) have.add(it.sid);
+  }
+  document.querySelectorAll('.fcard').forEach((c) => {
+    const k = c.dataset.k, all = [1, 2, 3, 4, 5].every((j) => ST.every(([s]) => have.has(`pack-${k}-${j}-${s}`)));
+    if (all) markSaved(c.querySelector('.fsave'));
+  });
+})().catch(() => {});

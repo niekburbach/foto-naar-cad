@@ -31,6 +31,7 @@
 .fcard:hover .fsave{background:var(--card)}
 .fcard .fsave:hover{background:#fff}
 .fsave[disabled]{cursor:default}
+.fcard .fsave.saved,.fcard:hover .fsave.saved{background:var(--ink);color:var(--bg);cursor:default}
 .fcard .strip{display:flex;flex-direction:column;gap:10px;background:var(--card2);border-radius:12px;padding:14px 12px}
 .fcard .row{display:flex;justify-content:space-evenly;align-items:flex-end;height:92px;gap:8px}
 .fcard .row img{height:100%;width:auto;max-width:32%;object-fit:contain;object-position:bottom;transition:opacity .35s}
@@ -113,7 +114,7 @@
 </div></dialog>
 </main>
 <script src="/site.js"></script>
-<script type="module" src="/packs-free.js?v=3"></script>
+<script type="module" src="/packs-free.js?v=4"></script>
 <script type="module">
 import { supabase as sb, SUPABASE_URL } from '/auth-client.js';
 import { openLogin } from '/login.js';
