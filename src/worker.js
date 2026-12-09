@@ -31,10 +31,6 @@ const build = (keep) => {
   };
 };
 const PROMPTS = build(KEEP), PROMPTS3D = build(KEEP3D);
-// Stijlvoorbeeld voor elke vectortekening (Seedream): @image 1 = foto, @image 2 = dit vel. Alleen de stijl overnemen, nooit de figuren.
-const VECTOR_REF = '/stijl/vector-ref.png';
-const REF_START = 'Two images are given. @image 1 is the photo to redraw; wherever this prompt says "this image" or "the image" it means @image 1. The output is an exact tracing of @image 1: the same canvas, the same framing and crop, and the subject at exactly the same position, size, scale and outline as in @image 1, so the drawing lies precisely on top of the photo when overlaid; do not move, zoom, recentre, resize or re-pose anything. @image 2 only defines the drawing style, never the layout. @image 2 is the STYLE REFERENCE sheet and is the most important guide for how the drawing must look: copy its drawing style exactly and seriously: the same line art technique, the same black outer silhouette line, the same thin interior detail lines, the same high level of detail (clothing folds, seams, buttons, hair strands and curls, fingers, faces), the same eyes drawn as outlines only, and the same solid white fill. Draw only the subject and content of @image 1, in the style of @image 2; never copy, add or include any figure, person, animal or object from @image 2. ';
-const REF_END = 'Final check: the result must look like it belongs on the style reference sheet @image 2 (same line style, line weights, detail and white fill), while showing only the subject of @image 1 in its exact pose and shape, at exactly the same position and size as in @image 1 so it overlays the photo perfectly.';
 
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
@@ -153,17 +149,14 @@ async function convert(request, env) {
   // Tokens: tekening 1, weergave van het 3D-model 1 (de eerste na een nieuw 3D-model is gratis).
   const paid = await charge(request, env, from3d ? 'view' : 'drawing', { freeView: from3d });
   try {
-    return await convertPaid(request, form, file, mode, ratio, from3d, env);
+    return await convertPaid(form, file, mode, ratio, from3d, env);
   } catch (e) { await refund(env, paid); throw e; }
 }
-async function convertPaid(request, form, file, mode, ratio, from3d, env) {
+async function convertPaid(form, file, mode, ratio, from3d, env) {
   const auth = { Authorization: `Bearer ${env.WAVESPEED_API_KEY}` };
 
   // 1. Afbeelding uploaden naar WaveSpeed (blijft daar 7 dagen staan).
   const images = [await upload(file, auth)];
-  // Vast stijlvoorbeeld (Niek, 9 dec): 3x3 vel met overgetrokken figuren, gaat als @image 2 mee naar Seedream.
-  // Ontbreekt het, dan gewoon zonder voorbeeld verder.
-  const ref = await refUrl(VECTOR_REF, request, env, auth).catch(() => '');
   // Eén AI-opdracht per tekening: de foto gaat direct naar de tekenaar (geen aparte uitsnijstap vooraf).
   // Alleen een 3D-weergave heeft al een doorzichtige achtergrond.
   const cut = from3d;
@@ -174,14 +167,12 @@ async function convertPaid(request, form, file, mode, ratio, from3d, env) {
     : fov <= 12 ? 'Keep the flat telephoto perspective of the image: lines are almost parallel, very little convergence. ' : '';
   const bg3d = cut ? 'The input image has a transparent background: every transparent area, including the gaps between arms, legs and body, is background and not part of the subject. ' : '';
   const text = bg3d + lens + (from3d ? PROMPTS3D : PROMPTS)[mode];
-  const textRef = REF_START + text + ' ' + REF_END;
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.
   let last = 'onbekende fout', tried = [];
   for (const key of CHAIN[mode]) {
     try {
-      const withRef = ref && key === 'seedream'; // Muse (reserve) krijgt alleen de foto
-      const out = await run(MODELS[key], withRef ? textRef : text, withRef ? [...images, ref] : images, auth, { ratio, cutout: mode.startsWith('omtrek') });
+      const out = await run(MODELS[key], text, images, auth, { ratio, cutout: mode.startsWith('omtrek') });
       const img = await fetch(out);
       if (!img.ok) throw new Error('result could not be fetched');
       return new Response(img.body, {
