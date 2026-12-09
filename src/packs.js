@@ -153,7 +153,7 @@ async function payouts(request, env, url) {
   if (!sel?.stripe_account) {
     const country = String(b.country || '').toUpperCase();
     if (!COUNTRIES.includes(country)) throw err(400, 'Choose the country where you live or where your business is.');
-    // Stripe wil dat zij de verliezen dragen (losses_collector stripe). Welke combinatie met het dashboard mag, verschilt per platform: probeer van licht naar zwaar.
+    // Recipient-accounts (separate charges & transfers) vereisen fees+losses bij het platform; vereist Marketplace + platform-verliesrisico in Stripe Platform profile.
     const base = {
       ...(u.email && { contact_email: u.email }),
       identity: { country: country.toLowerCase() },
@@ -161,16 +161,16 @@ async function payouts(request, env, url) {
       metadata: { user_id: u.id },
       include: ['configuration.recipient'],
     };
-    const tries = [['express', 'application', 'stripe'], ['express', 'stripe', 'stripe'], ['full', 'stripe', 'stripe']];
-    let a, last;
+    const tries = [['express', 'application', 'application'], ['express', 'application', 'stripe']];
+    let a, first;
     for (const [dashboard, fees, losses] of tries) {
       try {
         a = await stripe2(env, 'accounts', { ...base, dashboard, defaults: { responsibilities: { fees_collector: fees, losses_collector: losses } } },
           { 'Idempotency-Key': `seller-v2-${dashboard}-${fees}-${losses}-${u.id}-${country}` });
         break;
-      } catch (e) { last = e; }
+      } catch (e) { first ??= e; }
     }
-    if (!a) throw last;
+    if (!a) throw first;
     await db(env, '/rest/v1/sellers', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ user_id: u.id, stripe_account: a.id, country, payouts_ready: false }) });
     sel = { user_id: u.id, stripe_account: a.id, payouts_ready: false };
   }
