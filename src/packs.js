@@ -3,7 +3,7 @@
 // platformaccount; daarna gaat het deel van de maker met een aparte Stripe Connect-overboeking (transfer) naar diens eigen
 // Stripe-account (Express). Heeft de maker nog geen uitbetaalaccount, dan blijft de overboeking 'pending' en gaat ze alsnog
 // zodra het account klaar is (bij terugkomst van de Stripe-onboarding en elke nacht via de cron).
-// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. Betaalkosten betaalt het platform; de uitbetaalkosten (Connect) betaalt de maker, zie payoutFee.
+// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. De maker betaalt zijn deel van de Stripe-betaalkosten (makerPayFees) en de uitbetaalkosten (payoutFee).
 import { getUser } from './auth.js';
 import { stripe, session } from './pay.js';
 
@@ -105,15 +105,25 @@ async function pendingFor(env, uid) {
   const all = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0&seller=eq.${uid}&select=*&order=created_at&limit=1000`);
   return { all, cleared: all.filter((r) => new Date(r.created_at).getTime() < cut) };
 }
+// Stripe-betaalkosten van een verkoop: de maker draagt zijn deel, (100 - FEE_PCT)% (Niek 9 dec 2026).
+async function makerPayFees(env, recs) {
+  let n = 0;
+  for (const r of recs) {
+    if (!r.charge_id) continue;
+    const ch = await stripe(env, `charges/${r.charge_id}?expand[]=balance_transaction`);
+    n += Math.round(((ch.balance_transaction?.fee || 0) * (100 - FEE_PCT)) / 100);
+  }
+  return n;
+}
 async function payoutSeller(env, uid, recs) {
   const sel = await getSeller(env, uid);
   if (!sel?.stripe_account || !(await ready(env, sel))) throw err(409, 'Set up payouts first.');
-  const total = recs.reduce((n, r) => n + r.seller_cents, 0), amount = total - payoutFee(total);
+  const total = recs.reduce((n, r) => n + r.seller_cents, 0), payFee = await makerPayFees(env, recs), amount = total - payFee - payoutFee(total - payFee);
   if (amount < PAYOUT_MIN) throw err(409, 'Not enough to pay out yet. After the payout fee at least €1 must be left.');
   const ids = recs.map((r) => r.id).sort();
   const t = await stripe(env, 'transfers', {
     amount, currency: 'eur', destination: sel.stripe_account, transfer_group: 'payout:' + uid,
-    'metadata[purchases]': String(ids.length), 'metadata[gross_cents]': String(total), 'metadata[fee_cents]': String(total - amount),
+    'metadata[purchases]': String(ids.length), 'metadata[gross_cents]': String(total), 'metadata[fee_cents]': String(total - amount), 'metadata[pay_fee_cents]': String(payFee),
   }, { 'Idempotency-Key': 'pack-payout-' + uid + '-' + ids[0] + '-' + ids.length });
   await db(env, `/rest/v1/pack_purchases?id=in.(${ids.join(',')})`, { method: 'PATCH', body: JSON.stringify({ transfer_id: t.id, transfer_status: 'paid' }) });
   return { amount, fee: total - amount };
@@ -202,8 +212,8 @@ async function payoutStatus(request, env) {
   if (!sel?.stripe_account) return json({ account: false, ready: false });
   const ok = await ready(env, sel);
   const { all, cleared } = await pendingFor(env, u.id), sum = (l) => l.reduce((n, r) => n + r.seller_cents, 0);
-  const c = sum(cleared);
-  return json({ account: true, ready: ok, country: sel.country, pending_cents: sum(all), cleared_cents: c, fee_cents: c ? payoutFee(c) : 0, min_cents: PAYOUT_MIN, clear_days: CLEAR_DAYS });
+  const c = sum(cleared), pf = c ? await makerPayFees(env, cleared) : 0;
+  return json({ account: true, ready: ok, country: sel.country, pending_cents: sum(all), cleared_cents: c, fee_cents: c ? pf + payoutFee(c - pf) : 0, min_cents: PAYOUT_MIN, clear_days: CLEAR_DAYS });
 }
 
 // ===== Pack vullen: alleen items uit de eigen Gallery (Niek, 8 dec). Illustraties 5-25 per pack, 3D-modellen 1-5; niet gemengd.
