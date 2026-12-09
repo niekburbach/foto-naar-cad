@@ -13,7 +13,21 @@ const refOf = (i) => (i.kind === 'illustration' ? 'g:' : 'd:') + (i.legacy_sid |
 export function makeCore(sb, uid, store = null) {
   const files = () => sb.storage.from('user-files');
   const remove = async (paths) => { paths = paths.filter(Boolean); if (paths.length) ok(await files().remove(paths)); };
-  const upload = async (path, blob) => ok(await files().upload(path, blob, { upsert: true, contentType: blob.type || 'application/octet-stream', cacheControl: '31536000' }));
+  const up = async (path, blob) => ok(await files().upload(path, blob, { upsert: true, contentType: blob.type || 'application/octet-stream', cacheControl: '31536000' }));
+  // Soms komt 1 upload niet aan (Firefox: 'NetworkError', het verzoek bereikt Supabase niet; vermoedelijk de firewall
+  // voor Supabase die op de inhoud reageert). Dan na een korte pauze opnieuw, met een opnieuw gecodeerde afbeelding (andere bytes).
+  const reencode = async (blob) => {
+    if (!/^image\//.test(blob.type) || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') return blob;
+    const bmp = await createImageBitmap(blob), c = new OffscreenCanvas(bmp.width, bmp.height);
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    return c.convertToBlob({ type: blob.type, quality: 0.8 });
+  };
+  const upload = async (path, blob) => {
+    try { return await up(path, blob); } catch (e) {
+      await new Promise((r) => setTimeout(r, 800));
+      return up(path, await reencode(blob).catch(() => blob));
+    }
+  };
   // Nieuwe bestanden krijgen een uniek stukje in de naam: een pad verandert nooit van inhoud, dus sw.js mag het blijvend bewaren.
   const uniq = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
