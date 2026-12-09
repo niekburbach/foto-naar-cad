@@ -180,12 +180,13 @@ async function payouts(request, env, url) {
   if (!sel?.stripe_account) {
     const country = String(b.country || '').toUpperCase();
     if (!COUNTRIES.includes(country)) throw err(400, 'Choose the country where you live or where your business is.');
+    if (b.agree !== true) throw err(400, 'Please agree to the seller terms first.');
     // Recipient-accounts (separate charges & transfers) vereisen fees+losses bij het platform; vereist Marketplace + platform-verliesrisico in Stripe Platform profile.
     const base = {
       ...(u.email && { contact_email: u.email }),
       identity: { country: country.toLowerCase() },
       configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
-      metadata: { user_id: u.id },
+      metadata: { user_id: u.id, seller_terms: '2026-12-09' }, // akkoord met verkoopvoorwaarden (terms#packs) van die datum
       include: ['configuration.recipient'],
     };
     const tries = [['express', 'application', 'application'], ['express', 'application', 'stripe']];
