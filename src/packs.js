@@ -207,6 +207,58 @@ async function payouts(request, env, url) {
     refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' } } });
   return json({ url: link.url });
 }
+// ===== Automatische keuring (Niek 9 dec 2026): AI keurt goed, alleen twijfelgevallen gaan naar Niek =====
+// Workers AI (gemma-3, zelfde als /api/size). Elk voorbeeldplaatje + naam/omschrijving. Twijfel of fout = blijft in review.
+const REVIEW_MODEL = '@cf/google/gemma-3-12b-it';
+const REVIEW_IMG = 'You check an image that a seller wants to sell in a pack of drawings, illustrations or 3D models on a design website for architects and designers. '
+  + 'Answer ONLY with JSON: {"ok": true or false, "reason": "max 8 words"}. Set ok to false if the image shows ANY of: a brand logo, trademark or readable brand name; '
+  + 'a well-known copyrighted character or artwork (cartoon or game characters, famous paintings, film stills); nudity or sexual content; violence, weapons aimed at people, gore; '
+  + 'hate symbols; a clearly recognisable famous person; readable personal data (names, phone numbers, addresses, plates); text that is the main subject. '
+  + 'Ordinary people, plants, trees, furniture, vehicles without logos, buildings and scenes are fine. If you are not sure, set ok to false.';
+const REVIEW_TXT = 'You check the name and description of a pack of drawings sold on a design website. Answer ONLY with JSON: {"ok": true or false, "reason": "max 8 words"}. '
+  + 'Set ok to false if the text contains brand or trademark names, names of famous people or copyrighted characters, insults, sexual or hateful words, links, e-mail addresses, phone numbers, '
+  + 'or anything that is not a normal description of drawings. If you are not sure, set ok to false.';
+const aiJson = (out) => {
+  const t = String(out?.response ?? out?.choices?.[0]?.message?.content ?? ''), m = t.match(/\{[\s\S]*?\}/);
+  try { const j = JSON.parse(m[0]); return { ok: j.ok === true, reason: String(j.reason || '').slice(0, 80) }; } catch { return { ok: false, reason: 'unclear AI answer' }; }
+};
+async function aiImage(env, url) {
+  const r = await fetch(url);
+  if (!r.ok) return { ok: false, reason: 'preview missing' };
+  const buf = new Uint8Array(await r.arrayBuffer());
+  let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const type = (r.headers.get('content-type') || 'image/webp').split(';')[0];
+  return aiJson(await env.AI.run(REVIEW_MODEL, { max_tokens: 80, messages: [{ role: 'system', content: REVIEW_IMG },
+    { role: 'user', content: [{ type: 'text', text: 'Check this image.' }, { type: 'image_url', image_url: { url: `data:${type};base64,${btoa(s)}` } }] }] }));
+}
+async function aiText(env, p) {
+  return aiJson(await env.AI.run(REVIEW_MODEL, { max_tokens: 80, messages: [{ role: 'system', content: REVIEW_TXT },
+    { role: 'user', content: `Name: ${String(p.name || '').slice(0, 200)}\nDescription: ${String(p.description || '').slice(0, 1500)}` }] }));
+}
+async function autoReview(request, env) {
+  const u = await needUser(request, env);
+  const b = await request.json().catch(() => ({}));
+  if (!UUID.test(b.pack || '')) throw err(400, 'Unknown pack.');
+  const p = await getPack(env, b.pack);
+  if (!p || p.seller !== u.id) throw err(404, 'Pack not found.');
+  if (p.status !== 'review') return json({ status: p.status });
+  const files = await db(env, `/rest/v1/pack_files?pack_id=eq.${p.id}&select=preview_path&order=position`);
+  const urls = files.filter((f) => f.preview_path).map((f) => `${env.SUPABASE_URL}/storage/v1/object/public/pack-previews/${f.preview_path}`);
+  const res = [];
+  try {
+    res.push(await aiText(env, p));
+    for (let i = 0; i < urls.length; i += 5) res.push(...(await Promise.all(urls.slice(i, i + 5).map((x) => aiImage(env, x)))));
+  } catch (e) { console.log('autoreview', p.id, e.message); res.push({ ok: false, reason: 'AI check failed' }); }
+  const bad = res.filter((r) => !r.ok);
+  const at = `/rest/v1/packs?id=eq.${p.id}&status=eq.review`;
+  if (urls.length && !bad.length) {
+    await db(env, at, { method: 'PATCH', body: JSON.stringify({ status: 'live', review_note: null, published_at: new Date().toISOString() }) });
+    return json({ status: 'live' });
+  }
+  const note = 'AI: ' + [...new Set(bad.map((r) => r.reason || 'unsure'))].join('; ');
+  await db(env, at, { method: 'PATCH', body: JSON.stringify({ review_note: note.slice(0, 500) }) });
+  return json({ status: 'review' });
+}
 async function payoutStatus(request, env) {
   const u = await needUser(request, env);
   const sel = await getSeller(env, u.id);
@@ -271,5 +323,6 @@ export async function packs(request, env, url) {
   if (path === '/api/packs/payouts' && post) return payouts(request, env, url);
   if (path === '/api/packs/payouts') return payoutStatus(request, env);
   if (path === '/api/packs/payout' && post) return payoutNow(request, env);
+  if (path === '/api/packs/autoreview' && post) return autoReview(request, env);
   throw err(404, 'Unknown address.');
 }

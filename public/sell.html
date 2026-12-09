@@ -388,8 +388,10 @@ $('submitBtn').onclick = run(async () => {
   await save();
   const { data, error } = await sb.rpc('submit_pack', { p_pack: cur.id });
   if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Could not send it.');
+  $('edMsg').textContent = 'Checking your pack…';
+  let st = 'review'; try { st = (await api('/api/packs/autoreview', { pack: cur.id })).status; } catch {}
   await loadMine(); open(mine.find((p) => p.id === cur.id));
-  $('edMsg').textContent = 'Sent. We usually check packs within two working days.';
+  $('edMsg').textContent = st === 'live' ? 'Approved. Your pack is live in the shop.' : 'Sent. We take a closer look at this pack, usually within two working days.';
 });
 $('hideBtn').onclick = run(async () => { await sb.rpc('unpublish_pack', { p_pack: cur.id }); await loadMine(); open(mine.find((p) => p.id === cur.id)); });
 $('delBtn').onclick = run(async () => {
@@ -408,7 +410,7 @@ async function loadReview() {
   const { data } = await sb.from('packs').select('*, pack_files(preview_path, position)').eq('status', 'review').order('submitted_at');
   const list = data || [];
   $('rq').innerHTML = list.length ? list.map((p) => `<div class="card" data-p="${p.id}"><b>${esc(p.name)}</b> <span class="mute" style="font-size:14px">by ${esc(p.seller_name)} · ${esc(p.style)} · ${price(p)} · ${p.file_count} files</span>
-<p class="mute" style="font-size:15px;margin:6px 0 0">${esc(p.description)}</p>
+<p class="mute" style="font-size:15px;margin:6px 0 0">${esc(p.description)}</p>${p.review_note ? `<p style="font-size:14px;margin:6px 0 0;color:var(--or)">${esc(p.review_note)}</p>` : ''}
 <div class="pv">${(p.pack_files || []).filter((f) => f.preview_path).sort((a, b) => a.position - b.position).slice(0, 12).map((f) => `<img src="${prev(f.preview_path)}" alt="" loading="lazy">`).join('')}</div>
 <input placeholder="Note to the maker (when sending back)" maxlength="500">
 <div class="acts"><button class="btn" type="button" data-a="ok">Approve</button><button class="btn ghost plain" type="button" data-a="no">Send back</button><button class="btn ghost plain" type="button" data-a="dl">Download all</button><span class="mute" style="font-size:14px"></span></div></div>`).join('') : '<p class="mute" style="margin:0">Nothing to check.</p>';

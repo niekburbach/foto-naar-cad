@@ -22,6 +22,10 @@ not_found_handling = "404-page"
 SUPABASE_URL = "https://fvvanjqcpzpmbhopjohk.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3oGyyAin9k1gz88HF6cq5w_U3-lHCNx"
 
+# Workers AI: automatische keuring van packs
+[ai]
+binding = "AI"
+
 [[kv_namespaces]]
 binding = "LIB"
 id = "7c7cb5f52518471fba3c449d54893157"
