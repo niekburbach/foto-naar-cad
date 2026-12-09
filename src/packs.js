@@ -88,10 +88,23 @@ async function payout(env, rec) {
 
 // Kijkt bij Stripe of het account geld mag ontvangen, en onthoudt dat.
 async function ready(env, sel) {
-  const a = await stripe(env, 'accounts/' + sel.stripe_account);
-  const ok = a.capabilities?.transfers === 'active' && !!a.payouts_enabled;
+  const a = await stripe2(env, `accounts/${sel.stripe_account}?include=configuration.recipient`);
+  const c = a.configuration?.recipient?.capabilities?.stripe_balance || {};
+  const ok = c.stripe_transfers?.status === 'active' && (!c.payouts || c.payouts.status === 'active');
   if (ok !== sel.payouts_ready) await db(env, `/rest/v1/sellers?user_id=eq.${sel.user_id}`, { method: 'PATCH', body: JSON.stringify({ payouts_ready: ok, updated_at: new Date().toISOString() }) });
   return ok;
+}
+
+// Stripe Accounts v2 (JSON). v1 POST /v1/accounts is niet meer toegestaan voor nieuwe Connect-integraties.
+async function stripe2(env, path, body, extra = {}) {
+  const r = await fetch('https://api.stripe.com/v2/core/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Stripe-Version': '2026-11-18.endive', ...(body && { 'Content-Type': 'application/json' }), ...extra },
+    body: body && JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { console.log('stripe v2', path, r.status, JSON.stringify(j.error || j)); throw err(502, 'Payment service: ' + (j.error?.message || r.status)); }
+  return j;
 }
 
 async function payPending(env, uid) {
@@ -140,18 +153,21 @@ async function payouts(request, env, url) {
   if (!sel?.stripe_account) {
     const country = String(b.country || '').toUpperCase();
     if (!COUNTRIES.includes(country)) throw err(400, 'Choose the country where you live or where your business is.');
-    const a = await stripe(env, 'accounts', {
-      country, ...(u.email && { email: u.email }),
-      'controller[stripe_dashboard][type]': 'express', 'controller[fees][payer]': 'application', 'controller[losses][payments]': 'application',
-      'capabilities[transfers][requested]': true, 'capabilities[card_payments][requested]': true,
-      'business_profile[product_description]': 'Sells drawing packs (digital images) on Tracepaper Studio', 'business_profile[mcc]': '5818',
-      'metadata[user_id]': u.id,
-    }, { 'Idempotency-Key': 'seller-account-' + u.id + '-' + country });
+    const a = await stripe2(env, 'accounts', {
+      ...(u.email && { contact_email: u.email }),
+      identity: { country: country.toLowerCase() },
+      dashboard: 'express',
+      defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
+      configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+      metadata: { user_id: u.id },
+      include: ['configuration.recipient'],
+    }, { 'Idempotency-Key': 'seller-account-v2-' + u.id + '-' + country });
     await db(env, '/rest/v1/sellers', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ user_id: u.id, stripe_account: a.id, country, payouts_ready: false }) });
     sel = { user_id: u.id, stripe_account: a.id, payouts_ready: false };
   }
   if (sel.payouts_ready && (await ready(env, sel))) return json({ url: (await stripe(env, `accounts/${sel.stripe_account}/login_links`, {})).url });
-  const link = await stripe(env, 'account_links', { account: sel.stripe_account, type: 'account_onboarding', refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' });
+  const link = await stripe2(env, 'account_links', { account: sel.stripe_account, use_case: { type: 'account_onboarding', account_onboarding: {
+    configurations: ['recipient'], refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' } } });
   return json({ url: link.url });
 }
 async function payoutStatus(request, env) {
