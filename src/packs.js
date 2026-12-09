@@ -203,7 +203,7 @@ async function payouts(request, env, url) {
   }
   if (sel.payouts_ready && (await ready(env, sel))) return json({ url: (await stripe(env, `accounts/${sel.stripe_account}/login_links`, {}).catch(() => ({ url: 'https://dashboard.stripe.com/' }))).url });
   const link = await stripe2(env, 'account_links', { account: sel.stripe_account, use_case: { type: 'account_onboarding', account_onboarding: {
-    configurations: ['recipient'], refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' } } });
+    refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' } } });
   return json({ url: link.url });
 }
 async function payoutStatus(request, env) {
