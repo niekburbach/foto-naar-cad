@@ -3,7 +3,7 @@
 // platformaccount; daarna gaat het deel van de maker met een aparte Stripe Connect-overboeking (transfer) naar diens eigen
 // Stripe-account (Express). Heeft de maker nog geen uitbetaalaccount, dan blijft de overboeking 'pending' en gaat ze alsnog
 // zodra het account klaar is (bij terugkomst van de Stripe-onboarding en elke nacht via de cron).
-// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. Stripe-kosten betaalt het platform uit de commissie.
+// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. Betaalkosten betaalt het platform; de uitbetaalkosten (Connect) betaalt de maker, zie payoutFee.
 import { getUser } from './auth.js';
 import { stripe, session } from './pay.js';
 
@@ -70,20 +70,8 @@ export async function fulfillPack(env, s) {
     p_pack: pack, p_buyer: buyer, p_session: s.id, p_charge: pi?.latest_charge?.id || pi?.latest_charge || null,
     p_amount: amount, p_tax: tax, p_seller_cents: sellerShare(amount, tax), p_fee: FEE_PCT,
   }) });
-  await payout(env, rec).catch((e) => console.log('payout', rec.id, e.message)); // lukt het nu niet, dan later via de cron
+  // Uitbetalen gebeurt maandelijks via de cron (payPending), niet meer per verkoop.
   return rec;
-}
-
-// Overboeking naar de maker, als diens Stripe-account klaar is. Idempotency-Key: nooit dubbel.
-async function payout(env, rec) {
-  if (!rec || rec.transfer_status !== 'pending' || !(rec.seller_cents > 0)) return;
-  const sel = await getSeller(env, rec.seller);
-  if (!sel?.stripe_account || !(await ready(env, sel))) return;
-  const t = await stripe(env, 'transfers', {
-    amount: rec.seller_cents, currency: 'eur', destination: sel.stripe_account, transfer_group: 'pack:' + rec.pack_id,
-    ...(rec.charge_id && { source_transaction: rec.charge_id }), 'metadata[purchase]': rec.id, 'metadata[pack_id]': rec.pack_id,
-  }, { 'Idempotency-Key': 'pack-transfer-' + rec.id });
-  await db(env, `/rest/v1/pack_purchases?id=eq.${rec.id}`, { method: 'PATCH', body: JSON.stringify({ transfer_id: t.id, transfer_status: 'paid' }) });
 }
 
 // Kijkt bij Stripe of het account geld mag ontvangen, en onthoudt dat.
@@ -107,15 +95,38 @@ async function stripe2(env, path, body, extra = {}) {
   return j;
 }
 
+// Uitbetalen gebeurt één keer per maand: alle verkopen van vorige maanden samen in één overboeking.
+// De Stripe Connect-kosten (€2 per actieve maand + 0,25% + €0,10 per uitbetaling) betaalt de maker (Niek 9 dec 2026).
+export const PAYOUT_FIXED = 210, PAYOUT_PCT = 0.25, PAYOUT_MIN = 100;
+export const payoutFee = (total) => PAYOUT_FIXED + Math.ceil((total * PAYOUT_PCT) / 100);
+async function payoutSeller(env, uid, recs) {
+  const sel = await getSeller(env, uid);
+  if (!sel?.stripe_account || !(await ready(env, sel))) return;
+  const total = recs.reduce((n, r) => n + r.seller_cents, 0), amount = total - payoutFee(total);
+  if (amount < PAYOUT_MIN) return; // te weinig: blijft bewaard tot een volgende maand
+  const ids = recs.map((r) => r.id).sort();
+  const t = await stripe(env, 'transfers', {
+    amount, currency: 'eur', destination: sel.stripe_account, transfer_group: 'payout:' + uid,
+    'metadata[purchases]': String(ids.length), 'metadata[gross_cents]': String(total), 'metadata[fee_cents]': String(total - amount),
+  }, { 'Idempotency-Key': 'pack-payout-' + uid + '-' + ids[0] + '-' + ids.length });
+  await db(env, `/rest/v1/pack_purchases?id=in.(${ids.join(',')})`, { method: 'PATCH', body: JSON.stringify({ transfer_id: t.id, transfer_status: 'paid' }) });
+}
 async function payPending(env, uid) {
-  const list = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0${uid ? '&seller=eq.' + uid : ''}&select=*&order=created_at&limit=200`);
-  for (const rec of list) await payout(env, rec).catch((e) => console.log('payout', rec.id, e.message));
+  const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
+  const list = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0&created_at=lt.${month.toISOString()}${uid ? '&seller=eq.' + uid : ''}&select=*&order=created_at&limit=1000`);
+  const by = {};
+  for (const r of list) (by[r.seller] ||= []).push(r);
+  for (const [s, recs] of Object.entries(by)) await payoutSeller(env, s, recs).catch((e) => console.log('payout', s, e.message));
 }
 // Volledig terugbetaalde koop: overboeking aan de maker terugdraaien (of nooit meer doen).
 export async function packRefund(env, charge) {
   const rec = await one(env, `/rest/v1/pack_purchases?charge_id=eq.${encodeURIComponent(charge.id)}&select=*`);
   if (!rec || rec.transfer_status === 'reversed') return;
-  if (rec.transfer_status === 'paid' && rec.transfer_id) await stripe(env, `transfers/${rec.transfer_id}/reversals`, {}, { 'Idempotency-Key': 'pack-reversal-' + rec.id });
+  if (rec.transfer_status === 'paid' && rec.transfer_id) { // één overboeking bevat meerdere verkopen: alleen het deel van deze koop terug
+    const t = await stripe(env, 'transfers/' + rec.transfer_id);
+    const amt = Math.min(rec.seller_cents, t.amount - (t.amount_reversed || 0));
+    if (amt > 0) await stripe(env, `transfers/${rec.transfer_id}/reversals`, { amount: amt }, { 'Idempotency-Key': 'pack-reversal-' + rec.id });
+  }
   await db(env, `/rest/v1/pack_purchases?id=eq.${rec.id}`, { method: 'PATCH', body: JSON.stringify({ transfer_status: 'reversed' }) });
 }
 export const packsCron = (env) => payPending(env);

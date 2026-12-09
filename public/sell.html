@@ -201,7 +201,7 @@ async function payouts() {
   let s; try { s = await api('/api/packs/payouts'); } catch (e) { $('poText').textContent = e.message; return; }
   const btn = $('poBtn'), sel = $('poCountry');
   btn.hidden = false;
-  if (s.ready) { $('po').classList.add('ready'); $('poHead').textContent = 'Payouts ready'; $('poText').textContent = 'Payouts are set up. Your share of every sale goes to your bank account automatically.'; btn.textContent = 'Open payout dashboard'; }
+  if (s.ready) { $('po').classList.add('ready'); $('poHead').textContent = 'Payouts ready'; $('poText').textContent = 'Payouts are set up. Once a month we send your earnings from earlier months to your bank. Stripe\'s payout fee (€2.10 + 0.25%) is taken off each payout. If less than €1 would be left, it waits until next month.'; btn.textContent = 'Open payout dashboard'; }
   else if (s.account) { $('poText').textContent = back === 'done' ? 'Almost there. Stripe still needs a few details before we can pay you.' : 'Finish setting up payouts with Stripe to receive your money. Sales made before that are kept for you.'; btn.textContent = 'Continue setup'; }
   else {
     $('poText').textContent = 'We pay you through Stripe, straight to your bank account. Set it up once; it takes about 5 minutes. You can already sell before that: we keep your share until you are set up.';
