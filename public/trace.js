@@ -7,7 +7,7 @@
 
 export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.25, alpha = null } = {}) {
   const n = w * h, ink = new Uint8Array(n);
-  for (let i = 0; i < n; i++) ink[i] = gray[i] < 200 ? 1 : 0; // ruime drempel: ook lichte, dunne haarlijnen tellen mee
+  for (let i = 0; i < n; i++) ink[i] = gray[i] < 230 ? 1 : 0; // ruime drempel (Niek 9 dec: meer lijnen): ook lichtgrijze, dunne lijnen tellen mee
   clearBorder(ink, w, h);
   // Grote zwarte vlakken (schaduw) nooit als klodder: alleen hun rand overtrekken.
   { const core = erode(ink, w, h, 3); for (let i = 0; i < n; i++) if (core[i]) ink[i] = 0; }
@@ -27,7 +27,7 @@ export function vectorize(gray, w, h, { mode = 'lijnen', minlen = 8, smooth = 1.
       edgeFrom = 'transparant';
     } else { obj = dilate(erode(objectMask(ink, w, h), w, h, 2), w, h, 2); edgeFrom = 'lijnen'; regions(obj, w, h, 1, (px) => { if (px.length < n * 0.0005) for (const i of px) obj[i] = 0; }); } // losse snippers (van dunne stelen) niet als vorm // losse lijnen die uit de vorm steken weg
     const { band } = strokeBand(edgeOf(obj, w, h), ink, w, h, maxW);
-    near = dilate(band, w, h, 2); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
+    near = dilate(band, w, h, 1); // de AI-buitenlijn zelf: daar geen binnenlijnen dubbel tekenen
     // Met alfa: elk gat telt (ook heel kleine). Kleine vormen minder gladstrijken, anders krimpen ze weg.
     outer = contours(obj, w, h).filter((p) => Math.abs(area(p)) > (edgeFrom === 'transparant' ? 3 : n * 0.00005))
       .map((p) => ({ pts: rdp(smoothPath(p, true, Math.min(2.5, Math.max(0.6, p.length / 16))), Math.min(0.25, p.length / 80)), closed: true, layer: 'OMTREK' })); // pixeltrapjes eruit, bladpunten (> 45 graden) blijven scherp
