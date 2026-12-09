@@ -89,8 +89,10 @@ export function makeCore(sb, uid, store = null) {
     await Promise.all(Object.keys(PART).map(async (k) => {
       const f = parts[k]; if (!f) throw new Error('Part missing.');
       paths[k] = `${uid}/items/${id}/${name[k]}-${uniq()}.${EXT[f.type] || 'png'}`;
-      await upload(paths[k], f);
+      if (k !== 't') return upload(paths[k], f);
+      try { await upload(paths[k], f); } catch (e) { console.warn('thumb upload failed, using the result as thumb', e); paths[k] = null; }
     }));
+    if (!paths.t) paths.t = paths.a;
     ok(await sb.from('items').upsert({
       id, legacy_sid: sid, kind, mode: String(meta.mode || 'omtrek').slice(0, 16), name: String(meta.name || 'foto').slice(0, 80),
       rect: Array.isArray(meta.rect) ? meta.rect.slice(0, 4).map(Number) : [0, 0, 1, 1], from3d: !!meta.from3d, iso: !!meta.iso,
