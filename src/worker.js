@@ -11,9 +11,26 @@ import { packs } from './packs.js';
 const API = 'https://api.wavespeed.ai/api/v3';
 const MAX_BYTES = 20 * 1024 * 1024;
 
-// De enige vectorprompt (Niek, 9 dec): alleen lijnen, niets ingekleurd, overal dezelfde lijndikte.
-// Geldt voor elke vectortekening, ook vanuit het 3D-model. Er zijn geen vinkjes/varianten meer.
-const VECTOR_PROMPT = 'Clean vector line art made for tracing: ONLY pure solid black lines on a pure white subject. Every single line in the whole drawing has exactly the same thickness, about 4 pixels wide, as if drawn with one single technical pen: the outer silhouette is NOT thicker than the other lines, interior lines are NOT thinner, there are no light grey or faint lines, no tapering line ends and no varying stroke weight anywhere. Draw ONLY lines: never fill any shape with black or grey. No shading, no shadows, no hatching or cross-hatching, no stippling, no grey tones, no pencil or charcoal texture, no gradients. Eyes are drawn as open outlines: the outline of the eye, and the iris as an empty circle outline with white inside; never a black dot, never a filled pupil. Eyebrows, hair, beards, nostrils, mouths, dark clothing and dark objects are drawn only as outlines, with white inside. Keep clear white space of at least 4 pixels between any two neighbouring lines: lines never touch, crowd or merge; for hair, beards and other dense textures draw only a few well-separated strands. Every shape is clearly defined by clean, continuous, closed contour lines that connect cleanly at corners and junctions; no sketchy double strokes, no broken or overlapping strokes. Areas between lines stay flat pure white. Redraw the main subject of this image as a clean entourage line drawing. Draw only the main subject; remove the background and everything around the subject completely, including any ground shadow. The outer silhouette of the subject is one continuous clean line with exactly the same thickness as every other line. Fill every surface of the subject with solid, opaque pure white. Openings where the background is visible through the subject (for example between an arm and the body, between the legs and a vehicle, between spokes or chair legs) are NOT part of the subject: leave them transparent, exactly like the area outside the subject, and draw their edges as part of the outer silhouette. Draw only the main shapes and their essential edges and folds, with few long clean lines. Keep the exact shape, proportions, perspective and pose. No colour, no text, no watermark. Final check: every line is pure solid black and exactly the same thickness (outline included), lines never touch or merge, eyes are empty circles, and nothing anywhere is filled black or grey.';
+// De AI-tekening moet al zo goed als het eindresultaat zijn: schone lijnen, geen schaduw. Dan hoeft de browser alleen over te trekken.
+const NO_TONE = 'No shading, no shadows, no hatching or cross-hatching to show darkness, no stippling, no grey tones, no pencil or charcoal texture, no gradients, no filled black areas.';
+const STYLE = 'Clean vector-style line art: crisp solid black lines on pure white, like a technical architectural CAD drawing or a colouring-book line drawing. ' + NO_TONE + ' Every shape is clearly defined by clean, continuous, closed contour lines that connect cleanly at corners and junctions; no sketchy double strokes, no broken or overlapping strokes. Areas between lines stay flat pure white.';
+const KEEP = 'Keep the exact shape, proportions, perspective and pose. No colour, no text, no watermark.';
+const WHOLE = 'Draw the ENTIRE photo edge to edge: every object, the background and everything else that is visible. Do not remove, crop or simplify the background and do not isolate a subject. Every line is the same single very thin, uniform hairline weight.';
+const SUBJECT = 'Draw only the main subject; remove the background and everything around the subject completely, including any ground shadow. The outer silhouette of the subject is one continuous clean line, about twice as thick as the interior lines but still thin and uniform. Every line inside the silhouette is the same single very thin, uniform hairline weight. Fill every surface of the subject with solid, opaque pure white. Openings where the background is visible through the subject (for example between an arm and the body, between the legs and a vehicle, between spokes or chair legs) are NOT part of the subject: leave them transparent, exactly like the area outside the subject, and draw their edges as part of the outer silhouette.';
+const DETAIL = 'Very detailed: add lines for fine surface details, patterns, joints and ornament, always as clean outlines of those shapes, never as shading.';
+const SIMPLE = 'Draw only the main shapes and their essential edges and folds, with few long clean lines.';
+// Vanuit het 3D-model: de gekozen kijkhoek moet blijven, dus geen "perspectief en houding van de foto vasthouden".
+const KEEP3D = 'Keep exactly the camera viewpoint of this image. Keep the exact shape and proportions. No colour, no text, no watermark.';
+const build = (keep) => {
+  const prompt = (...parts) => [NO_TONE, STYLE, ...parts, keep, NO_TONE].join(' ');
+  return {
+    lijnen: prompt('Convert this image into a line drawing.', WHOLE, SIMPLE),
+    detail: prompt('Convert this image into a line drawing.', WHOLE, DETAIL),
+    omtrek: prompt('Redraw the main subject of this image as a clean entourage line drawing.', SUBJECT, SIMPLE),
+    omtrekdetail: prompt('Redraw the main subject of this image as a clean entourage line drawing.', SUBJECT, DETAIL),
+  };
+};
+const PROMPTS = build(KEEP), PROMPTS3D = build(KEEP3D);
 
 // Seedream 5.5 (1.5k) volgt de opdracht het best; Muse is de reserve als Seedream faalt.
 const MODELS = {
@@ -25,7 +42,7 @@ const MODELS = {
 };
 const RATIOS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
 // Cutout: Seedream twee keer proberen voordat Muse invalt (Muse kan geen doorzichtige achtergrond maken).
-const CHAIN = ['seedream', 'seedream', 'muse'];
+const CHAIN = { lijnen: ['seedream', 'muse'], detail: ['seedream', 'muse'], omtrek: ['seedream', 'seedream', 'muse'], omtrekdetail: ['seedream', 'seedream', 'muse'] };
 
 // Nog niet openbaar (keuze Niek): elke reactie krijgt noindex en robots.txt verbiedt alles. Bij livegang beide weghalen
 // (deze header hier en public/robots.txt). www stuurt door naar het kale domein.
@@ -123,7 +140,7 @@ async function convert(request, env) {
   if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) throw err(401, 'Wrong access code.');
   const form = await request.formData().catch(() => { throw err(400, 'No photo received.'); });
   const file = form.get('photo');
-  const mode = 'omtrek'; // er is nog maar één vectorsoort
+  const mode = PROMPTS[form.get('mode')] ? form.get('mode') : 'omtrek';
   const ratio = RATIOS.includes(form.get('ratio')) ? form.get('ratio') : '';
   if (!file || typeof file === 'string') throw err(400, 'No photo received.');
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw err(400, 'Only PNG, JPG or WebP.');
@@ -149,13 +166,13 @@ async function convertPaid(form, file, mode, ratio, from3d, env) {
     : fov >= 60 ? 'Keep the strong wide-angle perspective of the image exactly: strongly converging lines and wide-angle distortion as shown. '
     : fov <= 12 ? 'Keep the flat telephoto perspective of the image: lines are almost parallel, very little convergence. ' : '';
   const bg3d = cut ? 'The input image has a transparent background: every transparent area, including the gaps between arms, legs and body, is background and not part of the subject. ' : '';
-  const text = bg3d + lens + VECTOR_PROMPT;
+  const text = bg3d + lens + (from3d ? PROMPTS3D : PROMPTS)[mode];
 
   // 2. Model aanroepen; lukt het niet, dan het volgende model in de rij.
   let last = 'onbekende fout', tried = [];
-  for (const key of CHAIN) {
+  for (const key of CHAIN[mode]) {
     try {
-      const out = await run(MODELS[key], text, images, auth, { ratio, cutout: true });
+      const out = await run(MODELS[key], text, images, auth, { ratio, cutout: mode.startsWith('omtrek') });
       const img = await fetch(out);
       if (!img.ok) throw new Error('result could not be fetched');
       return new Response(img.body, {
