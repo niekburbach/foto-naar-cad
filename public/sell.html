@@ -22,6 +22,7 @@
 .po h4 i{width:9px;height:9px;border-radius:50%;background:var(--or)}.po.ready h4 i{background:var(--g1)}
 .po p{font-size:14px;margin:0}
 .po .acts{margin-top:12px}.po select{background:var(--card)}
+.howsell{background:var(--card2);border-radius:20px;padding:20px;margin-top:16px}.howsell h4{margin:0 0 8px;font-size:17px;font-weight:500}.howsell ol{margin:0 0 10px;padding-left:20px;font-size:14px;line-height:1.6}.howsell p{font-size:14px;margin:0}
 .sech{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:44px 0 16px}
 .sech h2{font-size:clamp(26px,2.6vw,34px);font-weight:500;letter-spacing:-.03em;margin:0}
 .mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
@@ -113,6 +114,11 @@
           <button class="btn" type="button" id="poNow" hidden>Pay out</button>
           <button class="btn" type="button" id="poBtn" hidden>Set up payouts</button>
         </div>
+      </div>
+      <div class="howsell" id="howsell">
+        <h4>How selling and payouts work</h4>
+        <ol><li>You set the price: free, or €2 to €99 including VAT.</li><li>Of the price without VAT, 80% is yours and 20% is the Tracepaper Studio commission.</li><li>Your earnings are kept for you until you choose to pay out. A sale can be paid out 7 days after it is made.</li><li>When you pay out, Stripe's fees are taken off: the payment fee of each sale (about €0.29 for iDEAL, a bit more for cards) and the payout fee of €2 + €0.10 + 0.25%.</li><li>All your earnings go out in one transfer to your Stripe account, and Stripe sends them to your bank, usually within a few working days.</li></ol>
+        <p class="mute">Example: a pack of €10 is €8.26 without VAT. Your 80% is €6.60, minus about €0.29 payment fee is €6.31. For a payout of €40 the payout fee is €2.20, so paying out less often saves money. See the <a href="/terms#packs">terms</a>.</p>
       </div>
     </section>
 
