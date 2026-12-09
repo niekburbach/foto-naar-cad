@@ -110,6 +110,7 @@
         <p class="mute" id="poText">Checking…</p>
         <div class="acts">
           <select id="poCountry" hidden aria-label="Country"></select>
+          <button class="btn" type="button" id="poNow" hidden>Pay out</button>
           <button class="btn" type="button" id="poBtn" hidden>Set up payouts</button>
         </div>
       </div>
@@ -201,7 +202,20 @@ async function payouts() {
   let s; try { s = await api('/api/packs/payouts'); } catch (e) { $('poText').textContent = e.message; return; }
   const btn = $('poBtn'), sel = $('poCountry');
   btn.hidden = false;
-  if (s.ready) { $('po').classList.add('ready'); $('poHead').textContent = 'Payouts ready'; $('poText').textContent = 'Payouts are set up. Once a month we send your earnings from earlier months to your bank. Stripe\'s payout fee (€2.10 + 0.25%) is taken off each payout. If less than €1 would be left, it waits until next month.'; btn.textContent = 'Open payout dashboard'; }
+  if (s.ready) {
+    $('po').classList.add('ready'); $('poHead').textContent = 'Payouts ready'; btn.textContent = 'Open payout dashboard';
+    const net = s.cleared_cents - s.fee_cents, now = $('poNow'), wait = s.pending_cents - s.cleared_cents;
+    $('poText').textContent = (s.pending_cents ? `You have ${eur(s.pending_cents)} waiting. ` : 'You choose when you get paid. ')
+      + (wait ? `${eur(wait)} is from the last ${s.clear_days} days and can be paid out a bit later. ` : '')
+      + "Each payout costs Stripe's fee of €2.10 + 0.25%, so it is cheaper to pay out less often.";
+    now.hidden = !(s.cleared_cents && net >= s.min_cents);
+    now.textContent = `Pay out ${eur(net)}`;
+    now.onclick = async () => {
+      now.disabled = true;
+      try { const r = await api('/api/packs/payout', {}); $('poText').textContent = `Done. ${eur(r.amount)} is on its way to your bank (fee ${eur(r.fee)}). It usually arrives in a few working days.`; now.hidden = true; earnings(); }
+      catch (e) { $('poText').textContent = e.message; now.disabled = false; }
+    };
+  }
   else if (s.account) { $('poText').textContent = back === 'done' ? 'Almost there. Stripe still needs a few details before we can pay you.' : 'Finish setting up payouts with Stripe to receive your money. Sales made before that are kept for you.'; btn.textContent = 'Continue setup'; }
   else {
     $('poText').textContent = 'We pay you through Stripe, straight to your bank account. Set it up once; it takes about 5 minutes. You can already sell before that: we keep your share until you are set up.';

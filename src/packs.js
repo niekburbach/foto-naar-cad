@@ -70,7 +70,7 @@ export async function fulfillPack(env, s) {
     p_pack: pack, p_buyer: buyer, p_session: s.id, p_charge: pi?.latest_charge?.id || pi?.latest_charge || null,
     p_amount: amount, p_tax: tax, p_seller_cents: sellerShare(amount, tax), p_fee: FEE_PCT,
   }) });
-  // Uitbetalen gebeurt maandelijks via de cron (payPending), niet meer per verkoop.
+  // Uitbetalen doet de maker zelf (/api/packs/payout), niet meer per verkoop.
   return rec;
 }
 
@@ -95,28 +95,34 @@ async function stripe2(env, path, body, extra = {}) {
   return j;
 }
 
-// Uitbetalen gebeurt één keer per maand: alle verkopen van vorige maanden samen in één overboeking.
-// De Stripe Connect-kosten (€2 per actieve maand + 0,25% + €0,10 per uitbetaling) betaalt de maker (Niek 9 dec 2026).
-export const PAYOUT_FIXED = 210, PAYOUT_PCT = 0.25, PAYOUT_MIN = 100;
+// De maker kiest zelf wanneer hij uitbetaald wordt (Niek 9 dec 2026): alle wachtende verkopen in één overboeking.
+// De Stripe Connect-kosten (€2 per actieve maand + 0,25% + €0,10 per uitbetaling) gaan er bij elke uitbetaling af.
+export const PAYOUT_FIXED = 210, PAYOUT_PCT = 0.25, PAYOUT_MIN = 100, CLEAR_DAYS = 7;
 export const payoutFee = (total) => PAYOUT_FIXED + Math.ceil((total * PAYOUT_PCT) / 100);
+// Verkopen jonger dan CLEAR_DAYS houdt Stripe nog vast op het platformsaldo; die wachten nog even.
+async function pendingFor(env, uid) {
+  const cut = Date.now() - CLEAR_DAYS * 864e5;
+  const all = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0&seller=eq.${uid}&select=*&order=created_at&limit=1000`);
+  return { all, cleared: all.filter((r) => new Date(r.created_at).getTime() < cut) };
+}
 async function payoutSeller(env, uid, recs) {
   const sel = await getSeller(env, uid);
-  if (!sel?.stripe_account || !(await ready(env, sel))) return;
+  if (!sel?.stripe_account || !(await ready(env, sel))) throw err(409, 'Set up payouts first.');
   const total = recs.reduce((n, r) => n + r.seller_cents, 0), amount = total - payoutFee(total);
-  if (amount < PAYOUT_MIN) return; // te weinig: blijft bewaard tot een volgende maand
+  if (amount < PAYOUT_MIN) throw err(409, 'Not enough to pay out yet. After the payout fee at least €1 must be left.');
   const ids = recs.map((r) => r.id).sort();
   const t = await stripe(env, 'transfers', {
     amount, currency: 'eur', destination: sel.stripe_account, transfer_group: 'payout:' + uid,
     'metadata[purchases]': String(ids.length), 'metadata[gross_cents]': String(total), 'metadata[fee_cents]': String(total - amount),
   }, { 'Idempotency-Key': 'pack-payout-' + uid + '-' + ids[0] + '-' + ids.length });
   await db(env, `/rest/v1/pack_purchases?id=in.(${ids.join(',')})`, { method: 'PATCH', body: JSON.stringify({ transfer_id: t.id, transfer_status: 'paid' }) });
+  return { amount, fee: total - amount };
 }
-async function payPending(env, uid) {
-  const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
-  const list = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0&created_at=lt.${month.toISOString()}${uid ? '&seller=eq.' + uid : ''}&select=*&order=created_at&limit=1000`);
-  const by = {};
-  for (const r of list) (by[r.seller] ||= []).push(r);
-  for (const [s, recs] of Object.entries(by)) await payoutSeller(env, s, recs).catch((e) => console.log('payout', s, e.message));
+async function payoutNow(request, env) {
+  const u = await needUser(request, env);
+  const { cleared } = await pendingFor(env, u.id);
+  if (!cleared.length) throw err(409, 'Nothing to pay out yet. Sales can be paid out ' + CLEAR_DAYS + ' days after they are made.');
+  return json(await payoutSeller(env, u.id, cleared));
 }
 // Volledig terugbetaalde koop: overboeking aan de maker terugdraaien (of nooit meer doen).
 export async function packRefund(env, charge) {
@@ -129,7 +135,7 @@ export async function packRefund(env, charge) {
   }
   await db(env, `/rest/v1/pack_purchases?id=eq.${rec.id}`, { method: 'PATCH', body: JSON.stringify({ transfer_status: 'reversed' }) });
 }
-export const packsCron = (env) => payPending(env);
+export const packsCron = async () => {}; // geen automatische uitbetalingen meer: de maker kiest zelf
 
 async function confirm(request, env, url) {
   const u = await needUser(request, env);
@@ -195,8 +201,9 @@ async function payoutStatus(request, env) {
   const sel = await getSeller(env, u.id);
   if (!sel?.stripe_account) return json({ account: false, ready: false });
   const ok = await ready(env, sel);
-  if (ok) await payPending(env, u.id);
-  return json({ account: true, ready: ok, country: sel.country });
+  const { all, cleared } = await pendingFor(env, u.id), sum = (l) => l.reduce((n, r) => n + r.seller_cents, 0);
+  const c = sum(cleared);
+  return json({ account: true, ready: ok, country: sel.country, pending_cents: sum(all), cleared_cents: c, fee_cents: c ? payoutFee(c) : 0, min_cents: PAYOUT_MIN, clear_days: CLEAR_DAYS });
 }
 
 // ===== Pack vullen: alleen items uit de eigen Gallery (Niek, 8 dec). Illustraties 5-25 per pack, 3D-modellen 1-5; niet gemengd.
@@ -252,5 +259,6 @@ export async function packs(request, env, url) {
   if (path === '/api/packs/confirm') return confirm(request, env, url);
   if (path === '/api/packs/payouts' && post) return payouts(request, env, url);
   if (path === '/api/packs/payouts') return payoutStatus(request, env);
+  if (path === '/api/packs/payout' && post) return payoutNow(request, env);
   throw err(404, 'Unknown address.');
 }
