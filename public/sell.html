@@ -207,7 +207,7 @@ async function payouts() {
     const net = s.cleared_cents - s.fee_cents, now = $('poNow'), wait = s.pending_cents - s.cleared_cents;
     $('poText').textContent = (s.pending_cents ? `You have ${eur(s.pending_cents)} waiting. ` : 'You choose when you get paid. ')
       + (wait ? `${eur(wait)} is from the last ${s.clear_days} days and can be paid out a bit later. ` : '')
-      + "Stripe's fees are taken off when you pay out: your share (80%) of the payment fee of each sale, plus €2.10 + 0.25% per payout. Paying out less often saves on the payout fee.";
+      + "Stripe's fees are taken off when you pay out: the payment fee of each sale, plus €2.10 + 0.25% per payout. Paying out less often saves on the payout fee.";
     now.hidden = !(s.cleared_cents && net >= s.min_cents);
     now.textContent = `Pay out ${eur(net)}`;
     now.onclick = async () => {

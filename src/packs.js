@@ -3,7 +3,7 @@
 // platformaccount; daarna gaat het deel van de maker met een aparte Stripe Connect-overboeking (transfer) naar diens eigen
 // Stripe-account (Express). Heeft de maker nog geen uitbetaalaccount, dan blijft de overboeking 'pending' en gaat ze alsnog
 // zodra het account klaar is (bij terugkomst van de Stripe-onboarding en elke nacht via de cron).
-// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. De maker betaalt zijn deel van de Stripe-betaalkosten (makerPayFees) en de uitbetaalkosten (payoutFee).
+// Het deel van de maker = (bedrag - btw) x (100 - FEE_PCT)%. De maker betaalt de Stripe-betaalkosten (makerPayFees) en de uitbetaalkosten (payoutFee).
 import { getUser } from './auth.js';
 import { stripe, session } from './pay.js';
 
@@ -105,13 +105,13 @@ async function pendingFor(env, uid) {
   const all = await db(env, `/rest/v1/pack_purchases?transfer_status=eq.pending&seller_cents=gt.0&seller=eq.${uid}&select=*&order=created_at&limit=1000`);
   return { all, cleared: all.filter((r) => new Date(r.created_at).getTime() < cut) };
 }
-// Stripe-betaalkosten van een verkoop: de maker draagt zijn deel, (100 - FEE_PCT)% (Niek 9 dec 2026).
+// Stripe-betaalkosten van een verkoop: de maker betaalt ze volledig (Niek 9 dec 2026).
 async function makerPayFees(env, recs) {
   let n = 0;
   for (const r of recs) {
     if (!r.charge_id) continue;
     const ch = await stripe(env, `charges/${r.charge_id}?expand[]=balance_transaction`);
-    n += Math.round(((ch.balance_transaction?.fee || 0) * (100 - FEE_PCT)) / 100);
+    n += ch.balance_transaction?.fee || 0;
   }
   return n;
 }
