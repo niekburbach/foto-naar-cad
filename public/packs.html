@@ -85,7 +85,7 @@
     <div class="top"><h3 id="fpName"></h3><button class="btn ghost plain" type="button" id="fpClose">Close</button></div>
     <p class="lab">1. Pick a figure</p><div class="figs" id="fpFigs"></div>
     <p class="lab">2. Pick a style</p><div class="styles" id="fpStyles"></div>
-    <label class="detail" id="fpDetail" hidden title="Like the vector tool: 100% keeps every line, lower leaves out short pieces, 0% keeps only the outline"><span>Detail</span><input type="range" id="minlen" min="0" max="100" value="50" aria-label="Detail" autocomplete="off"><output id="minlenOut">50%</output></label>
+    <label class="detail" id="fpDetail" hidden title="Like the vector tool: 100% keeps every line, lower leaves out short pieces, 0% keeps only the outline"><span>Detail</span><input type="range" id="minlen" min="0" max="100" value="100" aria-label="Detail" autocomplete="off"><output id="minlenOut">100%</output></label>
     <div class="view" id="fpView">
       <div class="cmp" id="cmp"><div class="res" id="fpRes"><img id="fpImg" alt=""><svg id="fpSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" style="display:none"></svg></div></div></div>
     <div class="acts"><span class="mute" id="fpInfo" style="font-size:14px"></span><span class="mute" id="fpStats" style="font-size:14px"></span>
@@ -114,7 +114,7 @@
 </div></dialog>
 </main>
 <script src="/site.js"></script>
-<script type="module" src="/packs-free.js?v=4"></script>
+<script type="module" src="/packs-free.js?v=5"></script>
 <script type="module">
 import { supabase as sb, SUPABASE_URL } from '/auth-client.js';
 import { openLogin } from '/login.js';

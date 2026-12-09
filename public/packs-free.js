@@ -2,6 +2,7 @@
 // Vector: de AI-lijntekening gaat door
 // dezelfde vectortekenaar als de vectortool (trace.js), met de Detail-schuif, en is te exporteren als DXF, SVG of PNG.
 import { vectorize } from './trace.js';
+import { defaultDetail } from './traced.js';
 
 const FREE = [
   ['campus', 'Campus & study life', ['Student with laptop on a bench', 'Student on a bike', 'Student carrying a model', 'Two students talking', 'Student reading on steps']],
@@ -13,7 +14,7 @@ const ST = [['vector', 'Vector'], ['gouache', 'Gouache'], ['retro', 'Retro'], ['
 const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [5, 0.35, 8, '#222'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
 const MM_PER_PX = 2; // ongeveer ware grootte: een staande figuur van ~850 px wordt ~1,7 m
 
-const src = (k, n, s, big) => `/packs/free/${k}-${n}-${s}.${big ? 'png' : 'webp'}?v=2`; // v: nieuwe retro (2026-12-08)
+const src = (k, n, s, big) => `/packs/free/${k}-${n}-${s}.${big ? 'png' : 'webp'}?v=3`; // v=3: vector-webp is nu de eigen overtrek (2026-12-09)
 const $ = (id) => document.getElementById(id), fp = $('fp');
 let cur = null, fig = 1, sty = 'gouache', vec = null, token = 0;
 
@@ -122,6 +123,7 @@ $('dDxf').onclick = async () => {
   for (const L of used) s = s.replace(new RegExp('(AcDbLayerTableRecord\\r?\\n2\\r?\\n' + L + '\\r?\\n(?:.*\\r?\\n){6}370\\r?\\n)[-0-9]+'), '$1' + LAYERS[L][0]);
   save(`tracepaper-${vec.name}.dxf`, new Blob([s], { type: 'application/dxf' }));
 };
+$('minlen').value = defaultDetail(); $('minlenOut').textContent = $('minlen').value + '%'; // standaard detail uit Settings, anders 100%
 let tm; $('minlen').addEventListener('input', () => { $('minlenOut').textContent = $('minlen').value + '%'; clearTimeout(tm); tm = setTimeout(trace, 60); });
 
 // ---------- voorbeeld passend in het vlak ----------

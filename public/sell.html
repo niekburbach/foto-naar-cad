@@ -284,10 +284,10 @@ let gal = null, galKind = 'illustration', picked = new Set();
 drop.onclick = () => openGal(); drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGal(); } };
 async function loadGal() {
   const [it, ob] = await Promise.all([
-    sb.from('items').select('id,name,thumb_path,ai_path,created_at').eq('user_id', uid).not('ai_path', 'is', null).order('created_at', { ascending: false }).limit(1000),
+    sb.from('items').select('id,name,kind,thumb_path,ai_path,created_at').eq('user_id', uid).not('ai_path', 'is', null).order('created_at', { ascending: false }).limit(1000),
     sb.from('objects').select('id,name,glb_thumb_path,glb_path,created_at').eq('user_id', uid).not('glb_path', 'is', null).order('created_at', { ascending: false }).limit(500),
   ]);
-  gal = { illustration: (it.data || []).map((x) => ({ id: x.id, name: x.name, t: x.thumb_path })), model: (ob.data || []).map((x) => ({ id: x.id, name: x.name || '3D model', t: x.glb_thumb_path })) };
+  gal = { illustration: (it.data || []).map((x) => ({ id: x.id, name: x.name, t: x.thumb_path, ai: x.ai_path, vec: x.kind === 'drawing' })), model: (ob.data || []).map((x) => ({ id: x.id, name: x.name || '3D model', t: x.glb_thumb_path })) };
   const paths = [...gal.illustration, ...gal.model].map((x) => x.t).filter(Boolean), urls = {};
   for (let i = 0; i < paths.length; i += 200) {
     const { data } = await sb.storage.from('user-files').createSignedUrls(paths.slice(i, i + 200), 3600);
@@ -319,12 +319,21 @@ $('galGrid').onclick = (e) => {
   drawGal();
 };
 $('galClose').onclick = () => { $('gal').hidden = true; picked.clear(); };
+// Vectortekening in een pack: de eigen overtrek op 100% (traced.js), nooit de ruwe AI-tekening (keuze Niek, 9 dec).
+// Die PNG komt naast de tekening in je opslag (items/<id>/vector-100.png); src/packs.js kopieert die naar het pack.
+async function vecFile(id) {
+  const x = gal.illustration.find((g) => g.id === id); if (!x?.vec) return;
+  const { tracedItem } = await import('/traced.js');
+  const { png } = await tracedItem('pack:' + id, async () => { const r = await sb.storage.from('user-files').download(x.ai); if (r.error) throw new Error(r.error.message); return r.data; });
+  const up = await sb.storage.from('user-files').upload(`${uid}/items/${id}/vector-100.png`, png, { upsert: true, contentType: 'image/png' });
+  if (up.error) throw new Error('Could not prepare the vector drawing: ' + up.error.message);
+}
 $('galAdd').onclick = async () => {
   const ids = [...picked], kind = galKind, fails = []; let n = 0;
   $('galAdd').disabled = true;
   for (const id of ids) {
     $('galMsg').textContent = `Adding ${++n} of ${ids.length}…`;
-    try { files.push(await api('/api/packs/add', { pack: cur.id, id, kind })); } catch (e) { fails.push(e.message); }
+    try { await vecFile(id); files.push(await api('/api/packs/add', { pack: cur.id, id, kind })); } catch (e) { fails.push(e.message); }
     picked.delete(id);
   }
   drawFiles(); drawGal(); loadMine();

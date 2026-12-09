@@ -214,3 +214,13 @@ window.gouacheSource = async (blob, n) => { if (n) name = n; setSource(await cre
 window.gouacheHasPhoto = () => !!src; // gekozen tegel op de generatorpagina
 
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
+// Gallery > "Open in Make" voor een illustratie: /vector?mode=<stijl>&item=<sid> opent precies die illustratie met de foto en de vergelijk-schuif
+{
+  const q = new URLSearchParams(location.search), id = q.get('item');
+  if (id && STYLE_NAME[q.get('mode')]) (async () => {
+    try {
+      const r = await window.libFetch(libUrl('/api/lib')), m = r.ok && (await r.json()).items.find((x) => x.sid === id);
+      if (m) await openLib(m); else say('This illustration could not be found in your library.', true);
+    } catch (e) { say(e.message, true); }
+  })();
+}

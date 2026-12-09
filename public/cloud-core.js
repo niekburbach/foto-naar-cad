@@ -94,7 +94,7 @@ export function makeCore(sb, uid, store = null) {
   }
   async function delItem(sid) {
     const it = await bySid(sid); if (!it) return;
-    await remove([it.ai_path, it.photo_path, it.thumb_path]);
+    await remove([it.ai_path, it.photo_path, it.thumb_path, it.kind === 'drawing' && `${uid}/items/${it.id}/vector-100.png`]); // + overtrek voor packs (sell.html)
     ok(await sb.from('items').delete().eq('id', it.id));
     fresh();
     if (it.object_id) { // laatste tekening van deze foto weg: dan ook het object met zijn 3D-model

@@ -5,14 +5,14 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage'), scroller = $('scroll');
 const K = [['gouache', 'Gouache', 'Rietveld Schröder House'], ['retro', 'Retro', 'Atomium'], ['editorial', 'Editorial', 'Pantheon'], ['aquarel', 'Watercolour', 'Sagrada Família'], ['vector', 'Vector', 'Villa Savoye']]; // vector helemaal rechts
 const ED = K.findIndex(([k]) => k === 'editorial'); // ligt bovenop bij het samenkomen
-$('slots').innerHTML = K.map(([k, n, b], i) => `<div class="slot" id="s${i}"><div class="env" id="e${i}"><img src="/onboarding/env-${k}.webp" alt="${b}, ${n.toLowerCase()} style" loading="${i ? 'lazy' : 'eager'}"></div><div class="char" id="c${i}"${i ? '' : ' style="display:none"'}><img src="/onboarding/brommer-${k}.webp" alt="Scooter rider, ${n}"></div><div class="bld">${b}</div><div class="lbl">${n}</div></div>`).join('');
+$('slots').innerHTML = K.map(([k, n, b], i) => `<div class="slot" id="s${i}"><div class="env" id="e${i}"><img src="/onboarding/env-${k}.webp?v=2" alt="${b}, ${n.toLowerCase()} style" loading="${i ? 'lazy' : 'eager'}"></div><div class="char" id="c${i}"${i ? '' : ' style="display:none"'}><img src="/onboarding/brommer-${k}.webp?v=2" alt="Scooter rider, ${n}"></div><div class="bld">${b}</div><div class="lbl">${n}</div></div>`).join('');
 const slots = K.map((_, i) => ({ el: $('s' + i), env: $('e' + i), ch: $('c' + i) }));
 slots[ED].el.style.zIndex = 2;
 const hchar = $('hchar'), photo = $('photo'), pbar = $('pbar'), cv = $('c3d'), lens = $('lens');
 const caps = [...document.querySelectorAll('.cap')];
 // Vijf 2D-versies vanuit de nieuwe 3D-hoek: bij scrollen snel doorbladeren.
 const FLIP = [['editorial', 'Editorial'], ['gouache', 'Gouache'], ['retro', 'Retro'], ['aquarel', 'Watercolour'], ['vector', 'Vector']]; // één ronde, editorial eerst, vector als laatste
-const flip = $('flip'); flip.innerHTML = FLIP.map(([k, n]) => `<img src="/onboarding/hoek-${k}.webp" alt="Scooter rider from the 3D angle, ${n}" loading="lazy">`).join('');
+const flip = $('flip'); flip.innerHTML = FLIP.map(([k, n]) => `<img src="/onboarding/hoek-${k}.webp?v=2" alt="Scooter rider from the 3D angle, ${n}" loading="lazy">`).join('');
 const flipImgs = [...flip.children];
 const AR = 784 / 816; // hoogte/breedte van de brommerbeelden
 const EL_END = (22 * Math.PI) / 180; // eindhoek van bovenaf, parallelle projectie

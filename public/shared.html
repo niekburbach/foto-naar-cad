@@ -33,6 +33,9 @@
   const STYLE = { gouache: 'Gouache', retro: 'Retro', editorial: 'Editorial', aquarel: 'Watercolour' };
   const styleOf = (m) => STYLE[m.mode] || 'Vector';
   const blob = (m, kind) => m[kind] || '/api/shared/blob?' + new URLSearchParams({ t, ref: m.ref, kind });
+  // Vector: de eigen overtrek op 100% downloaden, nooit de ruwe AI-tekening (traced.js, bewaard in de browsercache)
+  const trP = import('/traced.js'), getA = async (m) => { const r = await fetch(blob(m, 'a')); if (!r.ok) throw new Error(r.status); return r.blob(); };
+  const png = async (m) => (STYLE[m.mode] ? getA(m) : (await (await trP).tracedItem('shared:' + t + ':' + (m.ref || m.sid || m.date), () => getA(m))).png);
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   let items = [];
   // eerst een gedeelde map van een account (Supabase), anders een oude link uit de bibliotheek met code
@@ -46,14 +49,16 @@
       el.innerHTML = '<img loading="lazy" alt=""><div><b></b><a download>Download</a></div>';
       const img = el.querySelector('img'); img.src = blob(m, 't'); img.alt = styleOf(m); window.keyBeige(img);
       el.querySelector('b').textContent = styleOf(m); if (m.from3d) el.querySelector('b').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>');
-      const a = el.querySelector('a'); a.href = blob(m, 'a'); a.download = styleOf(m).toLowerCase() + '-' + fmt(m.date).replace(/ /g, '-') + '.png';
+      const a = el.querySelector('a'); a.href = STYLE[m.mode] ? blob(m, 'a') : '#';
+      if (!STYLE[m.mode]) a.onclick = async (e) => { if (a.dataset.ok) return; e.preventDefault(); a.textContent = 'Preparing…'; try { a.href = URL.createObjectURL(await png(m)); a.dataset.ok = '1'; a.click(); } catch { $('status').textContent = 'Download failed.'; } a.textContent = 'Download'; };
+      a.download = styleOf(m).toLowerCase() + '-' + fmt(m.date).replace(/ /g, '-') + '.png';
       $('grid').append(el);
     }
   }).catch((e) => { $('name').textContent = 'Shared'; $('status').textContent = e.message; });
   $('all').onclick = async () => {
     $('status').textContent = 'Preparing…';
     const { zip } = await import('/zip.js'), used = {}, files = [];
-    for (const m of items) { const r = await fetch(blob(m, 'a')); if (!r.ok) continue; const b = styleOf(m).toLowerCase(), n = (used[b] = (used[b] || 0) + 1); files.push([b + '-' + n + '.png', new Uint8Array(await r.arrayBuffer())]); }
+    for (const m of items) { let p; try { p = await png(m); } catch { continue; } const b = styleOf(m).toLowerCase(), n = (used[b] = (used[b] || 0) + 1); files.push([b + '-' + n + '.png', new Uint8Array(await p.arrayBuffer())]); }
     const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = ($('name').textContent || 'folder').replace(/[^\w\- ]+/g, '_') + '.zip'; a.click();
     $('status').textContent = 'Downloaded ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '.';
   };

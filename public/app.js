@@ -1,12 +1,12 @@
 // Foto naar CAD-blok, front-end.
 // 1. foto klaarmaken (verhouding + witruimte)  2. /api/convert: AI maakt lijntekening
 // 3. trace.js: lijntekening -> vectoren (lagen, vulling)  4. export DXF / SVG / PNG.
-import { vectorize, objectMaskR } from './trace.js';
+import { objectMaskR } from './trace.js';
+import { grayOf, traceGray, curve, open, linesSvg as lines, paintLines as paint, defaultDetail } from './traced.js';
 import * as v3d from './view3d.js?v=12';
 import { DxfWriter, Units, LWPolylineFlags, HatchBoundaryPaths, HatchPolylineBoundary, HatchPredefinedPatterns, pattern, vertex, point3d } from './vendor/dxf.mjs';
 
 const $ = (id) => document.getElementById(id);
-const MAXD = 2400; // de AI-tekening op (bijna) volle resolutie overtrekken: minder korrel
 // Laag: [DXF-lijndikte in honderdsten mm (0 = haarlijn, -3 = standaard), dikte in SVG/PNG, ACI-kleur, kleur]
 const LAYERS = { OMTREK: [18, 1, 7, '#000'], LIJNEN: [5, 0.35, 8, '#222'], VULLING: [-3, 0, 7], FOTO_BLOK: [-3, 0, 7] };
 const st = { file: null, photo: null, ai: null, gray: null, w: 0, h: 0, res: { paths: [], fills: [] }, mode: 'omtrek', resultMode: 'omtrek', view: 'vec', needsCode: false, prepared: null, rect: [0, 0, 1, 1], ratio: '', alpha: null, split: 0.5 };
@@ -177,25 +177,11 @@ async function fillCutoutOld(blob, mode) {
 }
 const RATIOS = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '3:2': 3 / 2, '2:3': 2 / 3, '16:9': 16 / 9, '9:16': 9 / 16 };
 const ratioOf = (r) => Object.keys(RATIOS).reduce((a, b) => (Math.abs(Math.log(RATIOS[b] / r)) < Math.abs(Math.log(RATIOS[a] / r)) ? b : a));
-function analyse() {
-  const src = st.ai, s = Math.min(1, MAXD / Math.max(src.width, src.height)), w = Math.round(src.width * s), h = Math.round(src.height * s);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), a = new Uint8Array(w * h); let clear = 0;
-  // Op wit leggen voor de lijnen; de dekking (alfa) apart bewaren als de AI een doorzichtige achtergrond gaf.
-  for (let i = 0, j = 0; i < g.length; i++, j += 4) { const al = d[j + 3] / 255; g[i] = al * (.299 * d[j] + .587 * d[j + 1] + .114 * d[j + 2]) + (1 - al) * 255; a[i] = d[j + 3] > 128 ? 1 : 0; clear += 1 - a[i]; }
-  // Alleen een bruikbare alfa als het onderwerp echt wit gevuld is. Is bijna alles wat dekkend is lijn (geen witte vulling),
-  // dan klopt de alfa niet als vorm: dan de vorm uit de lijnen halen.
-  let solid = 0, light = 0; for (let i = 0; i < g.length; i++) if (a[i]) { solid++; if (g[i] > 200) light++; }
-  const alphaOk = clear > g.length * 0.01 && light > solid * 0.35;
-  Object.assign(st, { w, h, gray: g, alpha: alphaOk ? a : null });
-}
+function analyse() { Object.assign(st, grayOf(st.ai)); } // grijswaarden + dekking (traced.js)
 function vectorizeNow() {
   if (!st.gray) return;
   // slider 'Detail' in procenten: 100% houdt alles, lager laat steeds langere korte stukjes weg, 0% laat alle binnenlijnen weg
-  const p = +$('minlen').value / 100;
-  st.res = vectorize(st.gray, st.w, st.h, { alpha: st.alpha, mode: st.resultMode, minlen: 60 * (1 - p) ** 2, smooth: 2 });
-  if (!p) st.res.paths = st.res.paths.filter((q) => q.layer !== 'LIJNEN');
+  st.res = traceGray(st, +$('minlen').value, st.resultMode);
   refresh();
 }
 
@@ -263,15 +249,10 @@ function drawSvg(left, top, width, height, s, cmp) {
 // Haarlijn binnenin: 0,35 px, zodat hij duidelijk dunner oogt dan de buitenrand van 1 px.
 const hair = () => [LAYERS.LIJNEN[1], LAYERS.LIJNEN[3]];
 // Witte vulling, daarop haarlijnen binnenin en de buitenrand (1 px). Breedtes blijven gelijk bij zoomen.
-const linesSvg = ([hw, hc]) => (st.res.fills.length ? '<path d="' + st.res.fills.map((f) => curve(f.pts, true)).join('') + '" fill="#fff" fill-rule="evenodd"/>' : '')
-  + ['LIJNEN', 'OMTREK'].map((L) => { const d = st.res.paths.filter((p) => p.layer === L).map((p) => curve(p.pts, p.closed)).join(''); return d ? '<path d="' + d + '" fill="none" stroke="' + (L === 'OMTREK' ? '#000' : hc) + '" stroke-width="' + (L === 'OMTREK' ? 1 : hw) + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>' : ''; }).join('');
+const linesSvg = ([hw, hc]) => lines(st.res, hw, hc);
 // Voor PNG en voorbeeldje: omtrek en haarlijn in pixels van het bestand (u = 1 bestandspixel in tekeningeenheden).
-function paintLines(x, u, omtrekPx, hairPx, hairColor) {
-  x.fillStyle = '#fff'; x.fill(toPath2D(st.res.fills, true), 'evenodd'); x.lineCap = x.lineJoin = 'round';
-  for (const [L, wpx, col] of [['LIJNEN', hairPx, hairColor], ['OMTREK', omtrekPx, '#000']]) { const ps = st.res.paths.filter((p) => p.layer === L); if (ps.length) { x.lineWidth = wpx * u; x.strokeStyle = col; x.stroke(toPath2D(ps)); } }
-}
+function paintLines(x, u, omtrekPx, hairPx, hairColor, res = st.res) { paint(x, res, u, omtrekPx, hairPx, hairColor); }
 const ro = new ResizeObserver(draw); ro.observe(cv);
-function toPath2D(list, close) { return new Path2D(list.map((p) => curve(p.pts, close || p.closed)).join('')); }
 
 const fmt = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 function refresh() {
@@ -289,7 +270,6 @@ function msg(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad
 
 /* ---------- export ---------- */
 function blockCoords() { const sc = scale(), [bx, by] = basePx(); return ([x, y]) => [(x - bx) * sc, (by - y) * sc]; }
-const open = (pts, closed) => (closed && pts.length > 2 && pts[0][0] === pts.at(-1)[0] && pts[0][1] === pts.at(-1)[1] ? pts.slice(0, -1) : pts);
 
 function makeDxf(kind) {
   const name = blockName($('bname').value), T = blockCoords(), dxf = new DxfWriter();
@@ -318,20 +298,6 @@ function lineweights(s, used) {
     s = s.replace(new RegExp('(AcDbLayerTableRecord\\r?\\n2\\r?\\n' + L + '\\r?\\n(?:.*\\r?\\n){6}370\\r?\\n)[-0-9]+'), '$1' + lw);
   }
   return s;
-}
-// Pad als SVG-padtekst. De punten zijn al gladgemaakt (met scherpe hoeken waar nodig),
-// dus rechte stukjes ertussen zijn genoeg en schieten nergens door.
-// Vloeiende kromme door de (al gladgemaakte) punten: Catmull-Rom als kubische Béziers.
-function curve(p, closed) {
-  const q = open(p, closed), n = q.length, f = (v) => +v.toFixed(2);
-  if (n < 3) return 'M' + q.map(([x, y]) => f(x) + ' ' + f(y)).join('L') + (closed ? 'Z' : '');
-  const at = (i) => (closed ? q[(i + n) % n] : q[Math.max(0, Math.min(n - 1, i))]);
-  let d = 'M' + f(q[0][0]) + ' ' + f(q[0][1]);
-  for (let i = 0, last = closed ? n : n - 1; i < last; i++) {
-    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-    d += 'C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(p1[1] + (p2[1] - p0[1]) / 6) + ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + f(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
-  }
-  return d + (closed ? 'Z' : '');
 }
 function makeSvg() {
   const [x0, y0, x1, y1] = bounds(), u = $('unit').value, sc = scale(), m = 6, vw = x1 - x0 + 2 * m, vh = y1 - y0 + 2 * m, n3 = (v) => +v.toFixed(3);
@@ -514,6 +480,8 @@ $('file').addEventListener('change', (e) => pickFile(e.target.files[0]));
 $('go').onclick = convert;
 // slepen naar het werkvlak regelt de pagina zelf (vector.html): die zet de foto in #file
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', draw);
+$('minlen').value = defaultDetail(); // standaard detail uit Settings (profielpagina), anders 100%
+addEventListener('cloud:prefs', () => { if (!st.ai) { $('minlen').value = defaultDetail(); refresh(); } }); // niet midden in een tekening wijzigen
 refresh();
 
 /* ---------- recente tekeningen: alleen in deze browser (IndexedDB), geen nieuwe AI-kosten bij terugzetten ---------- */
@@ -548,7 +516,7 @@ function thumb() {
   const M = 240, k = M / Math.max(st.w, st.h), c = document.createElement('canvas');
   c.width = Math.round(st.w * k); c.height = Math.round(st.h * k);
   const x = c.getContext('2d'); x.scale(k, k); // doorzichtig: de pagina geeft de achtergrond (vroeger lichtbeige ingebakken)
-  paintLines(x, 1 / k, 1, 0.5, '#444');
+  paintLines(x, 1 / k, 1, 0.5, '#444', traceGray(st, 100, st.resultMode)); // miniatuur altijd op 100% detail (keuze Niek)
   return new Promise((r) => c.toBlob(r, 'image/png'));
 }
 async function saveRecent(photo, ai) {
@@ -727,4 +695,18 @@ if (wantObj) (async () => {
   const g = (await find()) || (await sync0, await find());
   if (!g) return msg('This 3D model has no drawing on this device yet, so it cannot be opened here. You can still view and download it in the Gallery.');
   await restore(g.items[0]); if (st.file) await make3d(null, true);
+})();
+// Gallery > "Open in Make": /vector?mode=vector&item=<sid> zet precies die tekening terug, met de foto en de vergelijk-schuif.
+// Staat hij nog niet in deze browser (bv. ingelogd, gemaakt op een ander apparaat), dan rechtstreeks uit de bibliotheek.
+const q0 = new URLSearchParams(location.search), wantItem = q0.get('item');
+if (wantItem && !['gouache', 'retro', 'editorial', 'aquarel'].includes(q0.get('mode'))) (async () => {
+  const find = async () => (await store('readonly', (s) => s.getAll()).catch(() => [])).find((i) => i.sid === wantItem);
+  let it = (await find()) || (await sync0, await find());
+  if (!it) try {
+    const r = await window.libFetch(libUrl('/api/lib'), { headers: libHdr() }), m = r.ok && (await r.json()).items.find((x) => x.sid === wantItem);
+    const get = async (k) => { const q = await window.libFetch(libUrl('/api/lib/blob', { id: m.sid, kind: k }), { headers: libHdr() }); if (!q.ok) throw new Error(q.status); return q.blob(); };
+    if (m) { const [ai, photo] = await Promise.all([get('a'), get('p')]); it = { ...m, ai, photo }; }
+  } catch { /* hieronder gemeld */ }
+  if (!it) return msg('This drawing could not be found in your library.', true);
+  await restore(it);
 })();

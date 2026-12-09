@@ -5,6 +5,7 @@ import { makeCore } from '/cloud-core.js';
 
 let uid = null, core = null, profileRow = null, profileLoaded = Promise.resolve();
 const PREF = { profileName: 'display_name', prefUnit: 'pref_unit', persp: 'persp' }; // localStorage-sleutel -> kolom in profiles
+const SET = ['traceDetail']; // localStorage-sleutel -> veld in profiles.settings (jsonb); traceDetail: standaard detail van de vectortekenaar (0-100)
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch {} } };
 const emit = (name) => dispatchEvent(new Event(name));
 
@@ -36,7 +37,8 @@ export async function objects3d() { await need(); const { data } = await sb.from
 export async function profile() { await ready; await profileLoaded; return profileRow; }
 export async function savePref(k, v) {
   ls.set(k, v);
-  await ready; if (!uid || !PREF[k]) return;
+  await ready; if (!uid || (!PREF[k] && !SET.includes(k))) return;
+  if (SET.includes(k)) { await profileLoaded; const { data } = await sb.from('profiles').update({ settings: { ...(profileRow?.settings || {}), [k]: v === '' || v == null ? null : +v } }).eq('id', uid).select().single(); if (data) profileRow = data; return; }
   const val = k === 'persp' ? (v === '' || v == null ? null : +v) : v || null;
   const { data } = await sb.from('profiles').update({ [PREF[k]]: val }).eq('id', uid).select().single();
   if (data) profileRow = data;
@@ -54,6 +56,7 @@ async function loadProfile(u) {
 }
 function applyProfile() {
   for (const [k, col] of Object.entries(PREF)) if (profileRow[col] != null && profileRow[col] !== '') ls.set(k, profileRow[col]);
+  for (const k of SET) if (profileRow.settings?.[k] != null) ls.set(k, profileRow.settings[k]);
   emit('cloud:prefs');
 }
 

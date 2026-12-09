@@ -57,7 +57,7 @@ dialog,dialog button,dialog a{font-family:Outfit,system-ui,sans-serif}
 dialog{border:0;border-radius:24px;padding:0;max-width:min(1040px,94vw);width:100%;background:var(--bg);color:var(--ink);overflow:hidden;box-shadow:0 30px 80px -30px rgba(29,29,27,.6)}
 dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
 .dl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0;min-height:min(560px,80vh)}
-.dl .pic{position:relative;margin:12px;border-radius:18px;background:var(--card2);min-height:320px}
+.dl .pic{position:relative;margin:12px;border-radius:18px;background:var(--card2);min-height:320px;container-type:size}
 .dl .pic img{position:absolute;inset:4%;width:92%;height:92%;object-fit:contain}
 .dl .side{padding:22px 22px 18px 10px;display:flex;flex-direction:column;gap:10px}
 .dl .side h3{font-size:clamp(26px,2.6vw,36px);font-weight:500;letter-spacing:-.03em;line-height:1;margin:6px 0 0}
@@ -78,6 +78,17 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
 .it .no3,.fold .cov .no3{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;background:var(--card2);color:var(--mute);font-size:28px;font-weight:600}
 .fold .cov .no3{aspect-ratio:auto;height:100%;border-radius:8px}
 .fold .lock{position:absolute;left:8px;top:8px;background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
+/* voor/na-schuif in de popup: links de foto, rechts het resultaat (vector = eigen overtrek op 100%) */
+.ba{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:var(--r,1);width:min(92cqw,calc(92cqh * var(--r,1)));--x:50%;cursor:ew-resize;touch-action:pan-y}
+.dl .pic .ba img{inset:0;width:100%;height:100%}
+.ba #bPhoto{object-fit:fill;clip-path:inset(var(--t,0%) max(calc(100% - var(--x)),var(--rr,0%)) var(--b,0%) var(--l,0%))}
+.ba #big{clip-path:inset(0 0 0 var(--x))}
+.ba.solo{cursor:default}.ba.solo #big{clip-path:none}.ba.solo #bPhoto,.ba.solo .cmp{display:none}
+.ba .cmp{position:absolute;inset:0;pointer-events:none}
+.ba .cmp::before{content:'';position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:rgba(255,255,255,.9);box-shadow:0 0 6px rgba(0,0,0,.25)}
+.ba .handle{position:absolute;top:50%;left:var(--x);width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:auto;cursor:ew-resize;padding:0}
+.ba .handle:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.dl .pic .ba[hidden]{display:none}
 @media(max-width:700px){.dl{grid-template-columns:1fr}.dl .side{padding:6px 18px 18px}}
 </style>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -100,7 +111,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   <p class="mute" id="status" style="margin-top:18px">Loading…</p>
 </main>
 <div class="fmenu" id="fmenu" role="menu" hidden></div><div class="toast" id="toast" role="status" hidden></div>
-<dialog id="dlg" aria-labelledby="dName"><button class="x" id="close" type="button" aria-label="Close">×</button><div class="dl"><div class="pic"><img id="big" alt=""><div class="v3" id="v3" hidden></div></div><div class="side"><h3 id="dName"></h3><p class="meta" id="dMeta"></p><a class="k dark" id="dDown" download>Download PNG</a><button class="k" id="dCmp" type="button">Show photo</button><a class="k go" id="dOpen">Open in Make</a><div class="fbox" id="fbox"><p>Folders</p><div class="chips" id="dFolders"></div></div><button class="del" id="dDel" type="button">Delete</button></div></div></dialog>
+<dialog id="dlg" aria-labelledby="dName"><button class="x" id="close" type="button" aria-label="Close">×</button><div class="dl"><div class="pic"><div class="ba solo" id="ba"><img id="bPhoto" alt="Original photo"><img id="big" alt=""><div class="cmp"><button type="button" class="handle" id="handle" role="slider" aria-label="Compare photo and result" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></button></div></div><div class="v3" id="v3" hidden></div></div><div class="side"><h3 id="dName"></h3><p class="meta" id="dMeta"></p><a class="k dark" id="dDown" download>Download PNG</a><a class="k go" id="dOpen">Open in Make</a><div class="fbox" id="fbox"><p>Folders</p><div class="chips" id="dFolders"></div></div><button class="del" id="dDel" type="button">Delete</button></div></div></dialog>
 <script src="/site.js"></script>
 <script>
 {
@@ -115,6 +126,10 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
   const hdr = () => { let c = ''; try { c = localStorage.getItem('accessCode') || ''; } catch {} return { 'x-access-code': c }; };
   const ref = (m) => m._k + ':' + m.sid;
   let models = [], shares = {}, items = [], folders = [], filter = 'all', cur = null, urls = [], open = null, adding = false; // open: null = overzicht, 'recent' of een map-id
+  // Vector: nooit de ruwe AI-tekening tonen of downloaden, maar de eigen overtrek op 100% (traced.js, bewaard in de browsercache)
+  const isVec = (m) => !STYLE[m.mode], trP = import('/traced.js'), tkey = (m) => m._k + ':' + m.sid;
+  const traced = async (m) => (await trP).tracedItem(tkey(m), () => fetchBlob(m, 'a'));
+  let gridUrls = [];
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const thumb = (m) => m.thumbUrl || url('/api/lib/blob', { id: m.sid, kind: 't' }, m._k);
   const inFolder = (f) => items.filter((m) => f.items.includes(ref(m)));
@@ -178,11 +193,12 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     const have = new Set(all.map(kind));
     $('filters').innerHTML = Object.entries(NAMES).filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="pill" type="button" data-k="${k}" aria-pressed="${k === filter}">${n}</button>`).join('');
     const list = all.filter((m) => filter === 'all' || kind(m) === filter);
-    $('grid').innerHTML = '';
+    $('grid').innerHTML = ''; gridUrls.forEach(URL.revokeObjectURL); gridUrls = [];
     for (const m of list) {
       const b = document.createElement('button'); b.className = 'it'; b.type = 'button';
       b.innerHTML = '<img loading="lazy" alt=""><span><b></b><em></em></span>';
       b.querySelector('img').src = thumb(m); window.keyBeige(b.querySelector('img'));
+      if (isVec(m)) trP.then((t) => t.cachedSvg(tkey(m))).then((sv) => { if (sv) { const u = URL.createObjectURL(sv); gridUrls.push(u); b.querySelector('img').src = u; } }).catch(() => {}); // al overgetrokken: die tonen
       // keuze Niek: geen bestandsnaam, alleen de stijl; uit een 3D-model gemaakt = klein '3D'-label
       b.querySelector('b').textContent = styleOf(m); b.querySelector('em').textContent = fmt(m.date);
       if (m.from3d) b.querySelector('b').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>');
@@ -260,9 +276,9 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     try {
       const { zip } = await import('/zip.js'), used = {}, files = [];
       for (const m of list) {
-        const r = await window.libFetch(url('/api/lib/blob', { id: m.sid, kind: 'a' }, m._k), { headers: hdr() }); if (!r.ok) continue;
+        let b; try { b = isVec(m) ? (await traced(m)).png : await fetchBlob(m, 'a'); } catch { continue; }
         const base = styleOf(m).toLowerCase() + (m.from3d ? '-3d' : ''), n = (used[base] = (used[base] || 0) + 1);
-        files.push([base + '-' + n + '.png', new Uint8Array(await r.arrayBuffer())]);
+        files.push([base + '-' + n + '.png', new Uint8Array(await b.arrayBuffer())]);
       }
       const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = name.replace(/[^\w\- ]+/g, '_') + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast('Downloaded ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '.');
@@ -303,7 +319,7 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     } catch (e) { toast('Download failed: ' + e.message); }
   }
   let v3d = null;
-  function mode3d(on) { $('v3').hidden = !on; $('big').hidden = on; $('dCmp').hidden = on; $('fbox').hidden = on; }
+  function mode3d(on) { $('v3').hidden = !on; $('ba').hidden = on; $('fbox').hidden = on; }
   async function showModel(m) {
     cur = m; mode3d(true); $('dName').textContent = '3D model'; $('dMeta').textContent = (m.date ? fmt(m.date) + ' · ' : '') + 'drag to turn';
     $('dDown').textContent = 'Download 3D model (.glb)'; $('dDown').removeAttribute('href');
@@ -317,7 +333,8 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     } catch (e) { if (cur === m) $('dMeta').textContent = e.message; }
   }
   $('filters').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.k; draw(); };
-  async function blobUrl(m, k) { const r = await window.libFetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); const u = URL.createObjectURL(await r.blob()); urls.push(u); return u; }
+  async function fetchBlob(m, k) { const r = await window.libFetch(url('/api/lib/blob', { id: m.sid, kind: k }, m._k), { headers: hdr() }); if (!r.ok) throw new Error(r.status); return r.blob(); }
+  const urlOf = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
   function chips() {
     $('dFolders').innerHTML = folders.length ? folders.map((f) => `<button class="pill" type="button" data-f="${f.id}" aria-pressed="${f.items.includes(ref(cur))}">${esc(f.name)}</button>`).join('') : '<span class="mute" style="font-size:14px">No folders yet.</span>';
   }
@@ -325,17 +342,33 @@ dialog::backdrop{background:rgba(29,29,27,.45);backdrop-filter:blur(3px)}
     const b = e.target.closest('button'); if (!b) return; const f = folders.find((x) => x.id === b.dataset.f), r = ref(cur);
     f.items = f.items.includes(r) ? f.items.filter((x) => x !== r) : [...f.items, r]; chips(); draw(); saveFolders();
   };
+  // ---- popup: voor/na-schuif (foto links, resultaat rechts); zonder foto alleen het resultaat ----
+  const ba = $('ba');
+  const setX = (f) => { f = Math.min(1, Math.max(0, f)); ba.style.setProperty('--x', f * 100 + '%'); $('handle').setAttribute('aria-valuenow', Math.round(f * 100)); ba.dataset.x = f; };
+  $('big').addEventListener('load', () => { const i = $('big'); if (i.naturalWidth) ba.style.setProperty('--r', i.naturalWidth / i.naturalHeight); });
+  const splitAt = (e) => { const r = ba.getBoundingClientRect(); setX((e.clientX - r.left) / r.width); };
+  ba.addEventListener('pointerdown', (e) => { if (ba.classList.contains('solo') || e.button > 0) return; e.preventDefault(); ba.setPointerCapture(e.pointerId); ba.dataset.drag = '1'; splitAt(e); $('handle').focus({ preventScroll: true }); });
+  ba.addEventListener('pointermove', (e) => { if (ba.dataset.drag) splitAt(e); });
+  ['pointerup', 'pointercancel'].forEach((t) => ba.addEventListener(t, () => { ba.dataset.drag = ''; }));
+  $('handle').addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[e.key], x = +ba.dataset.x;
+    if (d) setX(x + d); else if (e.key === 'Home') setX(0); else if (e.key === 'End') setX(1); else return;
+    e.preventDefault();
+  });
   async function show(m) {
     cur = m; mode3d(false); $('dDown').textContent = 'Download PNG'; $('dName').textContent = styleOf(m); if (m.from3d) $('dName').insertAdjacentHTML('beforeend', '<i class="b3">3D</i>'); $('dMeta').textContent = fmt(m.date);
-    $('big').removeAttribute('data-keyed'); $('big').src = thumb(m); window.keyBeige($('big')); $('dCmp').textContent = 'Show photo'; $('dCmp').dataset.on = '';
-    $('dOpen').href = '/vector?mode=' + (STYLE[m.mode] ? m.mode : 'vector');
+    const [rx, ry, rw, rh] = Array.isArray(m.rect) && m.rect.length === 4 ? m.rect : [0, 0, 1, 1]; // waar de echte foto zit (zonder witruimte)
+    Object.entries({ '--l': rx, '--t': ry, '--rr': 1 - rx - rw, '--b': 1 - ry - rh }).forEach(([k, v]) => ba.style.setProperty(k, Math.max(0, v) * 100 + '%'));
+    ba.classList.add('solo'); setX(0.5); $('bPhoto').removeAttribute('src');
+    $('big').src = thumb(m); $('dDown').removeAttribute('href'); // miniatuur tot het resultaat er is
+    $('dOpen').href = '/vector?' + new URLSearchParams({ mode: STYLE[m.mode] ? m.mode : 'vector', item: m.sid });
     chips(); $('dlg').showModal();
-    try { const u = await blobUrl(m, 'a'); if (cur === m) { $('big').src = u; $('dDown').href = u; $('dDown').download = m.name + '-' + kind(m) + '.png'; } } catch {}
+    const [res, ph] = await Promise.allSettled([isVec(m) ? traced(m) : fetchBlob(m, 'a').then((a) => ({ svg: a, png: a })), fetchBlob(m, 'p')]);
+    if (cur !== m) return;
+    if (res.status === 'fulfilled') { $('big').src = urlOf(res.value.svg); $('dDown').href = urlOf(res.value.png); $('dDown').download = m.name + '-' + kind(m) + '.png'; }
+    else $('dMeta').textContent = fmt(m.date) + ' · could not load the result';
+    if (ph.status === 'fulfilled') { $('bPhoto').src = urlOf(ph.value); ba.classList.remove('solo'); }
   }
-  $('dCmp').onclick = async () => {
-    const on = !$('dCmp').dataset.on; $('dCmp').dataset.on = on ? '1' : ''; $('dCmp').textContent = on ? 'Show result' : 'Show photo';
-    try { $('big').src = await blobUrl(cur, on ? 'p' : 'a'); } catch {}
-  };
   $('close').onclick = () => $('dlg').close();
   $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) $('dlg').close(); }); // klik buiten de popup
   $('dlg').addEventListener('close', () => { urls.forEach(URL.revokeObjectURL); urls = []; });

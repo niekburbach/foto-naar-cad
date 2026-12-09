@@ -38,6 +38,8 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
       <p class="mute" style="font-size:14px;margin:6px 0 0">Enter this code on another device to see the same gallery. Keep it private: anyone with the code can see and delete your work.</p>
       <form id="otherForm" class="row" hidden style="margin-top:8px"><input id="otherCode" placeholder="Paste a code" style="flex:1;min-width:200px" autocomplete="off"><button class="btn plain" type="submit">Use</button><span class="mute" id="otherMsg" style="font-size:14px"></span></form></div>
     <div><label for="unit">Default unit for DXF blocks</label><select id="unit"><option>mm</option><option>cm</option><option>m</option></select></div>
+    <div><label for="detail">Default trace detail</label><div class="row"><input id="detail" type="range" min="0" max="100" step="1" style="flex:1;min-width:160px"><input id="detailN" type="number" min="0" max="100" step="1" inputmode="numeric" style="width:84px" aria-label="Default trace detail in percent"><span>%</span></div>
+      <p class="mute" style="font-size:14px;margin:6px 0 0">How much detail the vector tracer keeps when you make a vector. 100% keeps every line, lower leaves out short pieces, 0% keeps only the outline. You can still change it per drawing.</p></div>
     <div><label>Tokens</label><p style="margin:0" id="tokens">Log in to see your tokens. <a href="/pricing" style="color:var(--g1)">See plans</a></p></div>
     <div id="redeemRow" hidden><label for="redeem">Have a code?</label><form id="redeemForm" class="row"><input id="redeem" placeholder="XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px;text-transform:uppercase" autocomplete="off" spellcheck="false"><button class="btn plain" type="submit">Redeem</button><span class="mute" id="redeemMsg" style="font-size:14px"></span></form></div>
   </section>
@@ -47,9 +49,12 @@ code{background:var(--card2);border-radius:6px;padding:3px 7px;font-size:14px;ov
 {
   const $ = (id) => document.getElementById(id);
   const get = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const show = () => { const n = get('profileName'); $('name').value = n; if (!$('av').querySelector('img')) $('av').textContent = n ? n.trim()[0].toUpperCase() : '?'; $('hi').innerHTML = n ? 'Hi, <span class="g"></span>' : 'Welcome.'; if (n) $('hi').querySelector('span').textContent = n + '.'; $('unit').value = get('prefUnit') || 'mm'; };
+  const show = () => { const n = get('profileName'); $('name').value = n; if (!$('av').querySelector('img')) $('av').textContent = n ? n.trim()[0].toUpperCase() : '?'; $('hi').innerHTML = n ? 'Hi, <span class="g"></span>' : 'Welcome.'; if (n) $('hi').querySelector('span').textContent = n + '.'; $('unit').value = get('prefUnit') || 'mm'; const d = get('traceDetail'); $('detail').value = $('detailN').value = d !== '' && +d >= 0 && +d <= 100 ? Math.round(+d) : 100; };
   $('code').textContent = libCode(); show();
   $('unit').onchange = () => window.savePref('prefUnit', $('unit').value);
+  // standaard detail van de vectortekenaar (0-100%); Make gebruikt dit voor elke nieuwe vector
+  $('detail').oninput = () => { $('detailN').value = $('detail').value; };
+  $('detail').onchange = $('detailN').onchange = (e) => { if (e.target.value === '') return show(); const v = Math.max(0, Math.min(100, Math.round(+e.target.value) || 0)); $('detail').value = $('detailN').value = v; window.savePref('traceDetail', String(v)); };
   $('nameForm').onsubmit = (e) => { e.preventDefault(); window.savePref('profileName', $('name').value.trim()); show(); $('saved').textContent = 'Saved'; setTimeout(() => { $('saved').textContent = ''; }, 1500); };
   $('login').onclick = () => import('/login.js').then((m) => m.openLogin());
   addEventListener('cloud:prefs', show); // naam of eenheid gewijzigd (ook op een ander apparaat)

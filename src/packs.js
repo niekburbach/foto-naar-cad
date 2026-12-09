@@ -185,9 +185,11 @@ async function addItem(request, env) {
     if (!o?.glb_path) throw err(404, 'This 3D model is not in your Gallery.');
     src = o.glb_path; thumb = o.glb_thumb_path; name = o.name || '3D model'; ext = 'glb';
   } else {
-    const i = await one(env, `/rest/v1/items?id=eq.${b.id}&user_id=eq.${u.id}&select=name,ai_path,thumb_path`);
+    const i = await one(env, `/rest/v1/items?id=eq.${b.id}&user_id=eq.${u.id}&select=name,kind,ai_path,thumb_path`);
     if (!i?.ai_path) throw err(404, 'This image is not in your Gallery.');
     src = i.ai_path; thumb = i.thumb_path; name = i.name || 'illustration'; ext = (i.ai_path.split('.').pop() || 'png').toLowerCase();
+    // vectortekening: de overtrek op 100% die sell.html net naast de tekening zette, nooit de ruwe AI-tekening
+    if (i.kind === 'drawing') { src = `${u.id}/items/${b.id}/vector-100.png`; ext = 'png'; }
   }
   const rows = await db(env, `/rest/v1/pack_files?pack_id=eq.${p.id}&select=kind,source_id`);
   if (rows.some((r) => r.source_id === b.id)) throw err(409, 'This item is already in the pack.');
