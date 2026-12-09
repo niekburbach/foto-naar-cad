@@ -153,19 +153,28 @@ async function payouts(request, env, url) {
   if (!sel?.stripe_account) {
     const country = String(b.country || '').toUpperCase();
     if (!COUNTRIES.includes(country)) throw err(400, 'Choose the country where you live or where your business is.');
-    const a = await stripe2(env, 'accounts', {
+    // Stripe wil dat zij de verliezen dragen (losses_collector stripe). Welke combinatie met het dashboard mag, verschilt per platform: probeer van licht naar zwaar.
+    const base = {
       ...(u.email && { contact_email: u.email }),
       identity: { country: country.toLowerCase() },
-      dashboard: 'express',
-      defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
       configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
       metadata: { user_id: u.id },
       include: ['configuration.recipient'],
-    }, { 'Idempotency-Key': 'seller-account-v2-' + u.id + '-' + country });
+    };
+    const tries = [['express', 'application', 'stripe'], ['express', 'stripe', 'stripe'], ['full', 'stripe', 'stripe']];
+    let a, last;
+    for (const [dashboard, fees, losses] of tries) {
+      try {
+        a = await stripe2(env, 'accounts', { ...base, dashboard, defaults: { responsibilities: { fees_collector: fees, losses_collector: losses } } },
+          { 'Idempotency-Key': `seller-v2-${dashboard}-${fees}-${losses}-${u.id}-${country}` });
+        break;
+      } catch (e) { last = e; }
+    }
+    if (!a) throw last;
     await db(env, '/rest/v1/sellers', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ user_id: u.id, stripe_account: a.id, country, payouts_ready: false }) });
     sel = { user_id: u.id, stripe_account: a.id, payouts_ready: false };
   }
-  if (sel.payouts_ready && (await ready(env, sel))) return json({ url: (await stripe(env, `accounts/${sel.stripe_account}/login_links`, {})).url });
+  if (sel.payouts_ready && (await ready(env, sel))) return json({ url: (await stripe(env, `accounts/${sel.stripe_account}/login_links`, {}).catch(() => ({ url: 'https://dashboard.stripe.com/' }))).url });
   const link = await stripe2(env, 'account_links', { account: sel.stripe_account, use_case: { type: 'account_onboarding', account_onboarding: {
     configurations: ['recipient'], refresh_url: url.origin + '/sell?payouts=retry', return_url: url.origin + '/sell?payouts=done' } } });
   return json({ url: link.url });
